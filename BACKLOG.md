@@ -828,6 +828,7 @@ Una vez eliminados los scripts duplicados (`DEV-360`) y descompuestos los God-Fi
 
 #### [DEV-371] Motor de memoria persistente de decisiones e invariantes en gripm-mcp
 - **Prioridad**: `high` | **Tipo**: `feature`
+- **Sprint / Milestone**: 1.13.0
 
 ### Problem Statement
 A primary driver behind the adoption of tools like `gentle-ai` (`Engram`) and `LinklyAI` is solving AI agent amnesia across sessions and after context compaction. While `gripm-mcp` excels at managing backlog tasks (`backlog/tasks/*.md`), agents currently have no lightweight MCP tool in Gripm to persist and query architectural decisions, root-cause bug learnings, and domain invariants across sessions without reading dozens of task files.
@@ -841,6 +842,7 @@ A primary driver behind the adoption of tools like `gentle-ai` (`Engram`) and `L
   - Update `.agents/skills/gripm/SKILL.md` so agents automatically consult and record high-value decisions across sessions.
 - **Out-of-Scope:**
   - External vector databases, cloud embeddings, or compiled native binaries.
+- **PO Approval (Gate R1):** Primary storage in `.gripm/memory.json` (token-compact for `gripm_recall`) with optional export to `backlog/decisions/*.md`. Implement in new modular files under 500 LOC (do not expand `scripts/mcp-server.ts` further). Target release: `@gripm/board` `v1.13.0` (Wave 2).
 
 **Criterios de Aceptación:**
 - [ ] #1 `scripts/mcp-server.ts` exposes `gripm_remember` and `gripm_recall` tools with strict input validation and atomic disk writes.
@@ -852,6 +854,7 @@ A primary driver behind the adoption of tools like `gentle-ai` (`Engram`) and `L
 
 #### [DEV-372] Panel visual de Memoria del Proyecto y Decisiones en el Cockpit Web
 - **Prioridad**: `medium` | **Tipo**: `feature`
+- **Sprint / Milestone**: 1.13.0
 
 ### Problem Statement
 Pure CLI memory stores act as black boxes where developers cannot easily see, curate, or delete inaccurate memories recorded by AI agents. Gripm Board has a unique visual advantage (`localhost:4100`) to give humans full transparency and sovereignty over project memory.
@@ -873,6 +876,7 @@ Pure CLI memory stores act as black boxes where developers cannot easily see, cu
 
 #### [DEV-373] Modo Zero-Ceremony en gripm init y alineacion con niveles de adopcion del Playbook
 - **Prioridad**: `high` | **Tipo**: `enhancement`
+- **Sprint / Milestone**: 1.13.0
 
 ### Problem Statement
 Developers adopting `@gripm/board` want immediate visual task management and MCP integration without being forced into strict git branching ceremonies (`dev -> main`), mandatory English commit hooks, or blocking refinement bureaucracy on day one.
@@ -883,6 +887,7 @@ Developers adopting `@gripm/board` want immediate visual task management and MCP
   - Make the default onboarding frictionless while allowing teams to opt into strict gates when ready.
 - **Out-of-Scope:**
   - Removing existing `--full` or `--playbook-preset strict` options for power users.
+- **PO Approval (Gate R1):** Execute in Wave 2 after `@gripm/playbook` `v3.0.0` is ready. Keep onboarding additions modular (under 500 LOC) rather than bloating `scripts/initScaffold.js`. Target release: `@gripm/board` `v1.13.0`.
 
 **Criterios de Aceptación:**
 - [ ] #1 `gripm --init` offers clear progressive presets (`Lite AI-First`, `Standard Board + Playbook`, `Strict Governance`) with zero-friction defaults.
@@ -893,6 +898,7 @@ Developers adopting `@gripm/board` want immediate visual task management and MCP
 
 #### [DEV-374] Autoconfiguracion multi-harness de gripm-mcp y skills para Claude Code Cursor Windsurf Copilot y OpenCode
 - **Prioridad**: `high` | **Tipo**: `feature`
+- **Sprint / Milestone**: 1.13.0
 
 ### Problem Statement
 Configuring `gripm-mcp` today requires users to manually copy-paste JSON blocks into `.mcp.json`, `.cursor/mcp.json`, or Claude Desktop config files. Competing configurators like `gentle-ai` automatically detect and wire MCP servers and skills into all installed coding agents in a single step.
@@ -912,6 +918,7 @@ Configuring `gripm-mcp` today requires users to manually copy-paste JSON blocks 
 
 #### [DEV-375] Exposicion de llms-txt en repo y demo web mas empaquetado de la skill gripm para skills-sh
 - **Prioridad**: `high` | **Tipo**: `feature`
+- **Sprint / Milestone**: 1.13.0
 
 ### Problem Statement
 AI agent directories (`skills.sh`, `LinklyAI/best-skills`, `mcpmarket.com`, `awesomeskill.ai`) index repositories through root `skills/<name>/SKILL.md` paths and machine-readable `llms.txt` files. Currently, `@gripm/board`'s skill lives only at `.agents/skills/gripm/SKILL.md` and neither the repo nor `gripm.vercel.app` serves an `llms.txt` index.
@@ -933,6 +940,7 @@ AI agent directories (`skills.sh`, `LinklyAI/best-skills`, `mcpmarket.com`, `awe
 
 #### [DEV-376] Explorador y gestor visual de Agent Skills y Stack Packs en el Cockpit de Gripm
 - **Prioridad**: `medium` | **Tipo**: `feature`
+- **Sprint / Milestone**: 1.13.0
 
 ### Problem Statement
 Users managing a repository with Gripm Board have no visual surface to see which Agent Skills, Stack Packs (`nextjs`, `react`, `node-api`, `testing`, `mobile`, `pwa`), Slash Commands, and Harnesses are currently installed in `.agents/` or `.claude/`, nor to toggle them without memorizing CLI flags.

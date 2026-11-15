@@ -1,5 +1,26 @@
 [
   {
+    "id": "rel-1-13-0",
+    "projectId": "gripm",
+    "version": "1.13.0",
+    "date": "2026-11-14",
+    "targetDate": "2026-11-28",
+    "status": "unreleased",
+    "title": "v1.13.0 - Project Memory Engine, Zero-Ceremony Init, Multi-Harness MCP Setup, and Skills Ecosystem",
+    "summary": "Planned release v1.13.0 of Gripm Board (Wave 2 after @gripm/playbook v3.0.0): persistent local project memory via gripm_remember/gripm_recall (.gripm/memory.json + optional backlog/decisions/*.md) and Cockpit Memory panel (DEV-371, DEV-372), Zero-Ceremony init aligned with Playbook v3.0.0 governance tiers (DEV-373), multi-harness MCP and skills auto-setup (DEV-374), root skills/gripm + llms.txt exposure (DEV-375), and visual Agent Skills & Stack Packs explorer (DEV-376).",
+    "scopeNotes": "Minor release 1.13.0: Agent Memory Engine & Cockpit UI, Zero-Ceremony Init & Multi-Harness Setup, Skills Ecosystem & llms.txt.",
+    "itemCodes": [
+      "DEV-371",
+      "DEV-372",
+      "DEV-373",
+      "DEV-374",
+      "DEV-375",
+      "DEV-376"
+    ],
+    "markdownContent": "## [1.13.0] - Planned - Project Memory Engine, Zero-Ceremony Init, Multi-Harness MCP Setup, and Skills Ecosystem\n\n### Planned Scope (Wave 2)\n- **DEV-371 & DEV-372:** Persistent local project memory (`.gripm/memory.json` + optional Markdown export) via `gripm_remember` / `gripm_recall` and visual Cockpit Memory panel.\n- **DEV-373 & DEV-374:** Zero-Ceremony `gripm --init` presets (`lite` / `standard` / `strict`) and non-destructive multi-harness MCP setup.\n- **DEV-375 & DEV-376:** `llms.txt`, root `skills/gripm/SKILL.md` for `npx skills add`, and visual Agent Skills & Harnesses explorer.",
+    "createdAt": "2026-11-14T15:35:00.000Z"
+  },
+  {
     "id": "rel-1-12-0",
     "projectId": "gripm",
     "version": "1.12.0",

@@ -4,10 +4,16 @@ title: "Panel visual de Memoria del Proyecto y Decisiones en el Cockpit Web"
 status: draft
 created_date: '2026-11-14'
 updated_date: '2026-11-14'
-labels: ["ui", "memory", "cockpit", "epic-1-agent-memory"]
-dependencies: ["DEV-371"]
+labels:
+  - "ui"
+  - "memory"
+  - "cockpit"
+  - "epic-1-agent-memory"
+dependencies:
+  - "DEV-371"
 priority: medium
 type: feature
+milestone: "1.13.0"
 ---
 
 ## Description

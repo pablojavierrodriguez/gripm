@@ -4,10 +4,16 @@ title: "Exposicion de llms-txt en repo y demo web mas empaquetado de la skill gr
 status: draft
 created_date: '2026-11-14'
 updated_date: '2026-11-14'
-labels: ["llms-txt", "skills-sh", "distribution", "marketplace", "epic-3-marketplace-reach"]
+labels:
+  - "llms-txt"
+  - "skills-sh"
+  - "distribution"
+  - "marketplace"
+  - "epic-3-marketplace-reach"
 dependencies: []
 priority: high
 type: feature
+milestone: "1.13.0"
 ---
 
 ## Description

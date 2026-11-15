@@ -4,10 +4,15 @@ title: "Motor de memoria persistente de decisiones e invariantes en gripm-mcp"
 status: draft
 created_date: '2026-11-14'
 updated_date: '2026-11-14'
-labels: ["mcp", "memory", "context", "epic-1-agent-memory"]
+labels:
+  - "mcp"
+  - "memory"
+  - "context"
+  - "epic-1-agent-memory"
 dependencies: []
 priority: high
 type: feature
+milestone: "1.13.0"
 ---
 
 ## Description
@@ -25,6 +30,7 @@ A primary driver behind the adoption of tools like `gentle-ai` (`Engram`) and `L
   - Update `.agents/skills/gripm/SKILL.md` so agents automatically consult and record high-value decisions across sessions.
 - **Out-of-Scope:**
   - External vector databases, cloud embeddings, or compiled native binaries.
+- **PO Approval (Gate R1):** Primary storage in `.gripm/memory.json` (token-compact for `gripm_recall`) with optional export to `backlog/decisions/*.md`. Implement in new modular files under 500 LOC (do not expand `scripts/mcp-server.ts` further). Target release: `@gripm/board` `v1.13.0` (Wave 2).
 <!-- SECTION:DESCRIPTION:END -->
 
 ## Acceptance Criteria

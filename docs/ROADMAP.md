@@ -1,5 +1,7 @@
 # Gripm Ecosystem - Next-Level Vision & Market Repositioning Roadmap
 
+> **Status (2026-11-14):** `@gripm/board` current release is **v1.12.0**. Wave 1 (`@gripm/playbook` **v3.0.0**, `PLAY-062` & `PLAY-074..083`) is implemented and QA-ready. Wave 2 (`@gripm/board` **v1.13.0**, `DEV-371..376`) is planned and refined in `draft`.
+>
 > **North Star:** Make Gripm (`@gripm/board` + `@gripm/playbook`) the #1 local-first, zero-friction **Engineering Cockpit, Persistent Memory, and Deterministic Agent Governance Suite** for any developer, any repository, and any AI coding agent (`skills.sh`, Claude Code, Cursor, Windsurf, Copilot, OpenCode, Antigravity).
 
 ---

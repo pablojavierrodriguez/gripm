@@ -4,10 +4,17 @@ title: "Autoconfiguracion multi-harness de gripm-mcp y skills para Claude Code C
 status: draft
 created_date: '2026-11-14'
 updated_date: '2026-11-14'
-labels: ["mcp", "onboarding", "harnesses", "dx", "epic-2-frictionless-onboarding"]
-dependencies: ["DEV-373"]
+labels:
+  - "mcp"
+  - "onboarding"
+  - "harnesses"
+  - "dx"
+  - "epic-2-frictionless-onboarding"
+dependencies:
+  - "DEV-373"
 priority: high
 type: feature
+milestone: "1.13.0"
 ---
 
 ## Description

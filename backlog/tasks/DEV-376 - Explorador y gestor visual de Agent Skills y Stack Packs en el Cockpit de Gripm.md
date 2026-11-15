@@ -4,10 +4,17 @@ title: "Explorador y gestor visual de Agent Skills y Stack Packs en el Cockpit d
 status: draft
 created_date: '2026-11-14'
 updated_date: '2026-11-14'
-labels: ["ui", "skills", "settings", "cockpit", "epic-3-marketplace-reach"]
-dependencies: ["DEV-373"]
+labels:
+  - "ui"
+  - "skills"
+  - "settings"
+  - "cockpit"
+  - "epic-3-marketplace-reach"
+dependencies:
+  - "DEV-373"
 priority: medium
 type: feature
+milestone: "1.13.0"
 ---
 
 ## Description

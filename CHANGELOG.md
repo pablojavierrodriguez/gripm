@@ -11,6 +11,8 @@ entrada, modificar `releases.json` y ejecutar `npm run changelog`.
 
 ## [Unreleased]
 
+En preparación: `1.13.0`.
+
 ---
 
 ## [1.12.0] - 2026-11-14 - Native Playbook Integration, Unified Init, and Modular Architecture
