@@ -1,7 +1,7 @@
 ---
 id: DEV-381
 title: "Hooks livianos cross-platform (hooks.json) y preparacion de Antigravity Marketplace para Gripm"
-status: ideas
+status: ready
 created_date: '2026-11-24'
 updated_date: '2026-11-24'
 labels:
@@ -41,10 +41,10 @@ Once the core `gripm` Antigravity plugin (`DEV-380`) is validated in real usage,
 ## Acceptance Criteria
 
 <!-- AC:BEGIN -->
-- [ ] #1 Root `hooks.json` ships with `enabled: false` by default and uses portable Node `.mjs` scripts working identically on Windows (`cmd /c`) and POSIX (`sh -c`) in < 100 ms.
-- [ ] #2 `SessionStart` hook produces zero injected noise in repositories without a Gripm backlog.
-- [ ] #3 `PreToolUse` guardrail catches unauthorized `status: "done"` transitions cleanly without breaking normal `draft -> doing -> review -> ready` flows.
-- [ ] #4 Plugin passes `agy plugin validate --strict` and meets all Antigravity Marketplace submission requirements.
+- [x] #1 Root `hooks.json` ships with `enabled: false` by default and uses portable Node `.mjs` scripts working identically on Windows (`cmd /c`) and POSIX (`sh -c`) in < 100 ms.
+- [x] #2 `SessionStart` hook produces zero injected noise in repositories without a Gripm backlog.
+- [x] #3 `PreToolUse` guardrail catches unauthorized `status: "done"` transitions cleanly without breaking normal `draft -> doing -> review -> ready` flows.
+- [x] #4 Plugin passes `agy plugin validate --strict` and meets all Antigravity Marketplace submission requirements.
 <!-- AC:END -->
 
 ## Implementation Plan

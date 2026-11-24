@@ -1,0 +1,27 @@
+{
+  "gripm-board-session": {
+    "enabled": false,
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "node ./scripts/hooks/session-start.mjs",
+        "timeout": 5
+      }
+    ]
+  },
+  "gripm-board-status-guard": {
+    "enabled": false,
+    "PreToolUse": [
+      {
+        "matcher": ".*gripm_update_task|.*gripm_bulk_update_tasks",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node ./scripts/hooks/pre-tool-use.mjs",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -52,6 +52,24 @@ export function renderMcpConfig() {
   };
 }
 
+export function renderHooksConfig() {
+  return {
+    'gripm-board-session': {
+      enabled: false,
+      SessionStart: [{ type: 'command', command: 'node ./scripts/hooks/session-start.mjs', timeout: 5 }],
+    },
+    'gripm-board-status-guard': {
+      enabled: false,
+      PreToolUse: [
+        {
+          matcher: '.*gripm_update_task|.*gripm_bulk_update_tasks',
+          hooks: [{ type: 'command', command: 'node ./scripts/hooks/pre-tool-use.mjs', timeout: 5 }],
+        },
+      ],
+    },
+  };
+}
+
 export function renderPluginRules() {
   return [
     '# Gripm - Workspace Backlog Guidance',
@@ -98,6 +116,7 @@ export function buildPluginBundle(root = REPO_ROOT) {
   const changed = [
     writeIfChanged(path.join(root, '.antigravity-plugin/plugin.json'), JSON.stringify(renderPluginManifest(pkg.version), null, 2) + '\n'),
     writeIfChanged(path.join(root, 'mcp_config.json'), JSON.stringify(renderMcpConfig(), null, 2) + '\n'),
+    writeIfChanged(path.join(root, 'hooks.json'), JSON.stringify(renderHooksConfig(), null, 2) + '\n'),
     writeIfChanged(path.join(root, 'rules/AGENTS.md'), renderPluginRules()),
     writeIfChanged(path.join(root, 'skills/gripm/SKILL.md'), fs.readFileSync(sourceSkillPath, 'utf8')),
   ].filter(Boolean).length;
@@ -185,6 +204,26 @@ export function validatePluginBundle(root = REPO_ROOT) {
   }
 
   if (!fs.existsSync(path.join(root, 'bin/gripm-mcp.js'))) errors.push('bin/gripm-mcp.js is missing');
+  if (fs.existsSync(path.join(root, 'hooks/hooks.json'))) errors.push('hooks/hooks.json must not exist; use root hooks.json');
+  const hooksCfg = readJsonSafe(path.join(root, 'hooks.json'), 'hooks.json', errors);
+  if (hooksCfg) {
+    for (const group of ['gripm-board-session', 'gripm-board-status-guard']) {
+      if (!hooksCfg[group] || hooksCfg[group].enabled !== false) errors.push(`hooks.json "${group}" must have enabled: false`);
+    }
+    const ss = hooksCfg['gripm-board-session']?.SessionStart;
+    const ptu = hooksCfg['gripm-board-status-guard']?.PreToolUse;
+    const handlers = [
+      ...(Array.isArray(ss) ? ss : (errors.push('hooks.json SessionStart must be an array'), [])),
+      ...(Array.isArray(ptu) ? ptu.flatMap((g) => (g?.matcher && Array.isArray(g.hooks) ? g.hooks : (errors.push('hooks.json PreToolUse must use { matcher, hooks }'), []))) : (errors.push('hooks.json PreToolUse must be an array'), [])),
+    ];
+    for (const h of handlers) {
+      const m = String(h?.command || '').match(/(\.\/scripts\/hooks\/[\w.-]+)/);
+      const target = m ? path.join(root, m[1]) : null;
+      if (!target || !fs.existsSync(target)) errors.push(`hooks.json handler missing on disk: ${h?.command}`);
+      else if (EM_OR_EN_DASH_RE.test(fs.readFileSync(target, 'utf8'))) errors.push(`${m[1]} contains em/en-dash`);
+    }
+    walkStrings(hooksCfg, (s) => { if (EM_OR_EN_DASH_RE.test(s)) errors.push(`hooks.json contains em/en-dash in "${s}"`); });
+  }
   return errors;
 }
 

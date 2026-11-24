@@ -57,6 +57,7 @@ const STEPS = [
   ['mcp-binary', 'scripts/verify-mcp-binary.js'],
   ['mcp-workspace-resolver', 'scripts/test-mcp-workspace-resolver.js'],
   ['antigravity-plugin', 'scripts/test-antigravity-plugin.js'],
+  ['antigravity-hooks', 'scripts/test-antigravity-hooks.js'],
   ['resilience-cli', 'scripts/verify-resilience-and-cli.js'],
   ['audit-ux-baseline', 'scripts/verify-audit-ux-baseline.js'],
   ['status-contrast', 'scripts/verify-status-contrast.js'],
