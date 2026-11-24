@@ -25,6 +25,7 @@
     "src",
     "server",
     "scripts",
-    "vite.config.ts"
+    "vite.config.ts",
+    "vite.mcp-app.config.ts"
   ]
 }

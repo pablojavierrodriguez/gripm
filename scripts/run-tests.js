@@ -55,6 +55,7 @@ const STEPS = [
   ['sse', 'scripts/verify-sse.js'],
   ['legacy-import', 'scripts/verify-legacy-import.js'],
   ['mcp-binary', 'scripts/verify-mcp-binary.js'],
+  ['mcp-app', 'scripts/test-mcp-app.js'],
   ['mcp-workspace-resolver', 'scripts/test-mcp-workspace-resolver.js'],
   ['antigravity-plugin', 'scripts/test-antigravity-plugin.js'],
   ['antigravity-hooks', 'scripts/test-antigravity-hooks.js'],

@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 
 // scripts/mcp-server.ts
-import fs16 from "node:fs";
-import path17 from "node:path";
+import fs17 from "node:fs";
+import path18 from "node:path";
 import readline from "node:readline";
 import { fileURLToPath as fileURLToPath5 } from "node:url";
 
@@ -4803,8 +4803,109 @@ var CANONICAL_TOOLS = [
         }
       }
     }
+  },
+  {
+    name: "gripm_open_board",
+    title: "Gripm Board",
+    description: "Opens the embedded Gripm Mini-Board UI in the Antigravity side pane or sidebar. Accepts empty {} arguments.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        repoPath: REPO_PATH_PROP,
+        projectId: { type: "string", description: "Optional Project ID." },
+        status: {
+          type: "string",
+          description: 'Optional initial status filter (e.g. "doing", "review", "draft").'
+        }
+      }
+    },
+    _meta: {
+      ui: {
+        resourceUri: "ui://gripm/board.html"
+      },
+      "com.google.antigravity/ui": {
+        entrypoints: [
+          { type: "aux_pane", title: "Gripm Board" },
+          { type: "global", title: "Gripm Board" }
+        ]
+      }
+    }
+  },
+  {
+    name: "gripm_app_list_tasks",
+    description: "App-only tool to fetch compact task list and stats for the embedded Gripm Mini-Board.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        repoPath: REPO_PATH_PROP,
+        projectId: { type: "string", description: "Optional Project ID." },
+        openOnly: { type: "boolean", description: "If true, returns only open tasks." },
+        status: { type: "string", description: "Optional status filter." },
+        priority: { type: "string", description: "Optional priority filter." },
+        search: { type: "string", description: "Optional search term." }
+      }
+    },
+    _meta: {
+      ui: {
+        visibility: ["app"]
+      }
+    }
+  },
+  {
+    name: "gripm_app_get_task",
+    description: "App-only tool to fetch full task detail and acceptance criteria for the embedded Gripm Mini-Board.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        taskId: { type: "string", description: "Task ID or code." },
+        repoPath: REPO_PATH_PROP,
+        projectId: { type: "string", description: "Optional Project ID." }
+      },
+      required: ["taskId"]
+    },
+    _meta: {
+      ui: {
+        visibility: ["app"]
+      }
+    }
+  },
+  {
+    name: "gripm_app_update_task",
+    description: "App-only tool to eagerly persist status or acceptance criterion toggles from the embedded Gripm Mini-Board.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        taskId: { type: "string", description: "Task ID or code." },
+        repoPath: REPO_PATH_PROP,
+        projectId: { type: "string", description: "Optional Project ID." },
+        status: {
+          type: "string",
+          enum: ["draft", "doing", "review", "ready", "done", "dismissed", "cancelled", "ideas"],
+          description: "New task status."
+        },
+        priority: {
+          type: "string",
+          enum: ["urgent", "high", "medium", "low"],
+          description: "New task priority."
+        },
+        toggleAcIndex: {
+          type: "number",
+          description: "1-indexed acceptance criterion to toggle."
+        }
+      },
+      required: ["taskId"]
+    },
+    _meta: {
+      ui: {
+        visibility: ["app"]
+      }
+    }
   }
 ];
+
+// scripts/mcpAppHandlers.ts
+import fs16 from "node:fs";
+import path17 from "node:path";
 
 // scripts/mcpWorkspaceResolver.ts
 import fs15 from "node:fs";
@@ -5101,13 +5202,251 @@ function resolveTargetProject(reg, args = {}) {
   return reg.projects.find((p) => p.id === reg.activeProjectId) || reg.projects[0];
 }
 
+// scripts/mcpAppHandlers.ts
+var GRIPM_BOARD_RESOURCE_URI = "ui://gripm/board.html";
+var GRIPM_BOARD_MIME_TYPE = "text/html;profile=mcp-app";
+var MAX_HTML_BYTES = 10 * 1024 * 1024;
+var MAX_TOOL_PAYLOAD_BYTES = 1024 * 1024;
+var SAFE_TOOL_PAYLOAD_BUDGET = 900 * 1024;
+var MCP_APP_TOOL_NAMES = /* @__PURE__ */ new Set([
+  "gripm_open_board",
+  "gripm_app_list_tasks",
+  "gripm_app_get_task",
+  "gripm_app_update_task"
+]);
+function isMcpAppTool(name) {
+  return MCP_APP_TOOL_NAMES.has(name);
+}
+function listMcpResources() {
+  return [
+    {
+      uri: GRIPM_BOARD_RESOURCE_URI,
+      name: "Gripm Mini-Board",
+      description: "Interactive Gripm Mini-Board for Antigravity Side Pane (aux_pane) and Sidebar (global).",
+      mimeType: GRIPM_BOARD_MIME_TYPE,
+      _meta: {
+        ui: {
+          prefersBorder: false
+        }
+      }
+    }
+  ];
+}
+function readMcpAppBoardHtml(rootDir) {
+  const envOverride = process.env.GRIPM_MCP_APP_HTML;
+  const htmlPath = envOverride && envOverride.trim() ? path17.resolve(envOverride.trim()) : path17.join(rootDir, "dist", "mcp-app", "board.html");
+  if (!fs16.existsSync(htmlPath)) {
+    throw new Error(
+      `MCP App bundle not found at ${htmlPath}. Run "npm run build:mcp-app" to generate dist/mcp-app/board.html.`
+    );
+  }
+  const html = fs16.readFileSync(htmlPath, "utf8");
+  if (!html.trim()) {
+    throw new Error(`MCP App bundle at ${htmlPath} is empty.`);
+  }
+  const byteSize = Buffer.byteLength(html, "utf8");
+  if (byteSize >= MAX_HTML_BYTES) {
+    throw new Error(
+      `MCP App bundle exceeds 10 MiB limit (${byteSize} bytes >= ${MAX_HTML_BYTES} bytes).`
+    );
+  }
+  return html;
+}
+function readMcpResource(uri, rootDir) {
+  if (uri !== GRIPM_BOARD_RESOURCE_URI) {
+    const err = new Error(`Unknown MCP resource URI: ${uri}`);
+    err.code = -32602;
+    throw err;
+  }
+  const html = readMcpAppBoardHtml(rootDir);
+  return {
+    contents: [
+      {
+        uri: GRIPM_BOARD_RESOURCE_URI,
+        mimeType: GRIPM_BOARD_MIME_TYPE,
+        text: html
+      }
+    ]
+  };
+}
+function summarizeTask(t) {
+  const acList = t.acceptanceCriteriaList || t.acceptanceCriteria || [];
+  const acDone = acList.filter((ac) => Boolean(ac?.checked)).length;
+  return {
+    id: String(t.code || t.id),
+    title: String(t.title || ""),
+    status: String(t.status || "draft"),
+    priority: String(t.priority || "medium"),
+    type: t.type ? String(t.type) : void 0,
+    milestone: t.milestone || t.targetSprint ? String(t.milestone || t.targetSprint) : void 0,
+    acDone,
+    acTotal: acList.length
+  };
+}
+function formatTaskDetail(t) {
+  const acList = t.acceptanceCriteriaList || t.acceptanceCriteria || [];
+  const summary = summarizeTask(t);
+  return {
+    ...summary,
+    description: String(t.description || ""),
+    implementationPlan: String(t.implementationPlan || ""),
+    labels: Array.isArray(t.labels) ? t.labels.map(String) : [],
+    acceptanceCriteria: acList.map((ac, idx) => ({
+      index: idx + 1,
+      text: String(ac?.text || ac?.title || ""),
+      checked: Boolean(ac?.checked)
+    }))
+  };
+}
+function fitBoardPayloadWithinBudget(payload) {
+  const serialized = JSON.stringify(payload);
+  if (Buffer.byteLength(serialized, "utf8") <= SAFE_TOOL_PAYLOAD_BUDGET) {
+    return payload;
+  }
+  const tasks = Array.isArray(payload.tasks) ? [...payload.tasks] : [];
+  let truncated = false;
+  while (tasks.length > 0 && Buffer.byteLength(JSON.stringify({ ...payload, tasks, truncated: true }), "utf8") > SAFE_TOOL_PAYLOAD_BUDGET) {
+    tasks.pop();
+    truncated = true;
+  }
+  return { ...payload, tasks, truncated };
+}
+function fitDetailPayloadWithinBudget(detail) {
+  if (Buffer.byteLength(JSON.stringify(detail), "utf8") <= SAFE_TOOL_PAYLOAD_BUDGET) {
+    return detail;
+  }
+  const trimmed = { ...detail };
+  if (typeof trimmed.description === "string" && trimmed.description.length > 4e3) {
+    trimmed.description = trimmed.description.slice(0, 4e3) + "\n... [truncated]";
+  }
+  if (typeof trimmed.implementationPlan === "string" && trimmed.implementationPlan.length > 4e3) {
+    trimmed.implementationPlan = trimmed.implementationPlan.slice(0, 4e3) + "\n... [truncated]";
+  }
+  return trimmed;
+}
+function resolveCandidateProjects(registry, args) {
+  if (args.repoPath !== void 0) {
+    const resolved = resolveTargetProject(registry, args);
+    return resolved ? [resolved] : [];
+  }
+  if (args.projectId) {
+    return registry.projects.filter((p) => p.id === args.projectId);
+  }
+  return [
+    registry.projects.find((p) => p.id === registry.activeProjectId),
+    ...registry.projects.filter((p) => p.id !== registry.activeProjectId)
+  ].filter(Boolean);
+}
+function buildBoardListPayload(targetProject, args) {
+  const openOnly = args.openOnly !== void 0 ? Boolean(args.openOnly) : !args.status;
+  const tasks = BacklogService.listTasks(targetProject, {
+    openOnly: args.status ? false : openOnly,
+    status: args.status,
+    priority: args.priority,
+    search: args.search,
+    includeDeleted: false
+  });
+  const stats = BacklogService.getStats(targetProject);
+  const structuredContent = fitBoardPayloadWithinBudget({
+    projectId: targetProject.id,
+    projectName: targetProject.name,
+    repoPath: targetProject.repoPath,
+    stats: {
+      total: stats.total,
+      open: stats.open,
+      done: stats.done,
+      completionRate: stats.completionRate,
+      byStatus: stats.byStatus
+    },
+    tasks: tasks.map(summarizeTask)
+  });
+  return structuredContent;
+}
+async function handleMcpAppToolCall(name, args, registry) {
+  if (name === "gripm_open_board" || name === "gripm_app_list_tasks") {
+    const targetProject = resolveTargetProject(registry, args);
+    if (!targetProject) {
+      throw new Error("No registered projects found in gripm.");
+    }
+    const structuredContent = buildBoardListPayload(targetProject, args);
+    const contentText = `Gripm Mini-Board for ${targetProject.name}: ${structuredContent.stats.open} open / ${structuredContent.stats.total} total tasks (${structuredContent.tasks.length} shown).`;
+    return {
+      __mcpAppResult: true,
+      contentText,
+      structuredContent
+    };
+  }
+  if (name === "gripm_app_get_task") {
+    if (!args.taskId || typeof args.taskId !== "string" || !args.taskId.trim()) {
+      throw new Error("[MCP Validation] Parameter 'taskId' is required and must be a non-empty string.");
+    }
+    const cleanId = String(args.taskId).toLowerCase();
+    const candidateProjects = resolveCandidateProjects(registry, args);
+    for (const project of candidateProjects) {
+      try {
+        const res = BacklogService.getTask(project, cleanId);
+        if (res.found && res.task) {
+          const detail = fitDetailPayloadWithinBudget(formatTaskDetail(res.task));
+          return {
+            __mcpAppResult: true,
+            contentText: JSON.stringify(detail),
+            structuredContent: detail
+          };
+        }
+      } catch {
+      }
+    }
+    throw new Error(`Task ${args.taskId} not found.`);
+  }
+  if (name === "gripm_app_update_task") {
+    if (!args.taskId || typeof args.taskId !== "string" || !args.taskId.trim()) {
+      throw new Error("[MCP Validation] Parameter 'taskId' is required and must be a non-empty string.");
+    }
+    if (args.toggleAcIndex !== void 0) {
+      if (typeof args.toggleAcIndex !== "number" || !Number.isInteger(args.toggleAcIndex) || args.toggleAcIndex < 1) {
+        throw new Error(
+          `[MCP Validation] Invalid parameter 'toggleAcIndex': must be a positive integer, received '${args.toggleAcIndex}'.`
+        );
+      }
+    }
+    const candidateProjects = resolveCandidateProjects(registry, args);
+    for (const project of candidateProjects) {
+      try {
+        const res = BacklogService.updateTask(project, args.taskId, args, {
+          force: args.force,
+          verifyCommand: args.verifyCommand
+        });
+        if (res.ok) {
+          const refreshed = BacklogService.getTask(project, String(args.taskId).toLowerCase());
+          const detail = refreshed.found && refreshed.task ? fitDetailPayloadWithinBudget(formatTaskDetail(refreshed.task)) : { id: args.taskId, ok: true };
+          return {
+            __mcpAppResult: true,
+            contentText: JSON.stringify(detail),
+            structuredContent: detail
+          };
+        }
+      } catch (err) {
+        if (err.message && err.message.includes("[MCP Gatekeeper")) {
+          throw err;
+        }
+        if (err.message && (err.message.includes("not found") || err.message.includes("no encontrada"))) {
+          continue;
+        }
+        throw err;
+      }
+    }
+    throw new Error(`Task ${args.taskId} not found to update.`);
+  }
+  throw new Error(`Unknown MCP App tool: ${name}`);
+}
+
 // scripts/mcp-server.ts
 var __filename5 = fileURLToPath5(import.meta.url);
-var __dirname4 = path17.dirname(__filename5);
-var ROOT_DIR = path17.resolve(__dirname4, "..");
+var __dirname4 = path18.dirname(__filename5);
+var ROOT_DIR = path18.resolve(__dirname4, "..");
 var currentVersion = "0.5.0";
 try {
-  const pkg = JSON.parse(fs16.readFileSync(path17.join(ROOT_DIR, "package.json"), "utf8"));
+  const pkg = JSON.parse(fs17.readFileSync(path18.join(ROOT_DIR, "package.json"), "utf8"));
   if (pkg.version) currentVersion = pkg.version;
 } catch {
 }
@@ -5220,6 +5559,9 @@ async function handleToolCall(rawName, args) {
   await ensureMcpRoots();
   const registry = getRegistry2(args?.repoPath);
   const name = rawName;
+  if (isMcpAppTool(name)) {
+    return handleMcpAppToolCall(name, args, registry);
+  }
   if (name === "gripm_list_projects") {
     return {
       activeProjectId: registry.activeProjectId,
@@ -5418,22 +5760,22 @@ async function handleToolCall(rawName, args) {
     if (!targetProject) throw new Error("No hay proyectos registrados en gripm.");
     let releases = [];
     const repoPath = targetProject.repoPath || ROOT_DIR;
-    const releasesJsonPath = path17.join(repoPath, targetProject.backlogDir || "backlog", "releases.json");
-    const gripmReleasesPath = path17.join(repoPath, ".gripm/releases.json");
-    const dataReleasesPath = path17.join(ROOT_DIR, "data/releases.json");
-    if (fs16.existsSync(releasesJsonPath)) {
+    const releasesJsonPath = path18.join(repoPath, targetProject.backlogDir || "backlog", "releases.json");
+    const gripmReleasesPath = path18.join(repoPath, ".gripm/releases.json");
+    const dataReleasesPath = path18.join(ROOT_DIR, "data/releases.json");
+    if (fs17.existsSync(releasesJsonPath)) {
       try {
-        releases = JSON.parse(fs16.readFileSync(releasesJsonPath, "utf8"));
+        releases = JSON.parse(fs17.readFileSync(releasesJsonPath, "utf8"));
       } catch {
       }
-    } else if (fs16.existsSync(gripmReleasesPath)) {
+    } else if (fs17.existsSync(gripmReleasesPath)) {
       try {
-        releases = JSON.parse(fs16.readFileSync(gripmReleasesPath, "utf8"));
+        releases = JSON.parse(fs17.readFileSync(gripmReleasesPath, "utf8"));
       } catch {
       }
-    } else if (fs16.existsSync(dataReleasesPath)) {
+    } else if (fs17.existsSync(dataReleasesPath)) {
       try {
-        releases = JSON.parse(fs16.readFileSync(dataReleasesPath, "utf8"));
+        releases = JSON.parse(fs17.readFileSync(dataReleasesPath, "utf8"));
       } catch {
       }
     }
@@ -5442,16 +5784,16 @@ async function handleToolCall(rawName, args) {
     const codePrefix = (targetProject.codePrefix || "").toUpperCase().trim();
     if (releases.length === 0) {
       const notesPaths = [
-        path17.join(repoPath, "docs/RELEASE_NOTES.md"),
-        path17.join(repoPath, "docs/releasenotes.md"),
-        path17.join(repoPath, "RELEASE_NOTES.md"),
-        path17.join(repoPath, "releasenotes.md"),
-        path17.join(repoPath, "CHANGELOG.md")
+        path18.join(repoPath, "docs/RELEASE_NOTES.md"),
+        path18.join(repoPath, "docs/releasenotes.md"),
+        path18.join(repoPath, "RELEASE_NOTES.md"),
+        path18.join(repoPath, "releasenotes.md"),
+        path18.join(repoPath, "CHANGELOG.md")
       ];
       for (const np of notesPaths) {
-        if (fs16.existsSync(np)) {
+        if (fs17.existsSync(np)) {
           try {
-            const content = fs16.readFileSync(np, "utf8");
+            const content = fs17.readFileSync(np, "utf8");
             const sections = content.split(/(?=^##\s+)/m);
             for (const section of sections) {
               const trimmed = section.trim();
@@ -5542,13 +5884,13 @@ async function handleToolCall(rawName, args) {
     const targetProject = resolveTargetProject(registry, args);
     if (!targetProject) throw new Error("Proyecto no encontrado.");
     const sprintKey = String(args.sprintId || args.sprintName || "sprint").toLowerCase().replace(/[^a-z0-9_-]/g, "-");
-    const retrosDir = path17.join(targetProject.repoPath || ROOT_DIR, targetProject.backlogDir || "backlog", "retros");
-    if (!fs16.existsSync(retrosDir)) {
-      fs16.mkdirSync(retrosDir, { recursive: true });
+    const retrosDir = path18.join(targetProject.repoPath || ROOT_DIR, targetProject.backlogDir || "backlog", "retros");
+    if (!fs17.existsSync(retrosDir)) {
+      fs17.mkdirSync(retrosDir, { recursive: true });
     }
     const today = (/* @__PURE__ */ new Date()).toISOString().split("T")[0];
     const sprintTitle = args.sprintName || args.sprintId;
-    const filePath = path17.join(retrosDir, `${sprintKey}-retro.md`);
+    const filePath = path18.join(retrosDir, `${sprintKey}-retro.md`);
     const mdContent = `# Retrospectiva - ${sprintTitle}
 
 **Fecha:** ${today}  
@@ -5580,16 +5922,16 @@ ${Array.isArray(args.actions) && args.actions.length > 0 ? args.actions.map((act
   if (name === "gripm_list_retros") {
     const targetProject = resolveTargetProject(registry, args);
     if (!targetProject) throw new Error("Proyecto no encontrado.");
-    const retrosDir = path17.join(targetProject.repoPath || ROOT_DIR, targetProject.backlogDir || "backlog", "retros");
-    if (!fs16.existsSync(retrosDir)) {
+    const retrosDir = path18.join(targetProject.repoPath || ROOT_DIR, targetProject.backlogDir || "backlog", "retros");
+    if (!fs17.existsSync(retrosDir)) {
       return { ok: true, retros: [] };
     }
-    const files = fs16.readdirSync(retrosDir).filter((f) => f.endsWith(".md"));
+    const files = fs17.readdirSync(retrosDir).filter((f) => f.endsWith(".md"));
     const retros = [];
     for (const f of files) {
       try {
-        const full = path17.join(retrosDir, f);
-        const raw = fs16.readFileSync(full, "utf8");
+        const full = path18.join(retrosDir, f);
+        const raw = fs17.readFileSync(full, "utf8");
         const titleMatch = raw.match(/^#\s+(.+)$/m);
         const dateMatch = raw.match(/\*\*Fecha:\*\*\s*([^\n]+)/);
         retros.push({
@@ -5731,7 +6073,8 @@ rl.on("line", async (line) => {
         result: {
           protocolVersion: "2024-11-05",
           capabilities: {
-            tools: {}
+            tools: {},
+            resources: {}
           },
           serverInfo: {
             name: "gripm-mcp",
@@ -5756,6 +6099,48 @@ rl.on("line", async (line) => {
       }
       return;
     }
+    if (method === "resources/list") {
+      sendJsonRpc({
+        jsonrpc: "2.0",
+        id,
+        result: {
+          resources: listMcpResources()
+        }
+      });
+      return;
+    }
+    if (method === "resources/read") {
+      const uri = params?.uri;
+      if (!uri || typeof uri !== "string") {
+        sendJsonRpc({
+          jsonrpc: "2.0",
+          id,
+          error: {
+            code: -32602,
+            message: "Missing or invalid resource uri"
+          }
+        });
+        return;
+      }
+      try {
+        const res = readMcpResource(uri, ROOT_DIR);
+        sendJsonRpc({
+          jsonrpc: "2.0",
+          id,
+          result: res
+        });
+      } catch (resErr) {
+        sendJsonRpc({
+          jsonrpc: "2.0",
+          id,
+          error: {
+            code: resErr?.code || -32603,
+            message: resErr?.message || `Failed to read resource: ${uri}`
+          }
+        });
+      }
+      return;
+    }
     if (method === "tools/list") {
       sendJsonRpc({
         jsonrpc: "2.0",
@@ -5771,18 +6156,34 @@ rl.on("line", async (line) => {
       const toolArgs = params?.arguments || {};
       try {
         const result = await handleToolCall(toolName, toolArgs);
-        sendJsonRpc({
-          jsonrpc: "2.0",
-          id,
-          result: {
-            content: [
-              {
-                type: "text",
-                text: JSON.stringify(result, null, 2)
-              }
-            ]
-          }
-        });
+        if (result && result.__mcpAppResult) {
+          sendJsonRpc({
+            jsonrpc: "2.0",
+            id,
+            result: {
+              content: [
+                {
+                  type: "text",
+                  text: result.contentText
+                }
+              ],
+              structuredContent: result.structuredContent
+            }
+          });
+        } else {
+          sendJsonRpc({
+            jsonrpc: "2.0",
+            id,
+            result: {
+              content: [
+                {
+                  type: "text",
+                  text: JSON.stringify(result, null, 2)
+                }
+              ]
+            }
+          });
+        }
       } catch (toolErr) {
         sendJsonRpc({
           jsonrpc: "2.0",

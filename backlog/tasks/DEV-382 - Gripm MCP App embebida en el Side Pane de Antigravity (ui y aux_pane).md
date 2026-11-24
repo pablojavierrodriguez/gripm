@@ -1,7 +1,7 @@
 ---
 id: DEV-382
 title: "Gripm MCP App embebida en el Side Pane de Antigravity (ui:// y aux_pane / global sidebar)"
-status: ideas
+status: ready
 created_date: '2026-11-24'
 updated_date: '2026-11-24'
 labels:
@@ -45,10 +45,10 @@ Opening the full Gripm web cockpit (`localhost:4100`) forces context switching o
 ## Acceptance Criteria
 
 <!-- AC:BEGIN -->
-- [ ] #1 `gripm-mcp` advertises MCP `resources` capability, serves `ui://gripm/board.html` (`text/html;profile=mcp-app`, < 10 MiB single-file HTML), and exposes an `aux_pane` / `global` entrypoint tool accepting `{}` empty input.
-- [ ] #2 Embedded Mini-Board renders open tasks by status/priority under strict default CSP (`default-src 'none'`), persists status/AC toggles via app-only MCP tools (`app.callServerTool`), and adapts live to host light/dark theme variables (`useHostStyles`).
-- [ ] #3 When `message` / `updateModelContext` capabilities are present on the host surface, users can attach a selected task as model context or dispatch a prompt to the owning conversation (buttons hidden gracefully on `global` view where absent).
-- [ ] #4 Standalone Gripm Web Cockpit (`localhost:4100`) and existing MCP tools remain 100% unaffected, and headless tests verify resource MIME, payload budget (< 1 MiB tool results / < 10 MiB HTML), and app-only tool visibility.
+- [x] #1 `gripm-mcp` advertises MCP `resources` capability, serves `ui://gripm/board.html` (`text/html;profile=mcp-app`, < 10 MiB single-file HTML), and exposes an `aux_pane` / `global` entrypoint tool accepting `{}` empty input.
+- [x] #2 Embedded Mini-Board renders open tasks by status/priority under strict default CSP (`default-src 'none'`), persists status/AC toggles via app-only MCP tools (`app.callServerTool`), and adapts live to host light/dark theme variables (`useHostStyles`).
+- [x] #3 When `message` / `updateModelContext` capabilities are present on the host surface, users can attach a selected task as model context or dispatch a prompt to the owning conversation (buttons hidden gracefully on `global` view where absent).
+- [x] #4 Standalone Gripm Web Cockpit (`localhost:4100`) and existing MCP tools remain 100% unaffected, and headless tests verify resource MIME, payload budget (< 1 MiB tool results / < 10 MiB HTML), and app-only tool visibility.
 <!-- AC:END -->
 
 ## Implementation Plan

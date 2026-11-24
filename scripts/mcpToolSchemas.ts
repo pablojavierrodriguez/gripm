@@ -6,12 +6,14 @@
 
 export interface McpToolDefinition {
   name: string;
+  title?: string;
   description: string;
   inputSchema: {
     type: string;
     properties: Record<string, any>;
     required?: string[];
   };
+  _meta?: Record<string, any>;
 }
 
 const REPO_PATH_PROP = {
@@ -285,6 +287,103 @@ export const CANONICAL_TOOLS: McpToolDefinition[] = [
           type: 'string',
           description: 'Project ID or code to inspect (optional, defaults to active project).'
         }
+      }
+    }
+  },
+  {
+    name: 'gripm_open_board',
+    title: 'Gripm Board',
+    description: 'Opens the embedded Gripm Mini-Board UI in the Antigravity side pane or sidebar. Accepts empty {} arguments.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        repoPath: REPO_PATH_PROP,
+        projectId: { type: 'string', description: 'Optional Project ID.' },
+        status: {
+          type: 'string',
+          description: 'Optional initial status filter (e.g. "doing", "review", "draft").'
+        }
+      }
+    },
+    _meta: {
+      ui: {
+        resourceUri: 'ui://gripm/board.html'
+      },
+      'com.google.antigravity/ui': {
+        entrypoints: [
+          { type: 'aux_pane', title: 'Gripm Board' },
+          { type: 'global', title: 'Gripm Board' }
+        ]
+      }
+    }
+  },
+  {
+    name: 'gripm_app_list_tasks',
+    description: 'App-only tool to fetch compact task list and stats for the embedded Gripm Mini-Board.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        repoPath: REPO_PATH_PROP,
+        projectId: { type: 'string', description: 'Optional Project ID.' },
+        openOnly: { type: 'boolean', description: 'If true, returns only open tasks.' },
+        status: { type: 'string', description: 'Optional status filter.' },
+        priority: { type: 'string', description: 'Optional priority filter.' },
+        search: { type: 'string', description: 'Optional search term.' }
+      }
+    },
+    _meta: {
+      ui: {
+        visibility: ['app']
+      }
+    }
+  },
+  {
+    name: 'gripm_app_get_task',
+    description: 'App-only tool to fetch full task detail and acceptance criteria for the embedded Gripm Mini-Board.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        taskId: { type: 'string', description: 'Task ID or code.' },
+        repoPath: REPO_PATH_PROP,
+        projectId: { type: 'string', description: 'Optional Project ID.' }
+      },
+      required: ['taskId']
+    },
+    _meta: {
+      ui: {
+        visibility: ['app']
+      }
+    }
+  },
+  {
+    name: 'gripm_app_update_task',
+    description: 'App-only tool to eagerly persist status or acceptance criterion toggles from the embedded Gripm Mini-Board.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        taskId: { type: 'string', description: 'Task ID or code.' },
+        repoPath: REPO_PATH_PROP,
+        projectId: { type: 'string', description: 'Optional Project ID.' },
+        status: {
+          type: 'string',
+          enum: ['draft', 'doing', 'review', 'ready', 'done', 'dismissed', 'cancelled', 'ideas'],
+          description: 'New task status.'
+        },
+        priority: {
+          type: 'string',
+          enum: ['urgent', 'high', 'medium', 'low'],
+          description: 'New task priority.'
+        },
+        toggleAcIndex: {
+          type: 'number',
+          description: '1-indexed acceptance criterion to toggle.'
+        }
+      },
+      required: ['taskId']
+    },
+    _meta: {
+      ui: {
+        visibility: ['app']
       }
     }
   }

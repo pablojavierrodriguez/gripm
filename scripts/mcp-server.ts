@@ -15,6 +15,12 @@ import { BacklogService } from '../server/services/backlogService.ts';
 import { scanCodebase } from '../server/services/auditService.ts';
 import { CANONICAL_TOOLS } from './mcpToolSchemas.ts';
 import {
+  handleMcpAppToolCall,
+  isMcpAppTool,
+  listMcpResources,
+  readMcpResource
+} from './mcpAppHandlers.ts';
+import {
   McpRoot,
   ProjectMeta,
   RegistryData,
@@ -163,6 +169,10 @@ async function handleToolCall(rawName: string, args: any): Promise<any> {
   await ensureMcpRoots();
   const registry = getRegistry(args?.repoPath);
   const name = rawName;
+
+  if (isMcpAppTool(name)) {
+    return handleMcpAppToolCall(name, args, registry);
+  }
 
   if (name === 'gripm_list_projects') {
     return {
@@ -744,7 +754,8 @@ rl.on('line', async (line) => {
         result: {
           protocolVersion: '2024-11-05',
           capabilities: {
-            tools: {}
+            tools: {},
+            resources: {}
           },
           serverInfo: {
             name: 'gripm-mcp',
@@ -770,6 +781,50 @@ rl.on('line', async (line) => {
       return;
     }
 
+    if (method === 'resources/list') {
+      sendJsonRpc({
+        jsonrpc: '2.0',
+        id,
+        result: {
+          resources: listMcpResources()
+        }
+      });
+      return;
+    }
+
+    if (method === 'resources/read') {
+      const uri = params?.uri;
+      if (!uri || typeof uri !== 'string') {
+        sendJsonRpc({
+          jsonrpc: '2.0',
+          id,
+          error: {
+            code: -32602,
+            message: 'Missing or invalid resource uri'
+          }
+        });
+        return;
+      }
+      try {
+        const res = readMcpResource(uri, ROOT_DIR);
+        sendJsonRpc({
+          jsonrpc: '2.0',
+          id,
+          result: res
+        });
+      } catch (resErr: any) {
+        sendJsonRpc({
+          jsonrpc: '2.0',
+          id,
+          error: {
+            code: resErr?.code || -32603,
+            message: resErr?.message || `Failed to read resource: ${uri}`
+          }
+        });
+      }
+      return;
+    }
+
     if (method === 'tools/list') {
       sendJsonRpc({
         jsonrpc: '2.0',
@@ -787,18 +842,34 @@ rl.on('line', async (line) => {
 
       try {
         const result = await handleToolCall(toolName, toolArgs);
-        sendJsonRpc({
-          jsonrpc: '2.0',
-          id,
-          result: {
-            content: [
-              {
-                type: 'text',
-                text: JSON.stringify(result, null, 2)
-              }
-            ]
-          }
-        });
+        if (result && result.__mcpAppResult) {
+          sendJsonRpc({
+            jsonrpc: '2.0',
+            id,
+            result: {
+              content: [
+                {
+                  type: 'text',
+                  text: result.contentText
+                }
+              ],
+              structuredContent: result.structuredContent
+            }
+          });
+        } else {
+          sendJsonRpc({
+            jsonrpc: '2.0',
+            id,
+            result: {
+              content: [
+                {
+                  type: 'text',
+                  text: JSON.stringify(result, null, 2)
+                }
+              ]
+            }
+          });
+        }
       } catch (toolErr: any) {
         sendJsonRpc({
           jsonrpc: '2.0',

@@ -76,6 +76,7 @@ const REQUIRED_ENTRIES = [
   'bin/server.js',
   'bin/gripm-cli.js',
   'dist/index.html',
+  'dist/mcp-app/board.html',
   'public/logo.png',
   'data/demo-backlog.json',
   'package.json',
