@@ -28,6 +28,7 @@ import { execSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { validatePluginBundle } from './build-antigravity-plugin.js';
 
 let esbuild;
 try {
@@ -419,6 +420,21 @@ for (const file of files) {
 
 checkScriptRefs();
 await checkMcpBinarySync(files, isAll);
+
+const PLUGIN_WATCH_FILES = new Set([
+  'package.json',
+  '.antigravity-plugin/plugin.json',
+  'mcp_config.json',
+  'rules/AGENTS.md',
+  'skills/gripm/SKILL.md',
+  '.agents/skills/gripm/SKILL.md',
+  'assets/logo.svg',
+]);
+if (isAll || files.some((f) => PLUGIN_WATCH_FILES.has(f.replace(/\\/g, '/')))) {
+  for (const err of validatePluginBundle(ROOT)) {
+    fail('.antigravity-plugin/plugin.json', err, 'Ejecutá `npm run build:plugin` para sincronizar el bundle.');
+  }
+}
 
 for (const s of skipped) console.log(`   ℹ️  ${s}`);
 

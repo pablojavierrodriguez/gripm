@@ -1,0 +1,21 @@
+{
+  "name": "gripm",
+  "displayName": "Gripm",
+  "version": "1.12.0",
+  "description": "Local-first Agile & Product Management cockpit with Markdown backlog, MCP server, and mechanical quality gates.",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "List all open tasks in this repository Gripm backlog",
+    "Show project health stats and current sprint progress",
+    "Create a new backlog task with structured acceptance criteria"
+  ],
+  "author": {
+    "name": "gripm Contributors",
+    "url": "https://github.com/pablojavierrodriguez/gripm"
+  },
+  "homepage": "https://github.com/pablojavierrodriguez/gripm#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/pablojavierrodriguez/gripm"
+  }
+}

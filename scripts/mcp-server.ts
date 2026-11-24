@@ -9,13 +9,18 @@ import fs from 'node:fs';
 import path from 'node:path';
 import readline from 'node:readline';
 import { fileURLToPath } from 'node:url';
-import { loadRegistryFile, resolveProjectIdentity } from './registryConfig.js';
 import { formatUpdateBanner, checkForUpdates, getCachedUpdateInfo, semverGreaterThan } from './updateChecker.js';
 import { atomicWriteFileSync } from '../server/services/atomicWrite.ts';
 import { BacklogService } from '../server/services/backlogService.ts';
-import { isAllowedBrowsePath, isSystemRootDir } from '../server/services/fsExplorer.ts';
 import { scanCodebase } from '../server/services/auditService.ts';
 import { CANONICAL_TOOLS } from './mcpToolSchemas.ts';
+import {
+  McpRoot,
+  ProjectMeta,
+  RegistryData,
+  resolveWorkspaceRegistry,
+  resolveTargetProject
+} from './mcpWorkspaceResolver.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -69,76 +74,81 @@ try {
   }).catch(() => {});
 } catch {}
 
-interface ProjectMeta {
-  id: string;
-  name: string;
-  codePrefix: string;
-  repoPath?: string;
-  description?: string;
-  isDemo?: boolean;
-  storageType?: 'json' | 'markdown';
-  backlogDir?: string;
-  createdAt: string;
-  error?: string;
+function getRegistry(explicitRepoPath?: string): RegistryData {
+  return resolveWorkspaceRegistry({
+    rootDir: ROOT_DIR,
+    argv: process.argv.slice(2),
+    mcpRoots: cachedMcpRoots,
+    explicitRepoPath
+  });
 }
 
+let clientSupportsRoots = false;
+let cachedMcpRoots: McpRoot[] = [];
+let rootsFetched = false;
+let rootsFetchPromise: Promise<void> | null = null;
+let serverRequestSeq = 0;
 
+interface PendingClientRequest {
+  resolve: (result: any) => void;
+  reject: (err: Error) => void;
+  timer: NodeJS.Timeout;
+}
 
-function getRegistry(): { activeProjectId: string; projects: ProjectMeta[] } {
-  let reg: { activeProjectId: string; projects: ProjectMeta[] } = loadRegistryFile(ROOT_DIR);
-  if (!reg || !Array.isArray(reg.projects)) {
-    reg = { activeProjectId: '', projects: [] };
+const pendingClientRequests = new Map<string | number, PendingClientRequest>();
+
+function sendClientRequest(method: string, params: Record<string, any> = {}, timeoutMs = 1500): Promise<any> {
+  const reqId = `gripm-srv-${++serverRequestSeq}`;
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      pendingClientRequests.delete(reqId);
+      reject(new Error(`Timeout waiting for client response to ${method}`));
+    }, timeoutMs);
+    if (typeof timer.unref === 'function') {
+      timer.unref();
+    }
+    pendingClientRequests.set(reqId, { resolve, reject, timer });
+    sendJsonRpc({
+      jsonrpc: '2.0',
+      id: reqId,
+      method,
+      params
+    });
+  });
+}
+
+function requestMcpRoots(): Promise<void> {
+  if (!clientSupportsRoots) {
+    rootsFetched = true;
+    return Promise.resolve();
   }
-
-  // CLI arg support: --repo <dir>, -r <dir> or -p <dir>
-  const args = process.argv.slice(2);
-  let cliRepo: string | null = null;
-  const repoIdx = args.findIndex(a => a === '--repo' || a === '-r' || a === '-p');
-  if (repoIdx !== -1 && args[repoIdx + 1]) {
-    cliRepo = path.resolve(args[repoIdx + 1]);
-    // SEC-03: Validate containment and existence of --repo
-    if (!fs.existsSync(cliRepo) || !fs.statSync(cliRepo).isDirectory()) {
-      throw new Error(`[MCP Security] Error: La ruta provista en --repo '${cliRepo}' no existe o no es un directorio.`);
-    }
-    if (isSystemRootDir(cliRepo)) {
-      throw new Error(`[MCP Security] Error: La ruta provista en --repo '${cliRepo}' es una raíz o directorio protegido del sistema.`);
-    }
-    const knownRoots = (reg.projects || []).map(p => p.repoPath || '').filter(Boolean);
-    if (!isAllowedBrowsePath(cliRepo, knownRoots)) {
-      throw new Error(`[MCP Security] Error: La ruta provista en --repo '${cliRepo}' está fuera de las rutas autorizadas de contención.`);
-    }
-  }
-
-  const targetRepo = cliRepo || process.cwd();
-  const hasMdBacklog = fs.existsSync(path.join(targetRepo, 'backlog/tasks'));
-  const hasJsonBacklog = fs.existsSync(path.join(targetRepo, '.gripm/backlog.json'));
-
-  if (hasMdBacklog || hasJsonBacklog || cliRepo) {
-    const existing = reg.projects.find(p => p.repoPath && path.resolve(p.repoPath) === targetRepo);
-    const identity = resolveProjectIdentity(targetRepo);
-    if (existing) {
-      if (identity.id && identity.id !== existing.id) {
-        existing.id = identity.id;
+  const p = sendClientRequest('roots/list', {}, 1500)
+    .then((result) => {
+      if (result && Array.isArray(result.roots)) {
+        cachedMcpRoots = result.roots;
       }
-      existing.name = identity.name || existing.name;
-      existing.codePrefix = identity.codePrefix || existing.codePrefix;
-      reg.activeProjectId = existing.id;
-    } else {
-      const synthProject: ProjectMeta = {
-        id: identity.id,
-        name: identity.name,
-        codePrefix: identity.codePrefix,
-        repoPath: targetRepo,
-        storageType: hasMdBacklog ? 'markdown' : 'json',
-        backlogDir: 'backlog',
-        createdAt: new Date().toISOString()
-      };
-      reg.projects.unshift(synthProject);
-      reg.activeProjectId = identity.id;
-    }
-  }
+      rootsFetched = true;
+    })
+    .catch(() => {
+      // Non-blocking fallback: if client does not respond or errors on roots/list, proceed with existing registry/cwd
+      rootsFetched = true;
+    })
+    .finally(() => {
+      if (rootsFetchPromise === p) {
+        rootsFetchPromise = null;
+      }
+    });
+  rootsFetchPromise = p;
+  return p;
+}
 
-  return reg;
+async function ensureMcpRoots(): Promise<void> {
+  if (!clientSupportsRoots || rootsFetched) return;
+  if (rootsFetchPromise) {
+    await rootsFetchPromise;
+    return;
+  }
+  await requestMcpRoots();
 }
 
 function readTasksForProject(project: ProjectMeta): any[] {
@@ -150,7 +160,8 @@ const TOOLS = CANONICAL_TOOLS;
 
 // Tool execution handler
 async function handleToolCall(rawName: string, args: any): Promise<any> {
-  const registry = getRegistry();
+  await ensureMcpRoots();
+  const registry = getRegistry(args?.repoPath);
   const name = rawName;
 
   if (name === 'gripm_list_projects') {
@@ -167,9 +178,7 @@ async function handleToolCall(rawName: string, args: any): Promise<any> {
   }
 
   if (name === 'gripm_list_tasks') {
-    const targetProject = registry.projects.find(p => p.id === args.projectId) 
-      || registry.projects.find(p => p.id === registry.activeProjectId) 
-      || registry.projects[0];
+    const targetProject = resolveTargetProject(registry, args);
 
     if (!targetProject) throw new Error('No hay proyectos registrados en gripm.');
 
@@ -249,9 +258,7 @@ async function handleToolCall(rawName: string, args: any): Promise<any> {
   }
 
   if (name === 'gripm_get_stats') {
-    const targetProject = registry.projects.find(p => p.id === args.projectId) 
-      || registry.projects.find(p => p.id === registry.activeProjectId) 
-      || registry.projects[0];
+    const targetProject = resolveTargetProject(registry, args);
 
     if (!targetProject) throw new Error('No hay proyectos registrados en gripm.');
 
@@ -271,9 +278,7 @@ async function handleToolCall(rawName: string, args: any): Promise<any> {
   }
 
   if (name === 'gripm_bulk_update_tasks') {
-    const targetProject = registry.projects.find(p => p.id === args.projectId) 
-      || registry.projects.find(p => p.id === registry.activeProjectId) 
-      || registry.projects[0];
+    const targetProject = resolveTargetProject(registry, args);
 
     if (!targetProject) throw new Error('No hay proyectos registrados en gripm.');
 
@@ -295,12 +300,14 @@ async function handleToolCall(rawName: string, args: any): Promise<any> {
       throw new Error(`[MCP Validation] Parameter 'taskId' is required and must be a non-empty string.`);
     }
     const cleanId = String(args.taskId).toLowerCase();
-    const candidateProjects = args.projectId
-      ? registry.projects.filter(p => p.id === args.projectId)
-      : [
-          registry.projects.find(p => p.id === registry.activeProjectId),
-          ...registry.projects.filter(p => p.id !== registry.activeProjectId)
-        ].filter(Boolean) as ProjectMeta[];
+    const candidateProjects = args.repoPath !== undefined
+      ? [resolveTargetProject(registry, args)].filter(Boolean) as ProjectMeta[]
+      : args.projectId
+        ? registry.projects.filter(p => p.id === args.projectId)
+        : [
+            registry.projects.find(p => p.id === registry.activeProjectId),
+            ...registry.projects.filter(p => p.id !== registry.activeProjectId)
+          ].filter(Boolean) as ProjectMeta[];
 
     for (const p of candidateProjects) {
       try {
@@ -312,9 +319,7 @@ async function handleToolCall(rawName: string, args: any): Promise<any> {
   }
 
   if (name === 'gripm_create_task') {
-    const project = registry.projects.find(p => p.id === args.projectId) 
-      || registry.projects.find(p => p.id === registry.activeProjectId) 
-      || registry.projects[0];
+    const project = resolveTargetProject(registry, args);
     if (!project) throw new Error('Project not found.');
 
     return BacklogService.createTask(project as any, args);
@@ -330,12 +335,14 @@ async function handleToolCall(rawName: string, args: any): Promise<any> {
       }
     }
 
-    const candidateProjects = args.projectId
-      ? registry.projects.filter(p => p.id === args.projectId)
-      : [
-          registry.projects.find(p => p.id === registry.activeProjectId),
-          ...registry.projects.filter(p => p.id !== registry.activeProjectId)
-        ].filter(Boolean) as ProjectMeta[];
+    const candidateProjects = args.repoPath !== undefined
+      ? [resolveTargetProject(registry, args)].filter(Boolean) as ProjectMeta[]
+      : args.projectId
+        ? registry.projects.filter(p => p.id === args.projectId)
+        : [
+            registry.projects.find(p => p.id === registry.activeProjectId),
+            ...registry.projects.filter(p => p.id !== registry.activeProjectId)
+          ].filter(Boolean) as ProjectMeta[];
 
     for (const project of candidateProjects) {
       try {
@@ -358,9 +365,7 @@ async function handleToolCall(rawName: string, args: any): Promise<any> {
   }
 
   if (name === 'gripm_export_backlog') {
-    const project = registry.projects.find(p => p.id === args.projectId) 
-      || registry.projects.find(p => p.id === registry.activeProjectId) 
-      || registry.projects[0];
+    const project = resolveTargetProject(registry, args);
     if (!project) throw new Error('Proyecto no encontrado.');
 
     const res = BacklogService.exportBacklogMd(project as any, { save: true });
@@ -372,9 +377,7 @@ async function handleToolCall(rawName: string, args: any): Promise<any> {
   }
 
   if (name === 'gripm_sync_backlog') {
-    const targetProject = registry.projects.find(p => p.id === args.projectId) 
-      || registry.projects.find(p => p.id === registry.activeProjectId) 
-      || registry.projects[0];
+    const targetProject = resolveTargetProject(registry, args);
     if (!targetProject) throw new Error('Proyecto no encontrado.');
 
     const res = BacklogService.syncBacklog(targetProject as any, { autoFix: args.autoFix });
@@ -391,9 +394,7 @@ async function handleToolCall(rawName: string, args: any): Promise<any> {
   }
 
   if (name === 'gripm_list_releases') {
-    const targetProject = registry.projects.find(p => p.id === args.projectId) 
-      || registry.projects.find(p => p.id === registry.activeProjectId) 
-      || registry.projects[0];
+    const targetProject = resolveTargetProject(registry, args);
 
     if (!targetProject) throw new Error('No hay proyectos registrados en gripm.');
 
@@ -523,9 +524,7 @@ async function handleToolCall(rawName: string, args: any): Promise<any> {
   }
 
   if (name === 'gripm_create_retro') {
-    const targetProject = registry.projects.find(p => p.id === args.projectId) 
-      || registry.projects.find(p => p.id === registry.activeProjectId) 
-      || registry.projects[0];
+    const targetProject = resolveTargetProject(registry, args);
     if (!targetProject) throw new Error('Proyecto no encontrado.');
 
     const sprintKey = String(args.sprintId || args.sprintName || 'sprint').toLowerCase().replace(/[^a-z0-9_-]/g, '-');
@@ -571,9 +570,7 @@ ${Array.isArray(args.actions) && args.actions.length > 0
   }
 
   if (name === 'gripm_list_retros') {
-    const targetProject = registry.projects.find(p => p.id === args.projectId) 
-      || registry.projects.find(p => p.id === registry.activeProjectId) 
-      || registry.projects[0];
+    const targetProject = resolveTargetProject(registry, args);
     if (!targetProject) throw new Error('Proyecto no encontrado.');
 
     const retrosDir = path.join(targetProject.repoPath || ROOT_DIR, targetProject.backlogDir || 'backlog', 'retros');
@@ -619,9 +616,7 @@ ${Array.isArray(args.actions) && args.actions.length > 0
       throw new Error(`[MCP Validation] Invalid parameter 'category': must be one of [${validCategories.join(', ')}], received '${category}'.`);
     }
 
-    const targetProject = (args.projectId ? registry.projects.find(p => p.id === args.projectId) : null)
-      || registry.projects.find(p => p.id === registry.activeProjectId)
-      || registry.projects[0];
+    const targetProject = resolveTargetProject(registry, args);
 
     const repoPath = targetProject?.repoPath || ROOT_DIR;
     const report = await scanCodebase(repoPath);
@@ -723,7 +718,26 @@ rl.on('line', async (line) => {
     const request = JSON.parse(line);
     const { id, method, params } = request;
 
+    // Handle JSON-RPC responses from client to server-initiated requests (e.g. roots/list)
+    if (id !== undefined && !method) {
+      const pending = pendingClientRequests.get(id);
+      if (pending) {
+        clearTimeout(pending.timer);
+        pendingClientRequests.delete(id);
+        if (request.error) {
+          pending.reject(new Error(request.error.message || 'Client request error'));
+        } else {
+          pending.resolve(request.result);
+        }
+      }
+      return;
+    }
+
     if (method === 'initialize') {
+      clientSupportsRoots = Boolean(params?.capabilities?.roots);
+      cachedMcpRoots = [];
+      rootsFetched = !clientSupportsRoots;
+      rootsFetchPromise = null;
       sendJsonRpc({
         jsonrpc: '2.0',
         id,
@@ -742,7 +756,17 @@ rl.on('line', async (line) => {
     }
 
     if (method === 'notifications/initialized') {
-      // No response required for notifications
+      if (clientSupportsRoots && !rootsFetchPromise) {
+        requestMcpRoots().catch(() => {});
+      }
+      return;
+    }
+
+    if (method === 'notifications/roots/list_changed') {
+      if (clientSupportsRoots) {
+        rootsFetched = false;
+        requestMcpRoots().catch(() => {});
+      }
       return;
     }
 

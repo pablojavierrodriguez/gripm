@@ -96,6 +96,16 @@ Gripm provides a built-in **Model Context Protocol (MCP)** server over `stdio` (
 
 ### Configuration
 
+#### Antigravity (1-Step Native Plugin)
+
+Install the bundled Antigravity plugin (includes `gripm-mcp`, skill, and conditional workspace rule with zero `npx` cold-start):
+
+```bash
+agy plugin install https://github.com/pablojavierrodriguez/gripm
+```
+
+#### Cursor / Claude Code / Other MCP Clients
+
 Add Gripm to your AI client's configuration (e.g. `claude_desktop_config.json` or Cursor's MCP settings):
 
 ```json

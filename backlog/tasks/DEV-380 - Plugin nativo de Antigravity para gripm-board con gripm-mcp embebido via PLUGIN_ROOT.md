@@ -1,7 +1,7 @@
 ---
 id: DEV-380
 title: "Plugin nativo de Antigravity para @gripm/board (.antigravity-plugin) con gripm-mcp embebido via PLUGIN_ROOT"
-status: draft
+status: ready
 created_date: '2026-11-24'
 updated_date: '2026-11-24'
 labels:
@@ -59,11 +59,11 @@ Installing `@gripm/board` into Antigravity today requires manual `mcp_config.jso
 ## Acceptance Criteria
 
 <!-- AC:BEGIN -->
-- [ ] #1 `.antigravity-plugin/plugin.json` (and staged/distributable plugin bundle) declares valid Antigravity manifest fields (`name: "gripm"`, `displayName`, `version` equal to `package.json`, `description`, `logo`, 3 `suggestedPrompts`, `author`, `homepage`, `repository`) with zero unknown fields and zero em/en-dashes.
-- [ ] #2 Plugin `mcp_config.json` launches the bundled `bin/gripm-mcp.js` via `node` and `${PLUGIN_ROOT}` (zero `npx` network dependency), with a clean non-redundant server key, and works with `DEV-379` multi-workspace resolution.
-- [ ] #3 Plugin includes `skills/gripm/SKILL.md` (in parity with `.agents/skills/gripm/SKILL.md`), `assets/logo.svg`, and a lean `rules/AGENTS.md` (< 2 KB) that stays silent in workspaces without a Gripm backlog and leaks zero `@gripm/playbook` dogfooding files.
-- [ ] #4 `scripts/verify-publish-surface.js` and automated tests verify manifest parity, plugin layout, and zero dogfooding leakage; `agy plugin validate --strict` passes when `agy` CLI is available locally.
-- [ ] #5 Full Verification Pyramid passes (`npx tsc --noEmit`, `npm test`, `npm run publish:check`, `npm run build`, `node scripts/verify-changes.js --all`).
+- [x] #1 `.antigravity-plugin/plugin.json` (and staged/distributable plugin bundle) declares valid Antigravity manifest fields (`name: "gripm"`, `displayName`, `version` equal to `package.json`, `description`, `logo`, 3 `suggestedPrompts`, `author`, `homepage`, `repository`) with zero unknown fields and zero em/en-dashes.
+- [x] #2 Plugin `mcp_config.json` launches the bundled `bin/gripm-mcp.js` via `node` and `${PLUGIN_ROOT}` (zero `npx` network dependency), with a clean non-redundant server key, and works with `DEV-379` multi-workspace resolution.
+- [x] #3 Plugin includes `skills/gripm/SKILL.md` (in parity with `.agents/skills/gripm/SKILL.md`), `assets/logo.svg`, and a lean `rules/AGENTS.md` (< 2 KB) that stays silent in workspaces without a Gripm backlog and leaks zero `@gripm/playbook` dogfooding files.
+- [x] #4 `scripts/verify-publish-surface.js` and automated tests verify manifest parity, plugin layout, and zero dogfooding leakage; `agy plugin validate --strict` passes when `agy` CLI is available locally.
+- [x] #5 Full Verification Pyramid passes (`npx tsc --noEmit`, `npm test`, `npm run publish:check`, `npm run build`, `node scripts/verify-changes.js --all`).
 <!-- AC:END -->
 
 ## Implementation Plan

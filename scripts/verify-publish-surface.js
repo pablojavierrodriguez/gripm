@@ -27,6 +27,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { stripScripts } from './prepack-strip-scripts.js';
 import { restoreScripts } from './postpack-restore-scripts.js';
+import { validatePluginBundle } from './build-antigravity-plugin.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
@@ -220,6 +221,13 @@ try {
       console.error(`  ${c.red('✖')} FALTA EN EL TARBALL (esperado por allowlist): ${required}`);
       failed = true;
     }
+  }
+
+  // 7. Chequeo D - Antigravity plugin bundle (.antigravity-plugin/plugin.json, mcp_config.json, rules/AGENTS.md, skills/gripm/SKILL.md)
+  const pluginErrors = validatePluginBundle(ROOT);
+  for (const err of pluginErrors) {
+    console.error(`  ${c.red('✖')} ANTIGRAVITY PLUGIN INVÁLIDO: ${err}`);
+    failed = true;
   }
 
   if (failed) {

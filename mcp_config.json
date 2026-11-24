@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "board": {
+      "command": "node",
+      "args": [
+        "${PLUGIN_ROOT}/bin/gripm-mcp.js"
+      ]
+    }
+  }
+}

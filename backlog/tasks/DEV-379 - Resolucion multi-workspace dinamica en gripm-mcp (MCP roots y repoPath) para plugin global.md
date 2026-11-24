@@ -1,7 +1,7 @@
 ---
 id: DEV-379
 title: "Resolucion multi-workspace dinamica en gripm-mcp (MCP roots y repoPath) para plugin global"
-status: draft
+status: ready
 created_date: '2026-11-24'
 updated_date: '2026-11-24'
 labels:
@@ -50,10 +50,10 @@ In `scripts/mcp-server.ts`, `getRegistry()` currently resolves the target reposi
 ## Acceptance Criteria
 
 <!-- AC:BEGIN -->
-- [ ] #1 `gripm-mcp` supports optional `repoPath` on workspace-scoped MCP tools (declared in `scripts/mcpToolSchemas.ts`) so a globally installed plugin MCP server can operate cleanly across multiple open repositories without restarting or hardcoding `--repo`.
-- [ ] #2 When the MCP client advertises `roots` capability during `initialize`, `gripm-mcp` queries `roots/list`, parses `file://` URIs safely on Windows and POSIX, and auto-discovers Gripm backlogs (`backlog/tasks` or `.gripm/backlog.json`) in active roots.
-- [ ] #3 All `repoPath` and `roots` inputs enforce `SEC-03` containment checks (`!isSystemRootDir`, `isAllowedBrowsePath`, directory existence) and reject traversal or protected system paths cleanly.
-- [ ] #4 Existing `--repo`, `projectId`, and `process.cwd()` workflows remain 100% backward compatible, `scripts/mcp-server.ts` stays under 1000 LOC, and rebuilt `bin/gripm-mcp.js` passes `npx tsc --noEmit`, `npm test`, `npm run test:linux`, and `npm run build`.
+- [x] #1 `gripm-mcp` supports optional `repoPath` on workspace-scoped MCP tools (declared in `scripts/mcpToolSchemas.ts`) so a globally installed plugin MCP server can operate cleanly across multiple open repositories without restarting or hardcoding `--repo`.
+- [x] #2 When the MCP client advertises `roots` capability during `initialize`, `gripm-mcp` queries `roots/list`, parses `file://` URIs safely on Windows and POSIX, and auto-discovers Gripm backlogs (`backlog/tasks` or `.gripm/backlog.json`) in active roots.
+- [x] #3 All `repoPath` and `roots` inputs enforce `SEC-03` containment checks (`!isSystemRootDir`, `isAllowedBrowsePath`, directory existence) and reject traversal or protected system paths cleanly.
+- [x] #4 Existing `--repo`, `projectId`, and `process.cwd()` workflows remain 100% backward compatible, `scripts/mcp-server.ts` stays under 1000 LOC, and rebuilt `bin/gripm-mcp.js` passes `npx tsc --noEmit`, `npm test`, `npm run test:linux`, and `npm run build`.
 <!-- AC:END -->
 
 ## Implementation Plan

@@ -96,6 +96,16 @@ Gripm incluye un servidor nativo **Model Context Protocol (MCP)** sobre `stdio` 
 
 ### Configuración
 
+#### Antigravity (Plugin nativo en 1 paso)
+
+Instala el plugin nativo de Antigravity (incluye `gripm-mcp`, skill y regla condicional de workspace sin latencia de `npx`):
+
+```bash
+agy plugin install https://github.com/pablojavierrodriguez/gripm
+```
+
+#### Cursor / Claude Code / Otros clientes MCP
+
 Agrega Gripm a la configuración MCP de tu cliente de IA (ej: `claude_desktop_config.json` o la configuración MCP de Cursor):
 
 ```json

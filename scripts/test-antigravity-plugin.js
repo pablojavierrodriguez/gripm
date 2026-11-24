@@ -1,0 +1,150 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import {
+  ALLOWED_MANIFEST_FIELDS,
+  MAX_RULES_BYTES,
+  REPO_ROOT,
+  validatePluginBundle,
+} from './build-antigravity-plugin.js';
+
+console.log('🧪 Iniciando pruebas del plugin nativo de Antigravity (DEV-380)...');
+
+// 1. Validate bundle in repo root
+const errors = validatePluginBundle(REPO_ROOT);
+assert.deepEqual(errors, [], `Plugin bundle validation failed: ${errors.join('; ')}`);
+
+const pkg = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'package.json'), 'utf8'));
+const manifest = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, '.antigravity-plugin/plugin.json'), 'utf8'));
+
+for (const key of Object.keys(manifest)) {
+  assert.ok(ALLOWED_MANIFEST_FIELDS.has(key), `Unexpected manifest key: ${key}`);
+}
+assert.equal(manifest.name, 'gripm');
+assert.equal(manifest.displayName, 'Gripm');
+assert.equal(manifest.version, pkg.version);
+assert.equal(manifest.logo, 'assets/logo.svg');
+assert.equal(manifest.suggestedPrompts.length, 3);
+assert.ok(manifest.author && manifest.homepage && manifest.repository);
+
+// 2. Validate logo.svg dimensions
+const svg = fs.readFileSync(path.join(REPO_ROOT, 'assets/logo.svg'), 'utf8');
+const vbMatch = svg.match(/viewBox="0\s+0\s+(\d+)\s+(\d+)"/);
+assert.ok(vbMatch, 'assets/logo.svg must define a square viewBox');
+assert.equal(vbMatch[1], vbMatch[2], 'assets/logo.svg viewBox must be square');
+assert.ok(Number(vbMatch[1]) >= 128, 'assets/logo.svg viewBox must be >= 128x128');
+
+// 3. Validate rules/AGENTS.md size and conditional guidance
+const rules = fs.readFileSync(path.join(REPO_ROOT, 'rules/AGENTS.md'), 'utf8');
+assert.ok(Buffer.byteLength(rules, 'utf8') < MAX_RULES_BYTES, 'rules/AGENTS.md must be < 2 KB');
+assert.ok(!rules.startsWith('---'), 'rules/AGENTS.md must not contain YAML frontmatter');
+assert.ok(rules.includes('backlog/tasks/') && rules.includes('.gripm/'));
+
+// 4. Validate skills/gripm/SKILL.md parity
+const canonicalSkill = fs.readFileSync(path.join(REPO_ROOT, '.agents/skills/gripm/SKILL.md'), 'utf8');
+const bundledSkill = fs.readFileSync(path.join(REPO_ROOT, 'skills/gripm/SKILL.md'), 'utf8');
+assert.equal(bundledSkill, canonicalSkill, 'skills/gripm/SKILL.md must match .agents/skills/gripm/SKILL.md');
+
+// 5. Clean-room ${PLUGIN_ROOT} resolution + stdio MCP spawn test
+const tmpBase = fs.mkdtempSync(path.join(os.tmpdir(), 'gripm-plugin-test-'));
+const pluginRoot = path.join(tmpBase, 'plugin');
+const targetRepo = path.join(tmpBase, 'workspace');
+const isolatedHome = path.join(tmpBase, 'gripm-home');
+
+function cleanup() {
+  if (fs.existsSync(tmpBase)) {
+    try {
+      fs.rmSync(tmpBase, { recursive: true, force: true });
+    } catch {}
+  }
+}
+process.on('exit', cleanup);
+process.on('SIGINT', () => { cleanup(); process.exit(1); });
+process.on('SIGTERM', () => { cleanup(); process.exit(1); });
+
+fs.mkdirSync(path.join(pluginRoot, '.antigravity-plugin'), { recursive: true });
+fs.mkdirSync(path.join(pluginRoot, 'bin'), { recursive: true });
+fs.mkdirSync(path.join(pluginRoot, 'assets'), { recursive: true });
+fs.mkdirSync(path.join(pluginRoot, 'rules'), { recursive: true });
+fs.mkdirSync(path.join(pluginRoot, 'skills/gripm'), { recursive: true });
+fs.mkdirSync(path.join(targetRepo, 'backlog/tasks'), { recursive: true });
+fs.mkdirSync(isolatedHome, { recursive: true });
+
+fs.copyFileSync(path.join(REPO_ROOT, '.antigravity-plugin/plugin.json'), path.join(pluginRoot, '.antigravity-plugin/plugin.json'));
+fs.copyFileSync(path.join(REPO_ROOT, 'mcp_config.json'), path.join(pluginRoot, 'mcp_config.json'));
+fs.copyFileSync(path.join(REPO_ROOT, 'assets/logo.svg'), path.join(pluginRoot, 'assets/logo.svg'));
+fs.copyFileSync(path.join(REPO_ROOT, 'rules/AGENTS.md'), path.join(pluginRoot, 'rules/AGENTS.md'));
+fs.copyFileSync(path.join(REPO_ROOT, 'skills/gripm/SKILL.md'), path.join(pluginRoot, 'skills/gripm/SKILL.md'));
+fs.copyFileSync(path.join(REPO_ROOT, 'bin/gripm-mcp.js'), path.join(pluginRoot, 'bin/gripm-mcp.js'));
+
+fs.writeFileSync(
+  path.join(targetRepo, 'backlog/tasks/PLG-001 - Clean Room Plugin Task.md'),
+  '---\nid: PLG-001\ntitle: "Clean Room Plugin Task"\nstatus: draft\npriority: medium\n---\n',
+  'utf8'
+);
+
+const mcpConfig = JSON.parse(fs.readFileSync(path.join(pluginRoot, 'mcp_config.json'), 'utf8'));
+const boardSrv = mcpConfig.mcpServers.board;
+assert.equal(boardSrv.command, 'node');
+const resolvedArgs = boardSrv.args.map((arg) => arg.replace(/\$\{PLUGIN_ROOT\}/g, pluginRoot));
+assert.ok(fs.existsSync(resolvedArgs[0]), `Resolved binary must exist: ${resolvedArgs[0]}`);
+
+await new Promise((resolve, reject) => {
+  const child = spawn(process.execPath, resolvedArgs, {
+    cwd: targetRepo,
+    env: { ...process.env, GRIPM_HOME: isolatedHome },
+    stdio: ['pipe', 'pipe', 'pipe'],
+  });
+
+  let stdoutBuf = '';
+  let stderrBuf = '';
+  const responses = new Map();
+
+  const timer = setTimeout(() => {
+    child.kill('SIGKILL');
+    reject(new Error(`Timeout waiting for MCP responses. stderr: ${stderrBuf}`));
+  }, 15000);
+
+  child.stderr.on('data', (d) => {
+    stderrBuf += d.toString();
+  });
+
+  child.stdout.on('data', (chunk) => {
+    stdoutBuf += chunk.toString();
+    const lines = stdoutBuf.split('\n');
+    stdoutBuf = lines.pop() || '';
+    for (const line of lines) {
+      if (!line.trim()) continue;
+      try {
+        const msg = JSON.parse(line);
+        if (msg.id !== undefined) responses.set(msg.id, msg);
+      } catch {}
+    }
+
+    if (responses.has(1) && responses.has(2) && responses.has(3)) {
+      clearTimeout(timer);
+      try {
+        assert.ok(responses.get(1).result?.serverInfo?.name, 'initialize must return serverInfo');
+        const tools = responses.get(2).result?.tools || [];
+        assert.equal(tools.length, 13, `Expected 13 gripm_* tools, got ${tools.length}`);
+        const tasksText = responses.get(3).result?.content?.[0]?.text || '';
+        assert.ok(tasksText.includes('PLG-001'), `Expected PLG-001 in gripm_list_tasks output, got: ${tasksText}`);
+        child.kill();
+        resolve();
+      } catch (err) {
+        child.kill();
+        reject(err);
+      }
+    }
+  });
+
+  const send = (obj) => child.stdin.write(JSON.stringify(obj) + '\n');
+  send({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2024-11-05', capabilities: {}, clientInfo: { name: 'plugin-test', version: '1.0' } } });
+  send({ jsonrpc: '2.0', id: 2, method: 'tools/list', params: {} });
+  send({ jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'gripm_list_tasks', arguments: {} } });
+});
+
+console.log('✅ Pruebas del plugin nativo de Antigravity (DEV-380) superadas.');

@@ -14,13 +14,20 @@ export interface McpToolDefinition {
   };
 }
 
+const REPO_PATH_PROP = {
+  type: 'string',
+  description: 'Optional repository root path for multi-workspace resolution (overrides projectId, MCP roots, and --repo).'
+};
+
 export const CANONICAL_TOOLS: McpToolDefinition[] = [
   {
     name: 'gripm_list_projects',
     description: 'Lists registered projects in the gripm cockpit, their repository paths and storage engine (Markdown vs JSON).',
     inputSchema: {
       type: 'object',
-      properties: {}
+      properties: {
+        repoPath: REPO_PATH_PROP
+      }
     }
   },
   {
@@ -29,6 +36,7 @@ export const CANONICAL_TOOLS: McpToolDefinition[] = [
     inputSchema: {
       type: 'object',
       properties: {
+        repoPath: REPO_PATH_PROP,
         projectId: { type: 'string', description: 'Project ID. If omitted, uses active project.' },
         status: { 
           type: 'string', 
@@ -64,6 +72,7 @@ export const CANONICAL_TOOLS: McpToolDefinition[] = [
     inputSchema: {
       type: 'object',
       properties: {
+        repoPath: REPO_PATH_PROP,
         projectId: { type: 'string', description: 'Project ID. If omitted, analyzes active project.' }
       }
     }
@@ -74,6 +83,7 @@ export const CANONICAL_TOOLS: McpToolDefinition[] = [
     inputSchema: {
       type: 'object',
       properties: {
+        repoPath: REPO_PATH_PROP,
         projectId: { type: 'string', description: 'Project ID.' },
         taskIds: { 
           type: 'array', 
@@ -112,6 +122,7 @@ export const CANONICAL_TOOLS: McpToolDefinition[] = [
       type: 'object',
       properties: {
         taskId: { type: 'string', description: 'Task ID or code (e.g. "DEV-001").' },
+        repoPath: REPO_PATH_PROP,
         projectId: { type: 'string', description: 'Project ID (optional if task code is unique).' }
       },
       required: ['taskId']
@@ -123,6 +134,7 @@ export const CANONICAL_TOOLS: McpToolDefinition[] = [
     inputSchema: {
       type: 'object',
       properties: {
+        repoPath: REPO_PATH_PROP,
         projectId: { type: 'string', description: 'Project ID.' },
         title: { type: 'string', description: 'Descriptive title for the task.' },
         description: { type: 'string', description: 'Technical description or detailed requirements.' },
@@ -148,6 +160,7 @@ export const CANONICAL_TOOLS: McpToolDefinition[] = [
       type: 'object',
       properties: {
         taskId: { type: 'string', description: 'Task ID or code to update.' },
+        repoPath: REPO_PATH_PROP,
         projectId: { type: 'string', description: 'Project ID.' },
         status: { 
           type: 'string', 
@@ -190,6 +203,7 @@ export const CANONICAL_TOOLS: McpToolDefinition[] = [
     inputSchema: {
       type: 'object',
       properties: {
+        repoPath: REPO_PATH_PROP,
         projectId: { type: 'string', description: 'Project ID to consolidate.' }
       }
     }
@@ -200,6 +214,7 @@ export const CANONICAL_TOOLS: McpToolDefinition[] = [
     inputSchema: {
       type: 'object',
       properties: {
+        repoPath: REPO_PATH_PROP,
         projectId: { type: 'string', description: 'Project ID. If omitted, uses active project.' },
         version: { type: 'string', description: 'Specific version to query (e.g. "v1.0.0"). If omitted, returns all.' }
       }
@@ -211,6 +226,7 @@ export const CANONICAL_TOOLS: McpToolDefinition[] = [
     inputSchema: {
       type: 'object',
       properties: {
+        repoPath: REPO_PATH_PROP,
         projectId: { type: 'string', description: 'Project ID. If omitted, uses active project.' },
         autoFix: { type: 'boolean', description: 'If true, auto-promotes completed tasks to Done and reconciles ACs.' }
       }
@@ -222,6 +238,7 @@ export const CANONICAL_TOOLS: McpToolDefinition[] = [
     inputSchema: {
       type: 'object',
       properties: {
+        repoPath: REPO_PATH_PROP,
         projectId: { type: 'string', description: 'Project ID. If omitted, uses active project.' },
         sprintId: { type: 'string', description: 'Sprint ID or number (e.g. "sprint-8").' },
         sprintName: { type: 'string', description: 'Human-readable sprint name (e.g. "Sprint 8").' },
@@ -243,6 +260,7 @@ export const CANONICAL_TOOLS: McpToolDefinition[] = [
     inputSchema: {
       type: 'object',
       properties: {
+        repoPath: REPO_PATH_PROP,
         projectId: { type: 'string', description: 'Project ID.' }
       }
     }
@@ -262,6 +280,7 @@ export const CANONICAL_TOOLS: McpToolDefinition[] = [
           type: 'number',
           description: 'Limit of items to return in lists'
         },
+        repoPath: REPO_PATH_PROP,
         projectId: {
           type: 'string',
           description: 'Project ID or code to inspect (optional, defaults to active project).'
