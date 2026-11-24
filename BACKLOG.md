@@ -1,9 +1,9 @@
 # Backlog: gripm
-> Consolidado generado el 2026-11-14 por gripm
+> Consolidado generado el 2026-11-24 por gripm
 
 ## Resumen de Estados
 
-### 💡 Ideas / Discovery (10)
+### 💡 Ideas / Discovery (14)
 
 #### [DEV-061] Monitoreo y Telemetría de Agent Skills: Métricas de Uso, Frecuencia, Última Invocación y Auditoría
 - **Prioridad**: `low` | **Tipo**: `feature`
@@ -217,7 +217,107 @@ El objetivo es permitir a los desarrolladores y product managers personalizar la
 
 ---
 
-### 📋 Backlog / Draft (28)
+#### [DEV-377] Enriquecimiento de agentes con Gripm Suite: wiring automatico a gripm-mcp, memoria y gates
+- **Prioridad**: `medium` | **Tipo**: `feature`
+
+### Problem Statement
+Playbook agents work in Standalone Mode out of the box, but when installed alongside `@gripm/board` ("Gripm Suite"), they should automatically unlock the local platform's superpowers: real backlog/AC access via `gripm-mcp`, persistent decision memory (`gripm_recall` / `gripm_remember` from `DEV-371`), repository health gates, and concurrency lease awareness (`claimed_by`).
+
+### Exploratory Scope & Architecture Sketch
+- **Suite Context Bridge:** Add a modular bridge (`scripts/init/agentBridge.js` < 300 LOC) invoked during `gripm --init` and `gripm agent sync` whenever both `@gripm/board` and `@gripm/playbook` are active.
+- **Pre-Wired Capabilities:** Inject suite context (methodology `kanban|scrum`, task prefix, `enforceLocCeiling`, `gripm-mcp` server presence, and `DEV-371` memory scopes per role) into Playbook's multi-harness agent compiler.
+- **Boundary Integrity:** When `@gripm/board` is used standalone (without Playbook), preserve current zero-imposition behavior (`skills/gripm/SKILL.md` + `gripm-mcp` only).
+- **Dependencies:** Intra-repo `DEV-371` (Project Memory), `DEV-373` (Zero-Ceremony Init), `DEV-374` (Multi-Harness MCP Setup). Cross-repo upstream dependency: `PLAY-084` in `@gripm/playbook`. Exploratory `ideas` item pending Gate R1 refinement.
+
+**Criterios de Aceptación:**
+- [ ] #1 `gripm --init` and `gripm agent sync` detect active `@gripm/board` configuration (`.gripm/config.json`, `gripm-mcp`, memory engine) and pass suite context to Playbook's agent compiler.
+- [ ] #2 Compiled project agents include explicit `gripm-mcp` workflow hooks (task/AC lookup, `gripm_recall` / `gripm_remember` memory tags, `claimed_by` / worktree lease rules) without modifying standalone Playbook behavior when Board is absent.
+- [ ] #3 Pure-board installs (`gripm --init` without Playbook) continue installing only `skills/gripm/SKILL.md` and `gripm-mcp` ("100% offered, 0% imposed").
+- [ ] #4 Integration tests verify suite-enriched agent output vs. standalone output and modular file size remains under 500 LOC.
+
+---
+
+#### [DEV-378] Explorador y constructor visual de agentes instanciables en el Cockpit de Gripm
+- **Prioridad**: `low` | **Tipo**: `feature`
+
+### Problem Statement
+Developers using the local Gripm Web Cockpit have no visual way to inspect which specialized agents are instantiated in their repository, see how they map across IDE harnesses (Claude, Cursor, Copilot, OpenCode), or instantiate/customize project agents without editing YAML frontmatter manually.
+
+### Exploratory Scope & Architecture Sketch
+- **Design-Time Studio (No Runtime Spawning):** Extends `DEV-376` ("Agent Skills & Stack Packs" explorer) with an "Agents" tab to inspect, instantiate, and customize declarative agent profiles in the repository. Explicitly out of scope: spawning or streaming live LLM subprocesses from the web server.
+- **Local Backend Endpoints:** Add focused routes (`GET /api/agents`, `POST /api/agents/instantiate`, `POST /api/agents/custom`) delegating validation and multi-harness compilation to `@gripm/playbook` APIs and `agentBridge`.
+- **Visual Builder & Inspector:** Show role, permission boundary (`read-only` vs. `write`), isolation (`clean` vs. `worktree`), linked Skills/Stack Packs, `DEV-371` memory scopes, and per-harness compilation status.
+- **Dependencies:** Intra-repo `DEV-376` (Skills/Harnesses explorer) and `DEV-377` (Suite agent bridge). Cross-repo upstream dependencies: `PLAY-085` and `PLAY-086` in `@gripm/playbook`. Exploratory `ideas` item pending Gate R1 refinement.
+
+**Criterios de Aceptación:**
+- [ ] #1 Settings / Diagnostics view extends the `DEV-376` explorer with an "Agents" section listing instantiated `.agents/agents/*.md` profiles, their permission boundaries, memory tags, and multi-harness sync status.
+- [ ] #2 Users can instantiate curated specialist agents from `@gripm/playbook` or create a custom project agent (name, read-only vs. write boundary, skills, stack packs, memory tags, `DOMAIN.md` link) directly from the local Cockpit UI.
+- [ ] #3 Local backend API endpoints validate inputs, stay under 500 LOC, delegate compilation to `@gripm/playbook`, and enforce zero arbitrary shell execution (SEC-01..SEC-10).
+- [ ] #4 UI passes `npm run audit:ux:strict` and headless API + component tests verify safe agent instantiation and compilation.
+
+---
+
+#### [DEV-381] Hooks livianos cross-platform (hooks.json) y preparacion de Antigravity Marketplace para Gripm
+- **Prioridad**: `low` | **Tipo**: `feature`
+
+### Problem Statement
+Once the core `gripm` Antigravity plugin (`DEV-380`) is validated in real usage, lightweight lifecycle hooks (`hooks.json`) can add mechanical protection against state lies (e.g., preventing an agent from moving a task to `done` via `gripm_update_task` outside a release) and offer a 1-line backlog orientation at `SessionStart`. However, hooks run synchronously and block the agent loop (`cmd /c` on Windows), while persistent `sidecars/sidecar.json` introduce port and RAM management overhead across workspaces.
+
+### Exploratory Scope & Architecture Sketch (Wave 2 - Deferred)
+- Add **opt-in** root `hooks.json` (`enabled: false` by default) with fast (< 50 ms), portable Node `.mjs` handlers:
+  1. `SessionStart`: silent no-op if the active workspace has no `backlog/tasks/` or `.gripm/backlog.json`; otherwise injects 1 concise summary line (active sprint / open count).
+  2. `PreToolUse` on `gripm_update_task` / `gripm_bulk_update_tasks`: optional guardrail returning `force_ask` or `deny` when an agent attempts to transition a task directly to `done` without release context.
+- Explicitly **out of scope / deferred**: `sidecars/sidecar.json` background web server daemons or scheduled audit sidecars (wait until multi-workspace port multiplexing and token-cost governance are designed).
+- Complete official Antigravity Marketplace submission package (public repo audit, `agy plugin validate --strict`, documentation screenshots, and sibling cross-linking with `gripm-playbook`).
+- **Note:** Kept in `ideas` pending real-world validation of `DEV-379` and `DEV-380` and Gate R1 refinement.
+
+### Technical Blast Radius
+- Plugin root `hooks.json`
+- `scripts/hooks/*.mjs`
+- `scripts/build-antigravity-plugin.js`
+- `scripts/test-antigravity-plugin.js`
+- Marketplace submission docs
+
+**Criterios de Aceptación:**
+- [ ] #1 Root `hooks.json` ships with `enabled: false` by default and uses portable Node `.mjs` scripts working identically on Windows (`cmd /c`) and POSIX (`sh -c`) in < 100 ms.
+- [ ] #2 `SessionStart` hook produces zero injected noise in repositories without a Gripm backlog.
+- [ ] #3 `PreToolUse` guardrail catches unauthorized `status: "done"` transitions cleanly without breaking normal `draft -> doing -> review -> ready` flows.
+- [ ] #4 Plugin passes `agy plugin validate --strict` and meets all Antigravity Marketplace submission requirements.
+
+---
+
+#### [DEV-382] Gripm MCP App embebida en el Side Pane de Antigravity (ui:// y aux_pane / global sidebar)
+- **Prioridad**: `low` | **Tipo**: `feature`
+
+### Problem Statement
+Opening the full Gripm web cockpit (`localhost:4100`) forces context switching out of the AI IDE. Antigravity implements MCP Apps (SEP-1865 + `com.google.antigravity/ui`), allowing an MCP server to expose a `ui://` HTML resource rendered directly inside the conversation, the **Side Pane (`aux_pane`)**, or the **left sidebar (`global`)**, with direct agent interaction (`app.updateModelContext()` and `app.sendMessage()`).
+
+### Exploratory Scope & Architecture Sketch (Wave 3 - Deferred until Plugin Core Matures)
+- Expose a compact, purpose-built **Mini-Board / Backlog Inspector** MCP App (`ui://gripm/board.html`, MIME `text/html;profile=mcp-app`) from `gripm-mcp` (declaring MCP `resources` capability), plus an entrypoint tool `gripm_open_board` annotated with `com.google.antigravity/ui.entrypoints` (`aux_pane` and `global`, callable with `{}` empty args).
+- **Architecture Constraints (why deferred to Wave 3):**
+  - Must compile into a **single self-contained HTML document (< 10 MiB)** (e.g., dedicated Vite entry + `vite-plugin-singlefile`) because default CSP is `default-src 'none'`.
+  - Zero `fetch` to localhost and zero `localStorage`/`IndexedDB` reliance (iframe runs on an isolated ephemeral origin): all reads/mutations go through app-only MCP tools (`visibility: ["app"]` via `app.callServerTool()`, max 4 in-flight).
+  - Adopt `@modelcontextprotocol/ext-apps` (`App` / `useApp` / `useHostStyles`) to inherit Antigravity light/dark theme tokens (`--color-background-primary`, `--color-text-primary`, `--font-sans`) reactively via `onhostcontextchanged`.
+  - Agent superpower buttons (gated on `app.getHostCapabilities()`): "Attach task to next prompt" (`app.updateModelContext()`) and "Start implementing this task" (`app.sendMessage()`).
+  - Keep the standalone local web cockpit (`localhost:4100`) intact as the full-featured experience; do not replace it.
+- **Note:** Kept in `ideas` as Wave 3 differentiator; requires dedicated PoC + Gate R1 before implementation.
+
+### Technical Blast Radius
+- `scripts/mcp-server.ts` (`resources` capability + `ui://gripm/board.html` + app-only tools)
+- `src/mcp-app/` (isolated frontend entry + single-file Vite config)
+- `scripts/build-binaries.js`
+- `scripts/verify-publish-surface.js`
+- Headless MCP resource/tool tests
+
+**Criterios de Aceptación:**
+- [ ] #1 `gripm-mcp` advertises MCP `resources` capability, serves `ui://gripm/board.html` (`text/html;profile=mcp-app`, < 10 MiB single-file HTML), and exposes an `aux_pane` / `global` entrypoint tool accepting `{}` empty input.
+- [ ] #2 Embedded Mini-Board renders open tasks by status/priority under strict default CSP (`default-src 'none'`), persists status/AC toggles via app-only MCP tools (`app.callServerTool`), and adapts live to host light/dark theme variables (`useHostStyles`).
+- [ ] #3 When `message` / `updateModelContext` capabilities are present on the host surface, users can attach a selected task as model context or dispatch a prompt to the owning conversation (buttons hidden gracefully on `global` view where absent).
+- [ ] #4 Standalone Gripm Web Cockpit (`localhost:4100`) and existing MCP tools remain 100% unaffected, and headless tests verify resource MIME, payload budget (< 1 MiB tool results / < 10 MiB HTML), and app-only tool visibility.
+
+---
+
+### 📋 Backlog / Draft (30)
 
 #### [DEV-039] Sincronización no invasiva de árbol Git con estados de backlog y releases
 - **Prioridad**: `low` | **Tipo**: `feature`
@@ -956,6 +1056,90 @@ Users managing a repository with Gripm Board have no visual surface to see which
 - [ ] #1 Settings / Diagnostics view displays installed skills (`.agents/skills/` and `.claude/`), active governance preset, and configured AI harnesses.
 - [ ] #2 Users can trigger stack pack synchronization or preset updates safely from the local cockpit UI.
 - [ ] #3 UI passes strict static UX audit (`npm run audit:ux:strict`) and headless component tests.
+
+---
+
+#### [DEV-379] Resolucion multi-workspace dinamica en gripm-mcp (MCP roots y repoPath) para plugin global
+- **Prioridad**: `high` | **Tipo**: `feature`
+- **Sprint / Milestone**: 1.13.0
+
+### Problem Statement
+In `scripts/mcp-server.ts`, `getRegistry()` currently resolves the target repository using `cliRepo || process.cwd()`. When `gripm-mcp` is launched globally by an Antigravity plugin (`~/.gemini/config/plugins/gripm/mcp_config.json`), a single stdio MCP server process may start with `process.cwd()` pointing to the plugin directory or user home rather than the user's active workspace, breaking automatic project discovery unless the user hardcodes `--repo` per project.
+
+### Bounded Scope & Decisions (Gate R1)
+- **In-Scope:**
+  - Add dynamic multi-workspace resolution to `scripts/mcp-server.ts` and `scripts/mcpToolSchemas.ts` with strict precedence:
+    1. Explicit `repoPath` optional tool argument (on project-scoped tools like `gripm_list_tasks`, `gripm_get_stats`, `gripm_get_task`, `gripm_create_task`, `gripm_update_task`, `gripm_bulk_update_tasks`, `gripm_list_releases`, `gripm_export_backlog`, `gripm_sync_backlog`, `gripm_create_retro`, `gripm_list_retros`, `gripm_get_repo_health`, and `gripm_list_projects` discovery).
+    2. Client-declared MCP `roots` (`roots/list` request during or after `initialized` handshake when the host advertises `capabilities.roots`, parsing `file://` URIs safely cross-platform including Windows drive letters).
+    3. Explicit `projectId` lookup in the Gripm registry (`.gripm` / global registry).
+    4. Legacy `--repo` CLI flag or `process.cwd()` fallback (100% backward compatible).
+  - **Security Invariant (`SEC-03`):** Every `repoPath` or MCP `root` URI MUST pass `fs.existsSync`, `isDirectory`, `!isSystemRootDir`, and `isAllowedBrowsePath` containment validation before reading or writing any file. Invalid or out-of-bounds paths return a clean structured JSON-RPC/tool error without crashing the server.
+  - Keep `scripts/mcp-server.ts` modular (< 1000 LOC) by extracting workspace/roots resolution into a focused helper module (`scripts/mcpWorkspaceResolver.ts` < 250 LOC).
+- **Out-of-Scope:**
+  - Remote Streamable HTTP transport.
+  - Modifying Web UI server routing.
+  - Changing existing tool names or breaking existing parameters.
+
+### Technical Blast Radius
+- `scripts/mcp-server.ts`
+- `scripts/mcpToolSchemas.ts`
+- `scripts/mcpWorkspaceResolver.ts` (new helper < 250 LOC)
+- `scripts/build-binaries.js`
+- `scripts/verify-mcp-binary.js`
+- `scripts/test-mcp-workspace-resolver.js`
+- `scripts/run-tests.js`
+
+**Criterios de Aceptación:**
+- [ ] #1 `gripm-mcp` supports optional `repoPath` on workspace-scoped MCP tools (declared in `scripts/mcpToolSchemas.ts`) so a globally installed plugin MCP server can operate cleanly across multiple open repositories without restarting or hardcoding `--repo`.
+- [ ] #2 When the MCP client advertises `roots` capability during `initialize`, `gripm-mcp` queries `roots/list`, parses `file://` URIs safely on Windows and POSIX, and auto-discovers Gripm backlogs (`backlog/tasks` or `.gripm/backlog.json`) in active roots.
+- [ ] #3 All `repoPath` and `roots` inputs enforce `SEC-03` containment checks (`!isSystemRootDir`, `isAllowedBrowsePath`, directory existence) and reject traversal or protected system paths cleanly.
+- [ ] #4 Existing `--repo`, `projectId`, and `process.cwd()` workflows remain 100% backward compatible, `scripts/mcp-server.ts` stays under 1000 LOC, and rebuilt `bin/gripm-mcp.js` passes `npx tsc --noEmit`, `npm test`, `npm run test:linux`, and `npm run build`.
+
+---
+
+#### [DEV-380] Plugin nativo de Antigravity para @gripm/board (.antigravity-plugin) con gripm-mcp embebido via PLUGIN_ROOT
+- **Prioridad**: `high` | **Tipo**: `feature`
+- **Sprint / Milestone**: 1.13.0
+
+### Problem Statement
+Installing `@gripm/board` into Antigravity today requires manual `mcp_config.json` edits or `npx` cold-starts that depend on network access and add latency. Antigravity plugins allow shipping `plugin.json`, `mcp_config.json` (with `${PLUGIN_ROOT}`), `skills/gripm/SKILL.md`, `rules/AGENTS.md`, and `assets/logo.svg` as one offline-capable, zero-config installable bundle (`agy plugin install`).
+
+### Bounded Scope & Decisions (Gate R1)
+- **In-Scope:**
+  - Create the native Antigravity plugin packaging for `@gripm/board` decoupled from `@gripm/playbook` (DEV-250 boundary preserved):
+    - `.antigravity-plugin/plugin.json` (valid Antigravity schema only: `name: "gripm"`, `displayName: "Gripm"`, `version` synced with `package.json`, `description`, `logo: "assets/logo.svg"`, `author`, `homepage`, `repository`, and 3 starter `suggestedPrompts`).
+    - `mcp_config.json` launching `node ${PLUGIN_ROOT}/bin/gripm-mcp.js` (instant offline startup, zero `npx` cold start; choose a clean server key such as `"board"` or `"backlog"` so Antigravity's `<plugin>_<server>` namespacing stays readable instead of redundant `gripm_gripm`).
+    - `skills/gripm/SKILL.md` in byte parity with `.agents/skills/gripm/SKILL.md` (reusing `DEV-375` mirror).
+    - Lean `rules/AGENTS.md` (< 2 KB, plain Markdown without frontmatter) instructing the agent to use `gripm` MCP tools only when the active workspace contains a Gripm backlog (`backlog/tasks/` or `.gripm/`), strictly upholding "100% offered, 0% imposed" and protecting the 20K-token global rules budget.
+    - `assets/logo.svg`: square high-contrast Gripm brand asset (>= 128x128 viewBox, transparent background, ~10% margin).
+  - Ensure `scripts/verify-publish-surface.js` and `scripts/verify-changes.js` validate plugin manifest integrity, `version` parity with `package.json`, `rules/AGENTS.md` size cap, zero em/en-dashes, and clean npm tarball surface (no `@gripm/playbook` dogfooding skills leaked into `@gripm/board` tarball or plugin bundle).
+  - Document 1-step Antigravity installation (`agy plugin install`) in `README.md`, `README.es.md`, and `llms.txt` (`DEV-375`).
+- **Out-of-Scope:**
+  - Bundling `@gripm/playbook` role subagents inside `@gripm/board` plugin (owned by `PLAY-095`/`PLAY-096`).
+  - `hooks.json` (deferred to `DEV-381`).
+  - `sidecars/sidecar.json` (unnecessary while `gripm-mcp` runs over stdio).
+  - MCP App Side Pane UI (deferred to `DEV-382`).
+
+### Technical Blast Radius
+- `.antigravity-plugin/plugin.json`
+- `mcp_config.json`
+- `assets/logo.svg`
+- `rules/AGENTS.md` (plugin bundle / staging output)
+- `scripts/build-antigravity-plugin.js`
+- `scripts/verify-publish-surface.js`
+- `scripts/verify-changes.js`
+- `scripts/test-antigravity-plugin.js`
+- `scripts/run-tests.js`
+- `package.json`
+- `README.md`
+- `README.es.md`
+
+**Criterios de Aceptación:**
+- [ ] #1 `.antigravity-plugin/plugin.json` (and staged/distributable plugin bundle) declares valid Antigravity manifest fields (`name: "gripm"`, `displayName`, `version` equal to `package.json`, `description`, `logo`, 3 `suggestedPrompts`, `author`, `homepage`, `repository`) with zero unknown fields and zero em/en-dashes.
+- [ ] #2 Plugin `mcp_config.json` launches the bundled `bin/gripm-mcp.js` via `node` and `${PLUGIN_ROOT}` (zero `npx` network dependency), with a clean non-redundant server key, and works with `DEV-379` multi-workspace resolution.
+- [ ] #3 Plugin includes `skills/gripm/SKILL.md` (in parity with `.agents/skills/gripm/SKILL.md`), `assets/logo.svg`, and a lean `rules/AGENTS.md` (< 2 KB) that stays silent in workspaces without a Gripm backlog and leaks zero `@gripm/playbook` dogfooding files.
+- [ ] #4 `scripts/verify-publish-surface.js` and automated tests verify manifest parity, plugin layout, and zero dogfooding leakage; `agy plugin validate --strict` passes when `agy` CLI is available locally.
+- [ ] #5 Full Verification Pyramid passes (`npx tsc --noEmit`, `npm test`, `npm run publish:check`, `npm run build`, `node scripts/verify-changes.js --all`).
 
 ---
 
