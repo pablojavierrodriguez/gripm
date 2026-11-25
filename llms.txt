@@ -1,0 +1,44 @@
+# Gripm (@gripm/board)
+
+> Local-first Agile & Product Management cockpit for AI pair programming: Markdown-backed backlog (`backlog/tasks/`), multi-workspace MCP server (`gripm-mcp`), embedded MCP App board, and CLI.
+
+## Installation
+
+- Launch the visual Kanban cockpit immediately: `npx @gripm/board`
+- Install globally for direct CLI and MCP commands: `npm install -g @gripm/board`
+- Install the agent skill via skills.sh: `npx skills add pablojavierrodriguez/gripm`
+- Install the native Antigravity plugin (MCP server, embedded board, skill, lean rules, opt-in hooks): `agy plugin install pablojavierrodriguez/gripm`
+
+## CLI Commands
+
+- `gripm` / `npx @gripm/board` - Start the local web Kanban cockpit and API server
+- `gripm --init` - Initialize `backlog/tasks/`, `.gripm/config.json`, and `skills/gripm/SKILL.md` in the current repository
+- `gripm-mcp` - Start the stdio Model Context Protocol (MCP) server with multi-workspace `roots/list` and `repoPath` resolution
+- `gripm list --open` - List open backlog tasks from the terminal
+- `gripm add` - Create a new Markdown task in `backlog/tasks/`
+
+## MCP Tools (14 Model-Visible Tools)
+
+- `gripm_list_projects` - Discover active Gripm projects and storage backends
+- `gripm_list_tasks` - Filter backlog tasks by status, sprint, release, priority, or `repoPath`
+- `gripm_get_stats` - Summarize backlog counts, completion, and sprint progress
+- `gripm_get_task` - Read full Markdown task details, acceptance criteria, and plan
+- `gripm_create_task` - Create a new task with structured acceptance criteria and metadata
+- `gripm_update_task` - Update status (`draft`, `doing`, `review`, `ready`, `done`), acceptance criteria, or fields
+- `gripm_bulk_update_tasks` - Apply atomic updates across multiple task IDs
+- `gripm_export_backlog` - Export consolidated backlog data
+- `gripm_list_releases` - Query planned and released versions in `backlog/releases.json`
+- `gripm_sync_backlog` - Reconcile `BACKLOG.md` with `backlog/tasks/*.md`
+- `gripm_create_retro` - Record a sprint retrospective entry
+- `gripm_list_retros` - List recorded sprint retrospectives
+- `gripm_get_repo_health` - Run deterministic repository health, LOC, and debt diagnostics
+- `gripm_open_board` - Open the embedded interactive Kanban board inside MCP Apps (`aux_pane`)
+
+## Skills, Plugin & Documentation
+
+- [gripm Skill](./skills/gripm/SKILL.md) - Agent workflow instructions for querying, updating, and syncing Gripm backlogs
+- [Antigravity Plugin Manifest](./plugin.json) - Native Antigravity plugin metadata (`mcp_config.json`, `hooks.json`, `rules/AGENTS.md`)
+- [Antigravity Marketplace Guide](./docs/ANTIGRAVITY_MARKETPLACE.md) - Validation checklist and opt-in hooks documentation
+- [README](./README.md) - Full product overview, architecture, and configuration reference
+- [Gripm Playbook](https://github.com/pablojavierrodriguez/gripm-playbook) - Independent multi-agent agile governance framework (roles, state machine, verification pyramid)
+- [Live Demo](https://gripm.vercel.app) - Hosted read-only demo cockpit and static `/llms.txt`

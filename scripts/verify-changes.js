@@ -439,6 +439,19 @@ if (isAll || files.some((f) => PLUGIN_WATCH_FILES.has(f.replace(/\\/g, '/')))) {
   }
 }
 
+if (isAll || files.some((f) => ['llms.txt', 'public/llms.txt'].includes(f.replace(/\\/g, '/')))) {
+  const rootLlms = path.join(ROOT, 'llms.txt');
+  const pubLlms = path.join(ROOT, 'public/llms.txt');
+  if (!fs.existsSync(rootLlms) || !fs.existsSync(pubLlms)) {
+    fail('llms.txt', 'Falta `llms.txt` o `public/llms.txt` (DEV-375).');
+  } else {
+    const a = fs.readFileSync(rootLlms, 'utf8');
+    const b = fs.readFileSync(pubLlms, 'utf8');
+    if (a !== b) fail('public/llms.txt', '`public/llms.txt` está desincronizado respecto a `llms.txt`.');
+    if (/[\u2013\u2014]/.test(a)) fail('llms.txt', 'Contiene em-dash o en-dash prohibido.');
+  }
+}
+
 for (const s of skipped) console.log(`   ℹ️  ${s}`);
 
 if (problems.length) {

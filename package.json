@@ -51,6 +51,7 @@
     "dist",
     "public",
     "data/demo-backlog.json",
+    "llms.txt",
     "LICENSE",
     "README.md",
     "README.es.md"

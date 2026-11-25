@@ -1,9 +1,9 @@
 ---
 id: DEV-375
 title: "Exposicion de llms-txt en repo y demo web mas empaquetado de la skill gripm para skills-sh"
-status: draft
+status: ready
 created_date: '2026-11-14'
-updated_date: '2026-11-14'
+updated_date: '2026-11-25'
 labels:
   - "llms-txt"
   - "skills-sh"
@@ -34,9 +34,9 @@ AI agent directories (`skills.sh`, `LinklyAI/best-skills`, `mcpmarket.com`, `awe
 ## Acceptance Criteria
 
 <!-- AC:BEGIN -->
-- [ ] #1 Root `llms.txt` and `public/llms.txt` exist and document `@gripm/board` capabilities, MCP tools, CLI commands, and installation one-liners.
-- [ ] #2 `skills/gripm/SKILL.md` is exposed for `npx skills add` compatibility and kept in parity with `.agents/skills/gripm/SKILL.md`.
-- [ ] #3 `npm run publish:check` and `node scripts/verify-changes.js --all` pass with exit code 0.
+- [x] #1 Root `llms.txt` and `public/llms.txt` exist and document `@gripm/board` capabilities, MCP tools, CLI commands, and installation one-liners.
+- [x] #2 `skills/gripm/SKILL.md` is exposed for `npx skills add` compatibility and kept in parity with `.agents/skills/gripm/SKILL.md`.
+- [x] #3 `npm run publish:check` and `node scripts/verify-changes.js --all` pass with exit code 0.
 <!-- AC:END -->
 
 ## Implementation Plan

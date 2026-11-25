@@ -1,5 +1,5 @@
 # Backlog: gripm
-> Consolidado generado el 2026-11-24 por gripm
+> Consolidado generado el 2026-11-25 por gripm
 
 ## Resumen de Estados
 
@@ -257,7 +257,29 @@ Developers using the local Gripm Web Cockpit have no visual way to inspect which
 
 ---
 
-### 🚀 Ready for Deploy (4)
+### 🚀 Ready for Deploy (5)
+
+#### [DEV-375] Exposicion de llms-txt en repo y demo web mas empaquetado de la skill gripm para skills-sh
+- **Prioridad**: `high` | **Tipo**: `feature`
+- **Sprint / Milestone**: 1.13.0
+
+### Problem Statement
+AI agent directories (`skills.sh`, `LinklyAI/best-skills`, `mcpmarket.com`, `awesomeskill.ai`) index repositories through root `skills/<name>/SKILL.md` paths and machine-readable `llms.txt` files. Currently, `@gripm/board`'s skill lives only at `.agents/skills/gripm/SKILL.md` and neither the repo nor `gripm.vercel.app` serves an `llms.txt` index.
+
+### Bounded Scope & Decisions (Gate R1)
+- **In-Scope:**
+  - Expose `skills/gripm/SKILL.md` in parity with `.agents/skills/gripm/SKILL.md` so `npx skills add pablojavierrodriguez/gripm` works out of the box on `skills.sh`.
+  - Create root `llms.txt` and `public/llms.txt` (served at `https://gripm.vercel.app/llms.txt`) detailing Gripm Board, all MCP tools, CLI commands, and Playbook integration.
+  - Update `scripts/verify-publish-surface.js` and `package.json` `files` if needed while keeping npm publish surface clean.
+- **Out-of-Scope:**
+  - External backlink campaigns.
+
+**Criterios de Aceptación:**
+- [x] #1 Root `llms.txt` and `public/llms.txt` exist and document `@gripm/board` capabilities, MCP tools, CLI commands, and installation one-liners.
+- [x] #2 `skills/gripm/SKILL.md` is exposed for `npx skills add` compatibility and kept in parity with `.agents/skills/gripm/SKILL.md`.
+- [x] #3 `npm run publish:check` and `node scripts/verify-changes.js --all` pass with exit code 0.
+
+---
 
 #### [DEV-379] Resolucion multi-workspace dinamica en gripm-mcp (MCP roots y repoPath) para plugin global
 - **Prioridad**: `high` | **Tipo**: `feature`
@@ -403,7 +425,7 @@ Opening the full Gripm web cockpit (`localhost:4100`) forces context switching o
 
 ---
 
-### 📋 Backlog / Draft (28)
+### 📋 Backlog / Draft (27)
 
 #### [DEV-039] Sincronización no invasiva de árbol Git con estados de backlog y releases
 - **Prioridad**: `low` | **Tipo**: `feature`
@@ -1099,28 +1121,6 @@ Configuring `gripm-mcp` today requires users to manually copy-paste JSON blocks 
 - [ ] #1 `gripm --init` and `gripm mcp --setup` can generate or non-destructively merge `gripm-mcp` entries into `.mcp.json`, `.cursor/mcp.json`, and `.vscode/mcp.json`.
 - [ ] #2 Existing third-party MCP servers in those configuration files are preserved intact.
 - [ ] #3 Integration tests verify idempotent JSON merge and multi-harness setup across supported clients.
-
----
-
-#### [DEV-375] Exposicion de llms-txt en repo y demo web mas empaquetado de la skill gripm para skills-sh
-- **Prioridad**: `high` | **Tipo**: `feature`
-- **Sprint / Milestone**: 1.13.0
-
-### Problem Statement
-AI agent directories (`skills.sh`, `LinklyAI/best-skills`, `mcpmarket.com`, `awesomeskill.ai`) index repositories through root `skills/<name>/SKILL.md` paths and machine-readable `llms.txt` files. Currently, `@gripm/board`'s skill lives only at `.agents/skills/gripm/SKILL.md` and neither the repo nor `gripm.vercel.app` serves an `llms.txt` index.
-
-### Bounded Scope & Decisions (Gate R1)
-- **In-Scope:**
-  - Expose `skills/gripm/SKILL.md` in parity with `.agents/skills/gripm/SKILL.md` so `npx skills add pablojavierrodriguez/gripm` works out of the box on `skills.sh`.
-  - Create root `llms.txt` and `public/llms.txt` (served at `https://gripm.vercel.app/llms.txt`) detailing Gripm Board, all MCP tools, CLI commands, and Playbook integration.
-  - Update `scripts/verify-publish-surface.js` and `package.json` `files` if needed while keeping npm publish surface clean.
-- **Out-of-Scope:**
-  - External backlink campaigns.
-
-**Criterios de Aceptación:**
-- [ ] #1 Root `llms.txt` and `public/llms.txt` exist and document `@gripm/board` capabilities, MCP tools, CLI commands, and installation one-liners.
-- [ ] #2 `skills/gripm/SKILL.md` is exposed for `npx skills add` compatibility and kept in parity with `.agents/skills/gripm/SKILL.md`.
-- [ ] #3 `npm run publish:check` and `node scripts/verify-changes.js --all` pass with exit code 0.
 
 ---
 

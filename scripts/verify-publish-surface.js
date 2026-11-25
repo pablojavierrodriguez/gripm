@@ -79,6 +79,8 @@ const REQUIRED_ENTRIES = [
   'dist/mcp-app/board.html',
   'public/logo.png',
   'data/demo-backlog.json',
+  'llms.txt',
+  'public/llms.txt',
   'package.json',
   'README.md',
   'README.es.md',
