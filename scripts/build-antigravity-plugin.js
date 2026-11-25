@@ -114,7 +114,7 @@ export function buildPluginBundle(root = REPO_ROOT) {
   }
   cleanUnexpectedSkills(path.join(root, 'skills'));
   const changed = [
-    writeIfChanged(path.join(root, '.antigravity-plugin/plugin.json'), JSON.stringify(renderPluginManifest(pkg.version), null, 2) + '\n'),
+    writeIfChanged(path.join(root, 'plugin.json'), JSON.stringify(renderPluginManifest(pkg.version), null, 2) + '\n'),
     writeIfChanged(path.join(root, 'mcp_config.json'), JSON.stringify(renderMcpConfig(), null, 2) + '\n'),
     writeIfChanged(path.join(root, 'hooks.json'), JSON.stringify(renderHooksConfig(), null, 2) + '\n'),
     writeIfChanged(path.join(root, 'rules/AGENTS.md'), renderPluginRules()),
@@ -146,7 +146,7 @@ export function validatePluginBundle(root = REPO_ROOT) {
   const errors = [];
   const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
 
-  const m = readJsonSafe(path.join(root, '.antigravity-plugin/plugin.json'), '.antigravity-plugin/plugin.json', errors);
+  const m = readJsonSafe(path.join(root, 'plugin.json'), 'plugin.json', errors);
   if (m) {
     for (const k of Object.keys(m)) {
       if (!ALLOWED_MANIFEST_FIELDS.has(k)) errors.push(`plugin.json has unsupported field "${k}"`);
@@ -193,7 +193,7 @@ export function validatePluginBundle(root = REPO_ROOT) {
     errors.push('skills/gripm/SKILL.md is out of sync with .agents/skills/gripm/SKILL.md');
   }
 
-  for (const dir of ['skills', 'rules', 'agents', '.antigravity-plugin']) {
+  for (const dir of ['skills', 'rules', 'agents']) {
     const absDir = path.join(root, dir);
     if (!fs.existsSync(absDir)) continue;
     for (const entry of fs.readdirSync(absDir)) {

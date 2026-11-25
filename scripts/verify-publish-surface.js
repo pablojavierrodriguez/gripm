@@ -224,7 +224,7 @@ try {
     }
   }
 
-  // 7. Chequeo D - Antigravity plugin bundle (.antigravity-plugin/plugin.json, mcp_config.json, rules/AGENTS.md, skills/gripm/SKILL.md)
+  // 7. Chequeo D - Antigravity plugin bundle (plugin.json, mcp_config.json, rules/AGENTS.md, skills/gripm/SKILL.md)
   const pluginErrors = validatePluginBundle(ROOT);
   for (const err of pluginErrors) {
     console.error(`  ${c.red('✖')} ANTIGRAVITY PLUGIN INVÁLIDO: ${err}`);

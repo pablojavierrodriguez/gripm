@@ -4,7 +4,7 @@ This document tracks the Antigravity Marketplace submission package and validati
 
 ## 1. Plugin Root Layout
 
-- `.antigravity-plugin/plugin.json` - Plugin manifest (`name: "gripm"`, `version` synced with `package.json`, `assets/logo.svg`, 3 `suggestedPrompts`).
+- `plugin.json` - Plugin manifest (`name: "gripm"`, `version` synced with `package.json`, `assets/logo.svg`, 3 `suggestedPrompts`).
 - `mcp_config.json` - Bundled MCP server (`mcpServers.board` running `node ${PLUGIN_ROOT}/bin/gripm-mcp.js`).
 - `hooks.json` - Root lifecycle hooks (`gripm-board-session` and `gripm-board-status-guard`), both with `"enabled": false` by default.
 - `scripts/hooks/session-start.mjs` - Portable `SessionStart` handler (silent no-op outside Gripm repos; 1-line summary when `backlog/tasks/` or `.gripm/backlog.json` exists).
@@ -26,9 +26,9 @@ Both hook groups in `hooks.json` ship disabled (`"enabled": false`) so zero hook
    ```bash
    npm run build:plugin
    ```
-2. Run strict Antigravity CLI validation (in an environment with `agy` installed):
+2. Run Antigravity CLI validation (in an environment with `agy` installed):
    ```bash
-   agy plugin validate --strict
+   agy plugin validate .
    ```
 3. Audit the public repository and npm tarball surface (ensures zero leaked `@gripm/playbook` dogfooding files or personal paths):
    ```bash
@@ -36,7 +36,7 @@ Both hook groups in `hooks.json` ship disabled (`"enabled": false`) so zero hook
    npm run validate
    npm test
    ```
-4. Confirm repository visibility, `LICENSE` (MIT), `README.md` screenshots, and `package.json` version parity with `.antigravity-plugin/plugin.json`.
+4. Confirm repository visibility, `LICENSE` (MIT), `README.md` screenshots, and `package.json` version parity with `plugin.json`.
 
 ## 4. Ecosystem Cross-Linking (`gripm-playbook`)
 

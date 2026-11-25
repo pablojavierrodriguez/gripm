@@ -18,7 +18,7 @@ const errors = validatePluginBundle(REPO_ROOT);
 assert.deepEqual(errors, [], `Plugin bundle validation failed: ${errors.join('; ')}`);
 
 const pkg = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'package.json'), 'utf8'));
-const manifest = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, '.antigravity-plugin/plugin.json'), 'utf8'));
+const manifest = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'plugin.json'), 'utf8'));
 
 for (const key of Object.keys(manifest)) {
   assert.ok(ALLOWED_MANIFEST_FIELDS.has(key), `Unexpected manifest key: ${key}`);
@@ -65,7 +65,6 @@ process.on('exit', cleanup);
 process.on('SIGINT', () => { cleanup(); process.exit(1); });
 process.on('SIGTERM', () => { cleanup(); process.exit(1); });
 
-fs.mkdirSync(path.join(pluginRoot, '.antigravity-plugin'), { recursive: true });
 fs.mkdirSync(path.join(pluginRoot, 'bin'), { recursive: true });
 fs.mkdirSync(path.join(pluginRoot, 'assets'), { recursive: true });
 fs.mkdirSync(path.join(pluginRoot, 'rules'), { recursive: true });
@@ -73,7 +72,8 @@ fs.mkdirSync(path.join(pluginRoot, 'skills/gripm'), { recursive: true });
 fs.mkdirSync(path.join(targetRepo, 'backlog/tasks'), { recursive: true });
 fs.mkdirSync(isolatedHome, { recursive: true });
 
-fs.copyFileSync(path.join(REPO_ROOT, '.antigravity-plugin/plugin.json'), path.join(pluginRoot, '.antigravity-plugin/plugin.json'));
+fs.copyFileSync(path.join(REPO_ROOT, 'package.json'), path.join(pluginRoot, 'package.json'));
+fs.copyFileSync(path.join(REPO_ROOT, 'plugin.json'), path.join(pluginRoot, 'plugin.json'));
 fs.copyFileSync(path.join(REPO_ROOT, 'mcp_config.json'), path.join(pluginRoot, 'mcp_config.json'));
 fs.copyFileSync(path.join(REPO_ROOT, 'assets/logo.svg'), path.join(pluginRoot, 'assets/logo.svg'));
 fs.copyFileSync(path.join(REPO_ROOT, 'rules/AGENTS.md'), path.join(pluginRoot, 'rules/AGENTS.md'));

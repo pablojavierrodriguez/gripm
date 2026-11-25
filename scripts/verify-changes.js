@@ -423,7 +423,7 @@ await checkMcpBinarySync(files, isAll);
 
 const PLUGIN_WATCH_FILES = new Set([
   'package.json',
-  '.antigravity-plugin/plugin.json',
+  'plugin.json',
   'mcp_config.json',
   'hooks.json',
   'scripts/hooks/session-start.mjs',
@@ -435,7 +435,7 @@ const PLUGIN_WATCH_FILES = new Set([
 ]);
 if (isAll || files.some((f) => PLUGIN_WATCH_FILES.has(f.replace(/\\/g, '/')))) {
   for (const err of validatePluginBundle(ROOT)) {
-    fail('.antigravity-plugin/plugin.json', err, 'Ejecutá `npm run build:plugin` para sincronizar el bundle.');
+    fail('plugin.json', err, 'Ejecutá `npm run build:plugin` para sincronizar el bundle.');
   }
 }
 
