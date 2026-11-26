@@ -1,9 +1,9 @@
 # Backlog: gripm
-> Consolidado generado el 2026-11-25 por gripm
+> Consolidado generado el 2026-11-26 por gripm
 
 ## Resumen de Estados
 
-### 💡 Ideas / Discovery (12)
+### 💡 Ideas / Discovery (14)
 
 #### [DEV-061] Monitoreo y Telemetría de Agent Skills: Métricas de Uso, Frecuencia, Última Invocación y Auditoría
 - **Prioridad**: `low` | **Tipo**: `feature`
@@ -254,6 +254,49 @@ Developers using the local Gripm Web Cockpit have no visual way to inspect which
 - [ ] #2 Users can instantiate curated specialist agents from `@gripm/playbook` or create a custom project agent (name, read-only vs. write boundary, skills, stack packs, memory tags, `DOMAIN.md` link) directly from the local Cockpit UI.
 - [ ] #3 Local backend API endpoints validate inputs, stay under 500 LOC, delegate compilation to `@gripm/playbook`, and enforce zero arbitrary shell execution (SEC-01..SEC-10).
 - [ ] #4 UI passes `npm run audit:ux:strict` and headless API + component tests verify safe agent instantiation and compilation.
+
+---
+
+#### [DEV-383] Consultas de grafo de dependencias, impacto inverso y esquema de estado compacto en gripm-mcp
+- **Prioridad**: `medium` | **Tipo**: `feature`
+
+### Problem Statement
+Inspirado en el analisis comparativo con herramientas de grafos de especificacion (como SpecForge query / model): hoy gripm_list_tasks(format: 'compact') optimiza el listado plano, pero el agente aun no puede consultar directamente el grafo relacional del backlog (que tareas en draft estan realmente listas para iniciar sin dependencias transitivas abiertas, que items desbloquea completar DEV-XXX o si existe un ciclo en dependencies) ni consultar el esquema canonico de estados en una llamada ultracompacta.
+
+### Exploratory Scope & Architecture Sketch
+- **Consultas de Grafo en gripm-mcp:** Extender el motor en memoria de BacklogService para calcular sobre los archivos Markdown existentes (cero base de datos externa y cero DSL propietario):
+  - `readyToStart`: tareas en `draft` cuyas `dependencies` directas y transitivas estan 100% en `ready` o `done`.
+  - `impact` / `unblocks`: dado un `taskId`, devolver la tajada del grafo de tareas aguas abajo que dependen directa o transitivamente de el.
+  - Deteccion determinista de ciclos y referencias inexistentes en `dependencies` (cerrando el punto a vigilar documentado en ADR-0001).
+- **Esquema Compacto de Maquina de Estados:** Exponer un recurso MCP (`gripm://schema/state-machine`) o modo de consulta que entregue en menos de 25 lineas los estados canonicos, actores y guardas sin releer `STATE_MACHINE.md` completo.
+- **Nota:** Registrado en `ideas` a la espera de Gate R1 y definicion de contrato MCP junto con la arquitectura de grafos de conocimiento del ecosistema.
+
+**Criterios de Aceptación:**
+- [ ] #1 gripm-mcp expone consultas de grafo de tareas (cola readyToStart sin bloqueos transitivos, impacto inverso unblocks y deteccion de ciclos en dependencies) con salida compacta en tokens.
+- [ ] #2 BacklogService valida integridad referencial entre dependencies / blocks y reporta referencias huerfanas o circulares sin degradar el tiempo de carga en repositorios grandes.
+- [ ] #3 gripm-mcp publica un recurso o herramienta compacta con el esquema canonico de estados y transiciones validas para que los agentes consulten las reglas sin leer documentos extensos.
+- [ ] #4 Se reconstruye bin/gripm-mcp.js con npm run build:bin y la suite headless de integracion MCP valida ciclos, desbloqueos transitivos y presupuesto de tokens.
+
+---
+
+#### [DEV-384] Posicionamiento diferencial frente a Spec Compilers y DSLs propietarios en README y llms.txt
+- **Prioridad**: `low` | **Tipo**: `feature`
+
+### Problem Statement
+En comunidades de desarrollo con agentes estan surgiendo herramientas tipo Spec Compilers (ej. SpecForge) que parten de una critica real ('el Markdown suelto en carpetas de planning deriva respecto al codigo porque nadie lo chequea'), pero proponen reemplazar Markdown por archivos en gramaticas propietarias (.spec) y binarios cerrados. Hoy las tablas comparativas de Gripm contrastan contra Cloud Issue Trackers y Static Markdown Files, dejando sin explicitar nuestra ventaja frente a este tercer arquetipo emergente.
+
+### Exploratory Scope & Architecture Sketch
+- **Posicionamiento en Documentacion Publica (`README.md`, `README.es.md`, `llms.txt`):**
+  - Incorporar el contraste frente a *Custom Spec DSLs / Compilers*: Gripm entrega rigor de compilador (gates con exit code 0, verificacion de criterios, anti-self-certification y QA ciego en contexto limpio) **conservando Markdown nativo en Git** (ADR-0001).
+  - Destacar los tres pilares diferenciales: (1) cero vendor lock-in (si desinstalas Gripm, tus tareas y ADRs siguen siendo legibles en GitHub), (2) priors nativos en cualquier LLM sin gastar tokens aprendiendo gramaticas nuevas, y (3) cockpit visual humano (`localhost:4100`) integrado con `gripm-mcp`.
+- **Paridad Cross-Repo:** Alinear tambien la tabla comparativa de `@gripm/playbook` (`README.md` y `llms.txt`).
+- **Nota:** Registrado en `ideas` pendiente de Gate R1.
+
+**Criterios de Aceptación:**
+- [ ] #1 README.md y README.es.md actualizan su tabla comparativa incorporando el contraste frente a Spec Compilers / Custom DSLs (validacion por exit codes y QA ciego sobre Markdown nativo en Git vs. lenguajes propietarios .spec con lock-in y cero priors en LLMs).
+- [ ] #2 llms.txt y public/llms.txt reflejan la propuesta diferencial de Gripm (Checked Git-Native Markdown + MCP + Context Isolation) sin usar em-dash ni en-dash.
+- [ ] #3 Se coordina paridad de mensaje en el README.md de @gripm/playbook manteniendo coherencia entre ambos paquetes del ecosistema.
+- [ ] #4 npm run backlog:check, npm run publish:check y node scripts/verify-changes.js --all pasan con codigo 0.
 
 ---
 
