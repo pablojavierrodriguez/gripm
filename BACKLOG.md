@@ -1,9 +1,9 @@
 # Backlog: gripm
-> Consolidado generado el 2026-11-26 por gripm
+> Consolidado generado el 2026-11-27 por gripm
 
 ## Resumen de Estados
 
-### 💡 Ideas / Discovery (14)
+### 💡 Ideas / Discovery (15)
 
 #### [DEV-061] Monitoreo y Telemetría de Agent Skills: Métricas de Uso, Frecuencia, Última Invocación y Auditoría
 - **Prioridad**: `low` | **Tipo**: `feature`
@@ -300,6 +300,62 @@ En comunidades de desarrollo con agentes estan surgiendo herramientas tipo Spec 
 
 ---
 
+#### [DEV-394] Fase 4: Sugerencias semánticas opt-in para relaciones no obvias
+- **Prioridad**: `low` | **Tipo**: `feature`
+
+### Problem Statement
+El grafo determinístico captura las relaciones que el usuario declaró: dependencias, jerarquías, sprints, releases, módulos y archivos. No captura relaciones latentes: dos tareas que abordan el mismo problema con vocabulario distinto, una decisión de arquitectura que explica un bug, o un criterio de aceptación que contradice otro.
+
+La tentación es aplicar GraphRAG o embeddings. Para Gripm, esa es la opción con peor relación valor/costo: los datos ya son estructurados y determinísticos, el volumen es de cientos de nodos y el costo de un pipeline de extracción con LLM es alto en latencia, dinero y superficie de alucinación.
+
+Esta tarea es de descubrimiento. No se implementa nada hasta que exista evidencia de que la similitud léxica y la expansión por grafo de DEV-393 no alcanzan.
+
+### Hipótesis a validar
+1. Existe una clase de relación útil que ni el frontmatter ni la similitud léxica detectan.
+2. Esa clase de relación justifica el costo de un modelo semántico.
+3. Un enfoque local-first puede entregarla sin enviar el backlog a un tercero.
+
+### Opciones a evaluar
+| Opción | Ventaja | Riesgo |
+| :--- | :--- | :--- |
+| Solo léxico y grafo (baseline de DEV-393) | Determinístico, cero costo, auditable | No detecta sinónimos ni paráfrasis |
+| Embeddings locales con un modelo pequeño | Privacidad, sin red | Peso del modelo, calidad variable, mantenimiento |
+| Embeddings vía proveedor externo | Calidad alta | Envía datos del backlog a un tercero, costo por token |
+| Extracción de relaciones con LLM | Relaciones ricas | Alucinación, revisión humana obligatoria, costo alto |
+| GraphRAG con comunidades y resúmenes | Buen retrieval global | Complejidad y costo desproporcionados para 382 nodos |
+
+### Guardrails no negociables
+- Toda relación sugerida se marca como `proposed`, con `confidence` y `source`.
+- Ninguna relación sugerida se persiste sin aprobación humana explícita.
+- Ningún dato del backlog se envía a un proveedor externo por defecto.
+- La sugerencia nunca modifica el estado de una tarea ni la promueve a `ready`.
+- El baseline determinístico debe seguir siendo el comportamiento por defecto.
+
+### Criterios de promoción a `draft`
+Esta tarea solo se refina si se cumplen los cuatro:
+1. El baseline léxico de DEV-393 tiene una tasa de falsos negativos medida y documentada sobre una muestra etiquetada por el PO.
+2. Se identifican al menos diez relaciones reales que el baseline no detecta.
+3. Existe una opción local-first cuyo costo de instalación y peso sean compatibles con la distribución de npm.
+4. El PO aprueba el costo y el riesgo residual por escrito en la tarea.
+
+### Bounded Scope & Decisions (Gate R1)
+- **In-Scope:**
+  - Investigación, benchmark del baseline, evaluación de opciones y memo de decisión.
+- **Out-of-Scope:**
+  - Implementar embeddings, GraphRAG, extracción con LLM o cualquier dependencia nueva.
+  - Modificar el grafo canónico.
+  - Cambiar el comportamiento por defecto de Gripm.
+
+**Criterios de Aceptación:**
+- [ ] #1 Existe un memo de decisión en `docs/` que compara las cinco opciones con costo, privacidad, calidad esperada y riesgo, y recomienda una sola con justificación
+- [ ] #2 Se midió el baseline léxico de DEV-393 sobre una muestra etiquetada por el PO y se documentaron precisión, recall y falsos negativos
+- [ ] #3 Se identificaron al menos diez relaciones reales no detectadas por el baseline, con enlaces a las tareas concretas
+- [ ] #4 Se evaluó al menos una opción local-first con peso, licencia, requisitos de runtime y compatibilidad con Node 20 y con el empaquetado de npm
+- [ ] #5 Los cuatro criterios de promoción a `draft` están respondidos de forma explícita y el PO registró su decisión en esta tarea
+- [ ] #6 Si la decisión es no avanzar, la tarea se marca `dismissed` con `dismissed_reason` que explique por qué el baseline determinístico es suficiente
+
+---
+
 ### 🚀 Ready for Deploy (5)
 
 #### [DEV-375] Exposicion de llms-txt en repo y demo web mas empaquetado de la skill gripm para skills-sh
@@ -468,7 +524,7 @@ Opening the full Gripm web cockpit (`localhost:4100`) forces context switching o
 
 ---
 
-### 📋 Backlog / Draft (27)
+### 📋 Backlog / Draft (35)
 
 #### [DEV-039] Sincronización no invasiva de árbol Git con estados de backlog y releases
 - **Prioridad**: `low` | **Tipo**: `feature`
@@ -1185,6 +1241,555 @@ Users managing a repository with Gripm Board have no visual surface to see which
 - [ ] #1 Settings / Diagnostics view displays installed skills (`.agents/skills/` and `.claude/`), active governance preset, and configured AI harnesses.
 - [ ] #2 Users can trigger stack pack synchronization or preset updates safely from the local cockpit UI.
 - [ ] #3 UI passes strict static UX audit (`npm run audit:ux:strict`) and headless component tests.
+
+---
+
+#### [DEV-386] Épica: Grafo de conocimiento derivado y topología de proyecto en Gripm
+- **Prioridad**: `high` | **Tipo**: `epic`
+
+### Problem Statement
+Gripm ya contiene un grafo de conocimiento latente y sano, pero subexplotado: tareas, criterios de aceptación, sprints, releases, ADRs, skills, gates y archivos de código viven en Markdown y JSON sin una proyección consultable. El agente y el usuario solo pueden hacer preguntas planas (`gripm_list_tasks`), no preguntas relacionales: qué bloquea realmente un release, qué se rompe si se cambia una tarea, qué contexto mínimo necesita un agente para trabajar un ítem, o si una relación introdujo un ciclo.
+
+Medición del estado actual al 2026-11-27 sobre `backlog/tasks/`:
+
+| Métrica | Valor |
+| :--- | :--- |
+| Archivos de tarea | 382 |
+| IDs de frontmatter únicos | 382 |
+| Aristas `dependencies` | 121 |
+| Tareas con dependencias no vacías | 82 |
+| Aristas `parent` | 9 |
+| Referencias colgantes (`dependencies` + `parent`) | 0 |
+| Auto-dependencias | 0 |
+| Ciclos detectados | 0 |
+| Cadena de dependencia más larga | 5 (desde DEV-038) |
+| Releases registradas | 29 (1 sin publicar: 1.13.0) |
+| Sprints registrados | 9 |
+| Tareas que usan `blocks`, `blocked_by` o `related_to` | 0 |
+
+El grafo es sano en su topología dura, pero tiene deuda de normalización de identidades: 18 referencias de release con prefijo `v` (`v1.1.0` x4, `v1.2.0` x7, `v1.3.0` x7) frente a versiones sin prefijo en `backlog/releases.json`; 6 referencias a versiones inexistentes (`0.3.1` x3, `0.3.2` x2, `0.3.3` x1); y 5 valores vacíos o malformados. Además, 188 de 331 tareas `done` no declaran `release` en frontmatter, por lo que la fuente autoritativa de envío es `backlog/releases.json.itemCodes` y no el campo de la tarea.
+
+### Thesis
+Gripm no necesita OWL, un triplestore ni GraphRAG como núcleo. Necesita una **proyección de grafo derivada, tipada, validable y reconstruible**, con vocabulario alineado a estándares (SHACL, PROV-O, SKOS, JSON-LD, GQL, C4) y con Markdown como única fuente de verdad (ADR 0001). El grafo se construye en memoria desde los artefactos existentes, se consume por CLI, MCP, API y Cockpit, y nunca se escribe como canónico.
+
+### Scope
+Esta épica agrupa ocho fases de entrega:
+
+1. **DEV-387 (Fase 0 - Fundación):** ADR 0007, ontología v0 en `docs/GRAPH.md`, normalización canónica de identidades y fixtures de validación.
+2. **DEV-388 (Fase 1a - Graph core):** builder determinístico, índices de adyacencia y algoritmos (ciclos, topológico, reachability, cadena más larga, ruta crítica) en `scripts/graph/`.
+3. **DEV-389 (Fase 1b - Invariantes y gate):** invariantes I1 a I12 con severidad, health report, CLI `gripm graph` y gate pre-commit no mutante.
+4. **DEV-390 (Fase 1c - MCP):** cuatro herramientas MCP compactas para agentes: `query`, `impact`, `health` y `trace`.
+5. **DEV-391 (Fase 2 - Cockpit):** API REST de grafo, vista interactiva con layout determinístico, panel de impacto y ruta crítica, con fallback móvil.
+6. **DEV-392 (Fase 3 - Interop):** exportadores JSON-LD 1.1, shapes SHACL, Mermaid, DOT y `catalog-info.yaml` opt-in.
+7. **DEV-393 (Fase 3b - Topología de código):** import graph vía TypeScript API, aristas `touches`, detección de solapamiento y DSL de C4.
+8. **DEV-394 (Fase 4 - Opcional):** sugerencias semánticas opt-in, registradas como `ideas` y fuera del criterio de cierre de la épica.
+
+### Regla de Ciclo de Vida
+Como épica contenedora:
+- Entra en `doing` cuando cualquiera de las tareas hijas obligatorias (`DEV-387` a `DEV-393`) inicie desarrollo activo.
+- Pasa a `review` cuando las siete tareas hijas obligatorias alcancen `ready`.
+- Pasa a `ready` solo tras la certificación de la Pirámide de Verificación sobre el conjunto.
+- `DEV-394` no bloquea el cierre de la épica.
+
+### Fuera de Alcance
+- Adoptar un motor de base de datos de grafos (Kùzu, Oxigraph, Neo4j) como dependencia de runtime.
+- Adoptar RDF/OWL como modelo operativo o ejecutar un reasoner.
+- Reemplazar Markdown o `backlog/releases.json` como fuente de verdad.
+- Extraer relaciones con LLM y persistirlas sin revisión humana.
+- Introducir binarios nativos o dependencias de runtime nuevas en el paquete `@gripm/board`.
+
+**Criterios de Aceptación:**
+- [ ] #1 DEV-387 completada y certificada: ADR 0007 aceptado, ontología v0 documentada, normalización de identidades implementada y fixtures de validación verdes
+- [ ] #2 DEV-388 completada y certificada: graph core determinístico con builder, índices y algoritmos, sin dependencias nuevas y con presupuesto de performance verificado
+- [ ] #3 DEV-389 completada y certificada: invariantes I1 a I12 con severidad, health report y CLI `gripm graph`, con gate pre-commit no mutante que bloquea solo errores
+- [ ] #4 DEV-390 completada y certificada: cuatro herramientas MCP de grafo registradas, documentadas y con `bin/gripm-mcp.js` regenerado
+- [ ] #5 DEV-391 completada y certificada: API REST de grafo y vista en el Cockpit con panel de impacto, ruta crítica, feature flag y fallback móvil accesible
+- [ ] #6 DEV-392 completada y certificada: exportadores JSON-LD 1.1, SHACL, Mermaid, DOT y `catalog-info.yaml` opt-in, sin datos sensibles por defecto
+- [ ] #7 DEV-393 completada y certificada: import graph de código, aristas `touches`, detección de solapamiento y DSL de C4, sin dependencias de runtime nuevas
+- [ ] #8 Markdown permanece como única fuente de verdad: el grafo se reconstruye de forma determinística y nunca se persiste como canónico
+- [ ] #9 `package.json` no incorpora dependencias de runtime nuevas y `npm run publish:check` pasa sin fugas de datos ni artefactos generados
+- [ ] #10 Pirámide de Verificación completa en verde (`npx tsc --noEmit`, `npm test`, `npm run test:linux`, `npm run backlog:sync`, `npm run backlog:check`, `npm run publish:check`, `npm run build`, `node scripts/verify-changes.js --all`)
+
+---
+
+#### [DEV-387] Fase 0: ADR, ontología v0, normalización de identidades y fixtures de grafo
+- **Prioridad**: `high` | **Tipo**: `feature`
+
+### Problem Statement
+Antes de escribir algoritmos hay que fijar el contrato. Hoy Gripm no tiene una definición canónica de qué es un nodo, qué es una arista, cómo se normaliza una identidad ni qué invariantes debe cumplir el grafo. Sin ese contrato, cada consumidor (CLI, MCP, API, Cockpit) inventaría su propio vocabulario y el grafo se convertiría en una segunda fuente de verdad de facto.
+
+Además existe deuda real de identidades que un grafo ingenuo reportaría como falsos colgantes:
+
+| Clase de drift | Evidencia medida (2026-11-27) |
+| :--- | :--- |
+| Release con prefijo `v` | 18 referencias: `v1.1.0` x4, `v1.2.0` x7, `v1.3.0` x7, frente a versiones sin prefijo en `backlog/releases.json` |
+| Release inexistente | 6 referencias: `0.3.1` x3, `0.3.2` x2, `0.3.3` x1 |
+| Release vacío o malformado | 5 casos: `release: ""` y `release: "` |
+| Sprint vacío o malformado | 4 casos: `sprint: ""` x3, `sprint: ''` x1 |
+| `done` sin `release` declarado | 188 de 331 tareas `done` |
+
+La última fila no es un defecto: `backlog/releases.json.itemCodes` es la fuente autoritativa de envío. El contrato debe decirlo explícitamente para no generar 188 falsos positivos.
+
+### Deliverables
+1. **ADR 0007** en `docs/adr/0007-grafo-de-conocimiento-derivado.md` que fija: proyección derivada, Markdown canónico, sin graph DB, sin RDF/OWL en runtime, export JSON-LD opt-in, invariantes inspirados en SHACL.
+2. **Ontología v0** en `docs/GRAPH.md` con 14 tipos de nodo, 18 tipos de arista, reglas de identidad y 12 invariantes con severidad.
+3. **Normalizador de identidades** en `scripts/graph/identity.js` con JSDoc y `// @ts-check`.
+4. **Especificación machine-readable de invariantes** en `scripts/graph/invariantsSpec.js` (solo datos: id, severidad, descripción, alcance). La evaluación se implementa en DEV-389.
+5. **Fixtures de validación** en `scripts/fixtures/graph/` con siete escenarios y `expected.json` por escenario.
+6. **Test estructural** en `scripts/test-graph-identity.js` registrado en `scripts/run-tests.js`.
+7. **Sección corta** en `docs/ARCHITECTURE.md` que enlaza ADR 0007 y `docs/GRAPH.md`.
+
+### Ontología v0: nodos (14)
+`Project`, `Task`, `AcceptanceCriterion`, `Sprint`, `Release`, `Milestone`, `Module`, `File`, `Label`, `Actor`, `Skill`, `Gate`, `ADR`, `Evidence`.
+
+IDs canónicos con prefijo de tipo: `task:DEV-123`, `ac:DEV-123#1`, `release:1.13.0`, `sprint:sprint-8`, `adr:0007`, `file:src/App.tsx`, `module:timeline`, `actor:human:pablo`.
+
+### Ontología v0: aristas (18)
+`part_of`, `parent_of`, `depends_on`, `blocks`, `related_to`, `has_ac`, `assigned_to`, `in_sprint`, `shipped_in`, `targets`, `in_module`, `touches`, `has_label`, `governed_by`, `documents`, `supersedes`, `imports`, `verified_by`.
+
+### Invariantes v0 (12)
+| ID | Severidad | Regla |
+| :--- | :--- | :--- |
+| I1 | error | `depends_on` es acíclico |
+| I2 | error | Toda referencia resuelve a un nodo existente |
+| I3 | warn | `status=done` implica dependencias en `done` |
+| I4 | warn | `status=done` implica aparición en un release `released` de `releases.json` |
+| I5 | error | `status=ready` implica todos los ACs tildados |
+| I6 | error | `status=blocked` implica `blocked_reason` no vacío |
+| I7 | error | `status=dismissed` implica `dismissed_reason` no vacío |
+| I8 | error | Release `released` implica todos sus `itemCodes` en `done` |
+| I9 | error | Ninguna arista cruza proyectos distintos |
+| I10 | warn | Ningún AC tildado en tarea `draft` o `doing` |
+| I11 | error | IDs de frontmatter únicos en `backlog/tasks/` |
+| I12 | error | ADR `accepted` tiene decisión, fecha y `supersedes` válido |
+
+### Bounded Scope & Decisions (Gate R1)
+- **In-Scope:**
+  - Documentar la ontología y los invariantes.
+  - Implementar canonicalización de identidades sin reescribir los datos fuente.
+  - Crear fixtures sintéticos que cubran cada clase de defecto.
+  - Definir el contrato de severidad: `error` bloquea, `warn` reporta.
+- **Out-of-Scope:**
+  - Implementar el builder, los algoritmos o la evaluación de invariantes (DEV-388 y DEV-389).
+  - Reescribir las 29 referencias de release con drift en los archivos de tarea. La normalización ocurre en el boundary del grafo; un saneamiento de datos, si el PO lo aprueba, va en una tarea separada.
+  - Introducir SHACL, JSON-LD o cualquier serialización RDF en runtime.
+
+**Criterios de Aceptación:**
+- [ ] #1 `docs/adr/0007-grafo-de-conocimiento-derivado.md` existe, sigue la estructura de `docs/adr/0000-plantilla.md`, está indexado en `docs/adr/README.md` y registra decisión, contexto, alternativas rechazadas (RDF/OWL runtime, graph DB, segunda fuente de verdad) y consecuencias
+- [ ] #2 `docs/GRAPH.md` documenta los 14 tipos de nodo, los 18 tipos de arista, las reglas de identidad canónica y los 12 invariantes con su severidad, y `docs/ARCHITECTURE.md` enlaza ambos documentos
+- [ ] #3 `scripts/graph/identity.js` declara `// @ts-check`, exporta `canonicalTaskId`, `canonicalReleaseId`, `canonicalSprintId`, `canonicalModuleId` y `toNodeId`, y sus tests cubren al menos: `v1.3.0` a `1.3.0`, `1.3.0` a `1.3.0`, `""` a `null`, `"` a `null`, `0.3.1` preservado como no resuelto, `dev-7` a `DEV-007` y `sin sprint` a `null`
+- [ ] #4 `scripts/graph/invariantsSpec.js` expone las 12 invariantes como datos con `id`, `severity`, `description` y `scope`, sin lógica de evaluación, y un test verifica que no haya IDs ni severidades duplicadas o inválidas
+- [ ] #5 `scripts/fixtures/graph/` contiene los siete escenarios `clean`, `cycle`, `dangling`, `release-drift`, `done-without-release`, `ready-unchecked-ac` y `duplicate-id`, cada uno con `tasks/`, `releases.json`, `sprints.json` y `expected.json`; un test estructural verifica que cada escenario parsea y que cada `expected.json` referencia solo IDs de invariantes existentes en `invariantsSpec.js`
+- [ ] #6 `scripts/test-graph-identity.js` está registrado en el arreglo `STEPS` de `scripts/run-tests.js` y `npm test` lo ejecuta y lo reporta en verde
+- [ ] #7 `npx tsc --noEmit` reporta 0 errores con los nuevos archivos `.js` bajo `@ts-check`
+- [ ] #8 `package.json` no incorpora dependencias de runtime nuevas y `npm run publish:check` pasa sin incluir `scripts/fixtures/` ni artefactos de export en el tarball
+- [ ] #9 `npm run backlog:sync` y `npm run backlog:check` pasan con código 0
+
+---
+
+#### [DEV-388] Fase 1a: Graph core con builder determinístico, índices y algoritmos
+- **Prioridad**: `high` | **Tipo**: `feature`
+
+### Problem Statement
+Con el contrato de DEV-387 fijado, falta el motor que materialice el grafo. Hoy no existe una estructura consultable: cada consumidor recorre los arreglos de tareas y resuelve relaciones a mano. `gripm_list_tasks` devuelve listas planas y el agente no puede pedir "los dependientes transitivos de DEV-123" ni "la cadena más larga hacia el release 1.13.0" sin leer cientos de tareas.
+
+El volumen actual no justifica una base de datos de grafos: 382 nodos de tarea y 121 aristas de dependencia. Un builder en memoria con índices de adyacencia y algoritmos lineales es suficiente, cabe en menos de 1 MB y se reconstruye en decenas de milisegundos.
+
+### Deliverables
+1. `scripts/graph/types.js`: contratos JSDoc de `GraphNode`, `GraphEdge`, `Graph`, `GraphIndex`, `NodeId`, `EdgeType`.
+2. `scripts/graph/buildGraph.js`: builder puro y determinístico desde tareas, releases, sprints, ADRs y skills.
+3. `scripts/graph/index.js`: índices de adyacencia directa e inversa, por tipo de arista y por tipo de nodo.
+4. `scripts/graph/algorithms.js`: ciclos, orden topológico, reachability, dependencias y dependientes transitivos, cadena más larga, ruta crítica, camino más corto y componentes conexas.
+5. `scripts/graph/fingerprint.js`: huella de invalidación por mtime y tamaño de las fuentes.
+6. `server/services/graphService.ts`: wrapper de servidor con cache por proyecto, siguiendo el patrón de `server/services/taskCache.ts`.
+7. `scripts/test-graph-core.js`: tests de determinismo, algoritmos, paridad y performance, registrado en `scripts/run-tests.js`.
+
+### Modelo de ejecución
+```text
+backlog/tasks/*.md ----\
+backlog/releases.json ---\
+backlog/sprints.json -----> buildGraph(input) --> Graph { nodes, edges, index, unresolvedRefs }
+docs/adr/*.md ------------/                              |
+.agents/skills/*/SKILL.md/                               +--> algorithms (O(V+E))
+                                                         +--> invariants (DEV-389)
+                                                         +--> CLI / MCP / API (DEV-389 a DEV-391)
+```
+
+### Decisiones de diseño
+- **Determinismo total:** nodos ordenados por ID canónico y aristas ordenadas por `(from, type, to)`. Dos ejecuciones con la misma entrada producen exactamente el mismo JSON.
+- **Sin pérdida silenciosa:** una referencia que no resuelve no se descarta. Se agrega a `unresolvedRefs` con origen, destino y tipo, para que DEV-389 la convierta en hallazgo I2.
+- **Dirección canónica de bloqueo:** `blocks` se normaliza como `blocker -> blocked`, sin importar si el dato vino de `blocks` o de `blocked_by`. `depends_on` se mantiene como `task -> dependency`, porque expresa dependencia funcional y no bloqueo duro.
+- **Simetría de `related_to`:** se materializa una sola arista canónica ordenada por ID para evitar duplicados y doble conteo.
+- **Sin dependencias nuevas:** `Map`, `Set`, arreglos y `node:crypto` para la huella. Nada de librerías de grafos.
+
+### Bounded Scope & Decisions (Gate R1)
+- **In-Scope:**
+  - Builder, índices, algoritmos y cache.
+  - Tests unitarios sobre fixtures de DEV-387 y sobre el backlog real.
+  - Presupuesto de performance medido, no estimado.
+- **Out-of-Scope:**
+  - Evaluación de invariantes y health report (DEV-389).
+  - Herramientas MCP (DEV-390), API y UI (DEV-391).
+  - Import graph de código (DEV-393).
+  - PageRank, community detection o embeddings. No hay caso de uso que los justifique todavía.
+
+**Criterios de Aceptación:**
+- [ ] #1 `scripts/graph/buildGraph.js` exporta `buildGraph(input)` y dos ejecuciones sobre la misma entrada producen un JSON byte a byte idéntico, con nodos ordenados por ID y aristas ordenadas por `(from, type, to)`
+- [ ] #2 Los tipos de nodo y arista del builder coinciden exactamente con los documentados en `docs/GRAPH.md`, y cualquier relación desconocida o no resuelta se expone en `unresolvedRefs` en lugar de descartarse
+- [ ] #3 `scripts/graph/algorithms.js` implementa y testea `detectCycles` (SCC de Tarjan), `topologicalSort` (Kahn, devuelve `null` ante ciclo), `reachable`, `transitiveDependencies`, `transitiveDependents`, `longestPath`, `criticalPath`, `shortestPath` y `connectedComponents`
+- [ ] #4 `transitiveDependencies` produce el mismo conjunto que `collectTransitiveDependencies` de `@gripm/playbook` sobre el backlog real, verificado por un test de paridad
+- [ ] #5 `server/services/graphService.ts` cachea el grafo por proyecto con una huella de mtime y tamaño, y un test que modifica un fixture fuerza la reconstrucción y devuelve el grafo actualizado
+- [ ] #6 Sobre el backlog real el builder reporta 0 ciclos y 0 referencias colgantes, y el conteo de aristas coincide con la suma de relaciones parseadas, sin valores hardcodeados de 382 o 121
+- [ ] #7 El presupuesto de performance se cumple y se mide en el test: menos de 200 ms para el backlog real y menos de 1 s para un grafo sintético de 5.000 nodos y 10.000 aristas
+- [ ] #8 Todos los archivos de `scripts/graph/` declaran `// @ts-check` y `npx tsc --noEmit` reporta 0 errores
+- [ ] #9 `package.json` no incorpora dependencias de runtime nuevas y `npm run publish:check` pasa
+- [ ] #10 `scripts/test-graph-core.js` está registrado en `STEPS` de `scripts/run-tests.js` y `npm test` lo ejecuta en verde
+
+---
+
+#### [DEV-389] Fase 1b: Invariantes, health checks, CLI de grafo y gate pre-commit
+- **Prioridad**: `high` | **Tipo**: `feature`
+
+### Problem Statement
+Hoy las reglas de integridad del backlog viven en prosa: `AGENTS.md`, `.agents/STATE_MACHINE.md` y `.agents/rules/gripm-domain.md`. El gate T0 de Playbook valida dependencias directas de la tarea que inicia, pero nadie valida el grafo completo. No hay detección de ciclos, ni de referencias colgantes, ni de `ready` con criterios sin tildar, ni de releases publicados con ítems que no están en `done`.
+
+El resultado es una asimetría peligrosa: el grafo actual está sano, pero nada impide que un agente introduzca un ciclo o una referencia rota en el próximo commit. La salud actual es suerte, no garantía.
+
+### Deliverables
+1. `scripts/graph/invariants.js`: evaluación de I1 a I12 con severidad, devolviendo hallazgos estructurados.
+2. `scripts/graph/health.js`: reporte agregado con topología, deuda histórica, cobertura y release readiness.
+3. `scripts/graph/cli.js`: implementación compartida de los comandos, para que CLI, hook y tests usen exactamente la misma lógica.
+4. `scripts/gripm-cli.ts`: subcomando `graph` con `--check`, `--impact`, `--blocking` y `--critical-path`.
+5. `scripts/graph-check.js`: wrapper ESM JavaScript para el pre-commit, compatible con Node 20 sin loader de TypeScript.
+6. `.githooks/pre-commit`: ejecución condicional del chequeo de grafo.
+7. `scripts/test-graph-invariants.js` y `scripts/test-graph-cli.js`, registrados en `scripts/run-tests.js`.
+8. Actualización de `docs/GRAPH.md` con la referencia de CLI y la matriz de severidad.
+
+### Contrato de severidad
+| Severidad | Significado | Efecto en el gate |
+| :--- | :--- | :--- |
+| `error` | Topología dura rota: ciclo, colgante, ID duplicado, release publicado inconsistente | Bloquea el commit y devuelve exit code 1 |
+| `warn` | Deuda histórica o cobertura baja: `done` sin release registrado, AC tildado en `draft` | Reporta y no bloquea, salvo `--strict` |
+
+Esta distinción es deliberada: 188 de 331 tareas `done` no declaran `release` en frontmatter, y `backlog/releases.json.itemCodes` es la fuente autoritativa. Bloquear por eso paralizaría el repositorio por deuda histórica en lugar de protegerlo de defectos nuevos.
+
+### Superficie de CLI
+```text
+gripm graph --check [--json] [--strict]
+gripm graph --impact <ID> [--depth N] [--json]
+gripm graph --blocking <ID> [--json]
+gripm graph --critical-path [--release <version>] [--json]
+gripm graph --help
+```
+
+Códigos de salida: `0` sin hallazgos `error`, `1` con hallazgos `error` o con `warn` bajo `--strict`, `2` error de uso.
+
+### Bounded Scope & Decisions (Gate R1)
+- **In-Scope:**
+  - Evaluación de invariantes, health report y CLI.
+  - Gate pre-commit condicional y no mutante.
+  - Tests de cada invariante con fixtures que lo violan y con el escenario limpio.
+- **Out-of-Scope:**
+  - Herramientas MCP (DEV-390).
+  - API REST y UI (DEV-391).
+  - Saneamiento masivo de datos históricos.
+  - Exportadores (DEV-392).
+
+**Criterios de Aceptación:**
+- [ ] #1 `scripts/graph/invariants.js` evalúa las 12 invariantes de `scripts/graph/invariantsSpec.js` y devuelve hallazgos `{ id, severity, message, nodes }`; existe al menos un test por invariante que verifica que el fixture violador falla y que el escenario `clean` pasa
+- [ ] #2 `scripts/graph/health.js` devuelve un reporte con ciclos, referencias colgantes, IDs duplicados, deuda histórica (`done` sin release registrado), cobertura de relaciones (porcentaje de tareas con al menos una arista distinta de `part_of`), release readiness por release sin publicar y tiempo de build
+- [ ] #3 `gripm graph --check` devuelve exit code 0 sobre el backlog real, exit code 1 sobre cada fixture con violación `error`, y exit code 1 con `--strict` cuando solo hay `warn`
+- [ ] #4 `gripm graph --impact <ID>` imprime impacto aguas arriba y aguas abajo agrupado por estado e incluye el tipo de arista que justifica cada nodo; `--json` emite la misma información en formato parseable
+- [ ] #5 `gripm graph --blocking <ID>` lista los bloqueadores transitivos y responde explícitamente si la tarea es iniciable según sus dependencias
+- [ ] #6 `gripm graph --critical-path --release <version>` devuelve la cadena de dependencia más larga hacia esa versión, y degrada a `null` con motivo explícito si detecta un ciclo
+- [ ] #7 `scripts/graph-check.js` se ejecuta en Node 20 sin `--experimental-strip-types` y sin loader de TypeScript, y expone `shouldRun(stagedFiles)` y `run(stagedFiles)` como funciones puras testeables
+- [ ] #8 `.githooks/pre-commit` ejecuta el chequeo de grafo solo cuando hay archivos stageados en `backlog/tasks/`, `backlog/releases.json` o `backlog/sprints.json`, bloquea solo ante hallazgos `error` y no escribe en el índice de Git
+- [ ] #9 Un test verifica que `shouldRun` omite el chequeo para un commit de solo código y lo ejecuta para un commit con una tarea de backlog, sin stagear archivos reales
+- [ ] #10 `scripts/test-graph-invariants.js` y `scripts/test-graph-cli.js` están registrados en `STEPS` de `scripts/run-tests.js` y `npm test` los ejecuta en verde
+- [ ] #11 `npx tsc --noEmit`, `npm run backlog:check` y `npm run publish:check` pasan sin errores
+
+---
+
+#### [DEV-390] Fase 1c: Herramientas MCP de grafo para agentes
+- **Prioridad**: `high` | **Tipo**: `feature`
+
+### Problem Statement
+El agente que trabaja sobre Gripm no puede consultar el grafo. `gripm_list_tasks(format: 'compact')` optimiza el listado plano, pero para responder "qué desbloquea completar DEV-123" o "qué se rompe si cambio DEV-123" el agente debe listar cientos de tareas y reconstruir relaciones por su cuenta. Eso consume contexto, introduce errores de razonamiento y produce respuestas inconsistentes entre sesiones.
+
+La solución no es exponer el grafo completo: es ofrecer cuatro consultas acotadas, con profundidad y límite explícitos, que devuelvan el subgrafo mínimo necesario con la razón de cada arista.
+
+### Herramientas propuestas
+
+#### 1. `gripm_graph_query`
+Devuelve el vecindario de un nodo.
+```json
+{
+  "repoPath": "opcional",
+  "projectId": "opcional",
+  "node": "DEV-123",
+  "direction": "upstream | downstream | both",
+  "depth": 1,
+  "edgeTypes": ["depends_on", "blocks", "parent_of"],
+  "limit": 50,
+  "format": "compact | detailed"
+}
+```
+Respuesta compacta: `{ root, nodes: [{ id, status, via }], truncated }`. En `detailed` agrega `title`, `type`, `priority`.
+
+#### 2. `gripm_graph_impact`
+Analiza impacto inverso: qué tareas, releases y módulos dependen de un nodo.
+```json
+{
+  "node": "DEV-123",
+  "direction": "upstream | downstream | both",
+  "depth": 5,
+  "includeReleases": true,
+  "limit": 100
+}
+```
+Respuesta: `{ node, upstream: { byStatus, tasks }, downstream: { byStatus, tasks }, releasesAffected, reasons }`.
+
+#### 3. `gripm_graph_health`
+Reporta la salud del grafo y el estado de un release.
+```json
+{
+  "repoPath": "opcional",
+  "projectId": "opcional",
+  "release": "1.13.0",
+  "includeWarnings": true
+}
+```
+Respuesta: `{ topology, debt, coverage, releaseReadiness, findings }`.
+
+#### 4. `gripm_graph_trace`
+Traza la cadena completa de un ítem: tarea, ACs, sprint, release, módulo, ADR y evidencia.
+```json
+{
+  "node": "DEV-123",
+  "includeEvidence": true
+}
+```
+Respuesta: `{ task, acs, sprint, release, module, adrs, evidence }`, con `null` explícito para vínculos ausentes.
+
+### Presupuesto de contexto
+| Consulta | Objetivo | Límite duro |
+| :--- | :--- | :--- |
+| `query` compacta, profundidad 2 | menos de 2 KB | 4 KB |
+| `impact` profundidad 3 | menos de 4 KB | 8 KB |
+| `health` sin release | menos de 3 KB | 6 KB |
+| `trace` de una tarea | menos de 2 KB | 4 KB |
+
+Cuando el resultado se recorta por `limit` o `depth`, la respuesta incluye `truncated: true` y el conteo omitido. Nunca se recorta en silencio.
+
+### Relación con DEV-383
+`DEV-383` (ideas) propone consultas de grafo y un esquema de estado compacto en `gripm-mcp`. Esta tarea absorbe la parte de consultas de grafo. El esquema de estado compacto queda fuera de alcance y se reconcilia por separado: al cerrar DEV-390, el PO decide si DEV-383 se reduce a ese remanente o se descarta.
+
+### Bounded Scope & Decisions (Gate R1)
+- **In-Scope:**
+  - Cuatro herramientas MCP con esquemas, validación y respuestas compactas.
+  - Registro en el catálogo canónico y en el despachador del servidor.
+  - Regeneración del binario y actualización de documentación.
+- **Out-of-Scope:**
+  - API REST y UI (DEV-391).
+  - Exportadores JSON-LD, SHACL, Mermaid y DOT (DEV-392).
+  - Escritura de relaciones desde MCP. Las herramientas son de solo lectura.
+  - Cualquier llamada a LLM o embedding.
+
+**Criterios de Aceptación:**
+- [ ] #1 Las cuatro herramientas están registradas en `CANONICAL_TOOLS` de `scripts/mcpToolSchemas.ts` con `inputSchema` completo, descripciones en inglés consistentes con el catálogo existente y soporte de `repoPath` para resolución multi-workspace
+- [ ] #2 `scripts/mcp-server.ts` despacha las cuatro herramientas por nombre, valida enteros positivos, topes de profundidad, enums de dirección y tipos de arista, y devuelve errores de validación con el mismo formato que las herramientas existentes
+- [ ] #3 `gripm_graph_query` y `gripm_graph_impact` respetan `depth` y `limit`, y cuando recortan resultados devuelven `truncated: true` con el conteo omitido, sin recortes silenciosos
+- [ ] #4 Una consulta compacta de profundidad 2 sobre un nodo con al menos tres vecinos produce una respuesta de menos de 2 KB, verificado por un test que mide el tamaño serializado
+- [ ] #5 `gripm_graph_health` sobre el backlog real reporta 0 hallazgos de severidad `error` y publica cobertura de relaciones y deuda histórica
+- [ ] #6 `gripm_graph_trace` resuelve tarea, ACs, sprint, release, módulo, ADR y evidencia, y usa `null` explícito para vínculos ausentes en lugar de omitir claves
+- [ ] #7 `npm run build:bin` regenera `bin/gripm-mcp.js` y la verificación de sincronía de binarios de `scripts/verify-changes.js` pasa
+- [ ] #8 `README.md`, `README.es.md`, `llms.txt` y `public/llms.txt` reflejan el nuevo conteo y la tabla de herramientas MCP, y `npm run backlog:check` deja de emitir la advertencia de conteo desactualizado
+- [ ] #9 `scripts/test-mcp-graph.js` está registrado en `STEPS` de `scripts/run-tests.js` y `npm test` lo ejecuta en verde, incluyendo el paso existente `mcp-binary`
+- [ ] #10 DEV-383 queda reconciliada de forma explícita: absorbida o reducida a su remanente, sin duplicar superficie de herramientas
+- [ ] #11 `npx tsc --noEmit`, `npm test` y `npm run publish:check` pasan sin errores
+
+---
+
+#### [DEV-391] Fase 2: API REST y vista de grafo con impacto y ruta crítica en el Cockpit
+- **Prioridad**: `high` | **Tipo**: `feature`
+
+### Problem Statement
+Hoy el Cockpit muestra relaciones de forma superficial: desde v0.4.0 (DEV-048) las tarjetas exponen `parent` y `blocks`, `blockedBy` y `relatedTo`, pero no hay una vista que permita explorar el grafo completo, entender qué bloquea un release o ver el impacto de una tarea. El usuario y el agente trabajan sobre listas y tablas, no sobre topología.
+
+La vista de grafo es valiosa, pero secundaria a la confiabilidad del grafo. Por eso esta fase llega después de DEV-388 y DEV-389: primero se garantiza que el dato sea correcto, después se dibuja.
+
+### Deliverables
+1. `server/routes/graphRoutes.ts` con los endpoints de grafo.
+2. Registro de las rutas en `server/routes/api.ts`.
+3. `src/types/graph.ts` con los tipos de request y response del cliente.
+4. `src/components/graph/GraphView.tsx`, `GraphCanvas.tsx`, `GraphFilters.tsx`, `ImpactPanel.tsx` y `useGraphData.ts`.
+5. `src/App.tsx` con la pestaña `graph`.
+6. `src/types.ts` con `ModulesConfig.graph` y `isGraphModuleActive`.
+7. `src/components/Header.tsx` y `src/components/header/HeaderMobileMenu.tsx` con la entrada de navegación.
+8. `src/locales/es.json` y `src/locales/en.json` con las cadenas nuevas.
+9. `scripts/test-graph-api.js` y `scripts/test-graph-ui-logic.js`, registrados en `scripts/run-tests.js`.
+10. Actualización de `docs/GRAPH.md` y `docs/ARCHITECTURE.md`.
+
+### Endpoints
+| Método y ruta | Propósito |
+| :--- | :--- |
+| `GET /api/graph?projectId=&root=&depth=&edgeTypes=` | Subgrafo acotado en JSON |
+| `GET /api/graph/health?projectId=&release=` | Health report y release readiness |
+| `GET /api/graph/impact?node=&direction=&depth=` | Impacto aguas arriba y aguas abajo |
+| `GET /api/graph/path?from=&to=` | Camino más corto entre dos nodos |
+| `GET /api/graph/critical-path?release=` | Ruta crítica hacia un release |
+
+Todos los endpoints respetan el proyecto activo, devuelven `400` ante parámetros inválidos y `404` ante un nodo inexistente. No exponen rutas absolutas del sistema de archivos.
+
+### Layout determinístico
+- Capas por longest-path sobre `depends_on` y `parent_of`.
+- Orden dentro de cada capa por barycenter simple y desempate por ID canónico.
+- Sin posiciones aleatorias ni simulación de fuerzas. Dos renders del mismo grafo producen las mismas coordenadas, lo que hace estables los tests visuales y las capturas.
+- SVG para hasta 300 nodos renderizados. Por encima de ese umbral, agregación por módulo o estado, con posibilidad de expandir.
+- La vista por defecto es un subgrafo enfocado, nunca las 382 tareas completas.
+
+### Bounded Scope & Decisions (Gate R1)
+- **In-Scope:**
+  - API de solo lectura, vista interactiva, panel de impacto, ruta crítica, filtros, feature flag y fallback móvil.
+  - Layout determinístico en SVG sin dependencias nuevas.
+- **Out-of-Scope:**
+  - Edición de relaciones desde la vista de grafo. La edición sigue en `ItemModal`.
+  - Exportadores de archivo (DEV-392).
+  - Topología de código (DEV-393).
+  - Canvas o WebGL. Se evalúan solo si el umbral de 300 nodos se vuelve un problema real.
+
+**Criterios de Aceptación:**
+- [ ] #1 `server/routes/graphRoutes.ts` expone los cinco endpoints de la tabla, registrados en `server/routes/api.ts`, con validación de parámetros, scoping por proyecto y códigos `400` y `404` correctos
+- [ ] #2 Los endpoints no devuelven rutas absolutas del sistema de archivos ni identidades de actores, y pasan por el middleware de seguridad existente
+- [ ] #3 `src/types/graph.ts` declara los tipos de response y un test de contrato verifica que la forma devuelta por la API coincide con los tipos declarados
+- [ ] #4 `GraphView` usa un layout determinístico por capas y dos renders del mismo subgrafo producen exactamente las mismas coordenadas, verificado por un test de lógica pura
+- [ ] #5 La vista por defecto es un subgrafo enfocado y nunca renderiza las 382 tareas completas; por encima de 300 nodos agregados aplica agrupación por módulo o estado
+- [ ] #6 El panel de impacto muestra impacto aguas arriba y aguas abajo agrupado por estado, con el tipo de arista que justifica cada nodo
+- [ ] #7 La ruta crítica se resalta y se puede activar o desactivar, y muestra un mensaje explícito cuando el grafo tiene un ciclo y no puede calcularse
+- [ ] #8 La pestaña se controla con `modules.graph` en `GripmConfig` mediante `isGraphModuleActive`, con valor por defecto `false`, y al activarla aparece en `Header` y en `HeaderMobileMenu`
+- [ ] #9 En viewports de 375 y 390 px no hay overflow horizontal, el fallback es una lista o tabla navegable y los objetivos táctiles cumplen el mínimo de 44x44 px
+- [ ] #10 La vista es navegable por teclado, tiene anillos de foco visibles, etiquetas ARIA y respeta `prefers-reduced-motion`
+- [ ] #11 `npm run audit:ux:strict`, `npm test`, `npx tsc --noEmit` y `npm run publish:check` pasan sin errores
+- [ ] #12 `package.json` no incorpora dependencias de runtime nuevas: el layout y el render se implementan con SVG y utilidades propias
+
+---
+
+#### [DEV-392] Fase 3: Interop con JSON-LD, SHACL, Mermaid, DOT y catalog-info
+- **Prioridad**: `medium` | **Tipo**: `feature`
+
+### Problem Statement
+El grafo interno resuelve las preguntas de Gripm, pero no habla con el ecosistema. Un auditor externo, una herramienta RDF, un visor de diagramas o un catálogo de servicios no pueden consumir un objeto JavaScript en memoria. Tampoco puede hacerlo un pipeline de cumplimiento que necesite validar reglas con SHACL.
+
+La respuesta correcta no es adoptar RDF como modelo operativo, sino exportar la proyección a formatos estándar de forma opt-in, sin que esos formatos se conviertan en dependencia de runtime ni en segunda fuente de verdad.
+
+### Estándares objetivo
+| Formato | Estándar | Consumidor típico |
+| :--- | :--- | :--- |
+| JSON-LD | JSON-LD 1.1 (W3C Recommendation, 2020) | Herramientas RDF, auditoría, integración |
+| SHACL | Shapes Constraint Language (W3C Recommendation, 2017) | Validación externa de invariantes |
+| PROV-O | Provenance Ontology (W3C Recommendation, 2013) | Trazabilidad tarea, agente, release |
+| SKOS | Simple Knowledge Organization System (W3C Recommendation, 2009) | Etiquetas, tipos, módulos y estados |
+| Mermaid | Sintaxis `flowchart` | Documentación y pull requests |
+| DOT | Graphviz | Diagramas estáticos y análisis |
+| Backstage | Catalog entity model | Catálogo de servicios e interop ALM |
+
+### Deliverables
+1. `scripts/graph/export/jsonld.js`: serializador JSON-LD 1.1 con contexto local.
+2. `scripts/graph/export/shacl.js`: generador de shapes para los invariantes de severidad `error`.
+3. `scripts/graph/export/mermaid.js` y `scripts/graph/export/dot.js`.
+4. `scripts/graph/export/catalogInfo.js`: exportador de entidad Backstage.
+5. Flags `--export <formato>` y `--out <ruta>` en el subcomando `gripm graph`.
+6. `scripts/test-graph-export.js` registrado en `scripts/run-tests.js`.
+7. Documentación de formatos, mapeos y consumidores en `docs/GRAPH.md`.
+
+### Mapeo semántico
+- `task:` se exporta como `gripm:Task`, subtipo de `prov:Entity`.
+- `release:` se exporta como `gripm:Release`; la relación `shipped_in` se expresa con `prov:wasGeneratedBy` cuando existe evidencia de release.
+- `actor:` se exporta como `prov:Agent`, solo con `--include-actors`.
+- `label:`, `module:` y los estados se exportan con `skos:prefLabel` y `skos:notation`.
+- `adr:` se exporta como `gripm:Decision` con `prov:wasAttributedTo` al proyecto.
+- `ac:` se exporta como `gripm:AcceptanceCriterion` con `gripm:checked` booleano.
+
+### Privacidad por defecto
+- Sin rutas absolutas del sistema de archivos.
+- Sin identidades de actores (`assignee`, `claimed_by`) salvo `--include-actors`.
+- Sin rutas de archivo salvo `--include-paths`.
+- Los exports se escriben en `exports/` (ignorado por Git) o en la ruta explícita de `--out`.
+
+### Bounded Scope & Decisions (Gate R1)
+- **In-Scope:**
+  - Exportadores, flags de CLI, tests estructurales y documentación.
+  - Contexto JSON-LD local, sin resolución remota.
+- **Out-of-Scope:**
+  - Servir SPARQL o alojar un triplestore.
+  - Validar con un procesador SHACL dentro del runtime de Gripm. La validación externa es opcional y se documenta.
+  - Sincronización bidireccional con herramientas externas.
+  - Publicar los exports en npm.
+
+**Criterios de Aceptación:**
+- [ ] #1 `gripm graph --export jsonld --out <ruta>` emite JSON-LD 1.1 parseable, con un `@context` local que no requiere red, y mapea `Task`, `AcceptanceCriterion`, `Release`, `Sprint`, `ADR`, `Module` y `File` al vocabulario `gripm:` con `prov:Entity`, `prov:wasGeneratedBy`, `prov:wasAttributedTo`, `skos:prefLabel` y `skos:notation` donde aplica
+- [ ] #2 `gripm graph --export shacl` emite shapes para todas las invariantes de severidad `error` (I1, I2, I5, I6, I7, I8, I9, I11, I12) y `docs/GRAPH.md` incluye la tabla de mapeo invariante a shape
+- [ ] #3 Cada shape SHACL tiene un fixture que lo viola y un test estructural verifica que el shape declara `sh:targetClass`, `sh:path` y `sh:severity` coherentes con el invariante que modela
+- [ ] #4 `gripm graph --export mermaid` emite un `flowchart` parseable y `gripm graph --export dot` emite un `digraph` parseable; un test verifica nodos y aristas declarados, llaves balanceadas y ausencia de identificadores inválidos
+- [ ] #5 `gripm graph --export catalog-info` emite una entidad Backstage con `apiVersion: backstage.io/v1alpha1`, `kind: Component`, `metadata.name`, `spec.type`, `spec.owner` y `spec.dependsOn`, omitiendo las claves opcionales ausentes
+- [ ] #6 Los exports omiten rutas absolutas e identidades de actores por defecto, y solo las incluyen con `--include-paths` o `--include-actors`; un test verifica ambos modos
+- [ ] #7 Los archivos generados se escriben en `exports/` o en la ruta de `--out`, `exports/` está ignorado por Git y `npm run publish:check` confirma que no forman parte del tarball
+- [ ] #8 `scripts/test-graph-export.js` está registrado en `STEPS` de `scripts/run-tests.js` y `npm test` lo ejecuta en verde
+- [ ] #9 `package.json` no incorpora dependencias de runtime nuevas y `npx tsc --noEmit`, `npm test` y `npm run publish:check` pasan
+
+---
+
+#### [DEV-393] Fase 3b: Topología de código y detección de solapamiento entre tareas
+- **Prioridad**: `medium` | **Tipo**: `feature`
+
+### Problem Statement
+El grafo de backlog responde qué tarea depende de qué tarea, pero no qué código toca cada tarea ni qué módulos se ven afectados por un cambio. `docs/ARCHITECTURE.md` describe la topología en prosa y DEV-072 introdujo documentación de topología y uso de CodeGraph MCP, pero no existe una proyección determinística del import graph del repositorio ni un vínculo mecánico entre tareas y archivos.
+
+Tampoco hay detección de solapamiento: dos tareas pueden declarar el mismo módulo, los mismos labels y criterios de aceptación casi idénticos, y nadie lo advierte antes de que dos agentes trabajen en paralelo sobre el mismo archivo.
+
+### Deliverables
+1. `scripts/graph/codeGraph.js`: import graph de `src/`, `server/` y `scripts/` usando la API del compilador de TypeScript.
+2. Aristas `touches` derivadas de `impactedFile` y `module` del frontmatter, sin LLM.
+3. `scripts/graph/duplicates.js`: detección de solapamiento por módulo, labels y similitud léxica de criterios de aceptación.
+4. `docs/architecture/workspace.dsl`: DSL de Structurizr con el modelo C4 de contenedores y componentes.
+5. Comando `gripm graph --code [--out <ruta>]` y `gripm graph --duplicates`.
+6. Overlay opcional de módulos en la vista de grafo, alimentado por el artefacto precomputado.
+7. `scripts/test-code-graph.js` y `scripts/test-graph-duplicates.js`, registrados en `scripts/run-tests.js`.
+
+### Restricción de bundling
+El compilador de TypeScript es una devDependency y no debe entrar en el paquete de runtime. Por eso:
+- `scripts/graph/codeGraph.js` se importa solo desde la CLI y desde tests.
+- `server/` y `scripts/mcp-server.ts` no lo importan nunca.
+- El resultado se materializa como artefacto `exports/code-graph.json`, que el servidor puede leer si existe y responder `404` con una instrucción explícita si no existe.
+
+Esto evita inflar `bin/gripm-mcp.js` y el daemon con varios megabytes de compilador.
+
+### Modelo C4
+- Nivel 1 y 2: Gripm como sistema, Cockpit, daemon, servidor MCP, CLI y sistema de archivos.
+- Nivel 3: componentes de `server/` (`api`, `backlog`, `audit`, `sse`, `registry`) y de `src/` (`kanban`, `sprint`, `release`, `timeline`, `graph`, `settings`).
+- El DSL se versiona y se valida estructuralmente; la generación automática de diagramas es opcional.
+
+### Bounded Scope & Decisions (Gate R1)
+- **In-Scope:**
+  - Import graph determinístico, aristas `touches`, detección de solapamiento y DSL de C4.
+  - Artefacto precomputado para consumo opcional.
+- **Out-of-Scope:**
+  - SCIP o LSIF para índices de símbolos. Se evalúan solo si el nivel de archivo no alcanza.
+  - Extracción de relaciones con LLM.
+  - Refactor automático o fusión de tareas duplicadas.
+  - Renderizado de diagramas C4 dentro del Cockpit.
+
+**Criterios de Aceptación:**
+- [ ] #1 `scripts/graph/codeGraph.js` construye el import graph de todos los archivos `.ts` y `.tsx` bajo `src/`, `server/` y `scripts/`, resuelve imports relativos y reporta imports no resueltos en lugar de descartarlos
+- [ ] #2 El import graph usa exclusivamente la API del paquete `typescript` ya presente como devDependency y `package.json` no incorpora dependencias de runtime nuevas
+- [ ] #3 `server/` y `scripts/mcp-server.ts` no importan `scripts/graph/codeGraph.js`, verificado por un test de grep, y `bin/gripm-mcp.js` no crece por encima del umbral documentado tras `npm run build:bin`
+- [ ] #4 Las aristas `touches` se derivan de forma determinística desde `impactedFile` y `module` del frontmatter, con 0 llamadas a LLM, y los archivos inexistentes se reportan como `unresolved` salvo que la tarea los marque explícitamente como planificados
+- [ ] #5 `scripts/graph/duplicates.js` detecta pares de tareas con mismo módulo, labels superpuestos y similitud léxica de criterios por encima de un umbral configurable, y devuelve candidatos con `confidence` numérica
+- [ ] #6 Las sugerencias de solapamiento se emiten como relaciones `proposed` y nunca se persisten automáticamente en Markdown
+- [ ] #7 `docs/architecture/workspace.dsl` describe los niveles 1 a 3 del modelo C4 y un test estructural verifica que declara los contenedores y componentes mínimos documentados en `docs/ARCHITECTURE.md`
+- [ ] #8 El build del import graph del repositorio actual tarda menos de 1 segundo y el test lo mide
+- [ ] #9 `scripts/test-code-graph.js` y `scripts/test-graph-duplicates.js` están registrados en `STEPS` de `scripts/run-tests.js` y `npm test` los ejecuta en verde
+- [ ] #10 `npx tsc --noEmit`, `npm test` y `npm run publish:check` pasan, y `exports/code-graph.json` no forma parte del tarball
 
 ---
 
