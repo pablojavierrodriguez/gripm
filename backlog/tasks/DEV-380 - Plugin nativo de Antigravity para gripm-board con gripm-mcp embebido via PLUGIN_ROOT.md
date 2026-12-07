@@ -3,7 +3,7 @@ id: DEV-380
 title: "Plugin nativo de Antigravity para @gripm/board (.antigravity-plugin) con gripm-mcp embebido via PLUGIN_ROOT"
 status: ready
 created_date: '2026-11-24'
-updated_date: '2026-11-24'
+updated_date: '2026-11-26'
 labels:
   - "antigravity"
   - "plugin"
@@ -31,7 +31,7 @@ Installing `@gripm/board` into Antigravity today requires manual `mcp_config.jso
     - `.antigravity-plugin/plugin.json` (valid Antigravity schema only: `name: "gripm"`, `displayName: "Gripm"`, `version` synced with `package.json`, `description`, `logo: "assets/logo.svg"`, `author`, `homepage`, `repository`, and 3 starter `suggestedPrompts`).
     - `mcp_config.json` launching `node ${PLUGIN_ROOT}/bin/gripm-mcp.js` (instant offline startup, zero `npx` cold start; choose a clean server key such as `"board"` or `"backlog"` so Antigravity's `<plugin>_<server>` namespacing stays readable instead of redundant `gripm_gripm`).
     - `skills/gripm/SKILL.md` in byte parity with `.agents/skills/gripm/SKILL.md` (reusing `DEV-375` mirror).
-    - Lean `rules/AGENTS.md` (< 2 KB, plain Markdown without frontmatter) instructing the agent to use `gripm` MCP tools only when the active workspace contains a Gripm backlog (`backlog/tasks/` or `.gripm/`), strictly upholding "100% offered, 0% imposed" and protecting the 20K-token global rules budget.
+    - Lean `rules/AGENTS.md` (< 2 KB, plain Markdown without frontmatter) instructing the agent to use `gripm` MCP tools only when the active workspace contains a Gripm backlog (`backlog/tasks/` or `.gripm/`), strictly upholding "100% offered, 0% imposed" and protecting the 20K-token global rules budget. *(Note: Superseded in `DEV-385`, which removed `rules/AGENTS.md` from the plugin bundle in favor of pure `skills/gripm/SKILL.md` progressive disclosure to avoid global `AGENTS.md` collisions across workspaces).*
     - `assets/logo.svg`: square high-contrast Gripm brand asset (>= 128x128 viewBox, transparent background, ~10% margin).
   - Ensure `scripts/verify-publish-surface.js` and `scripts/verify-changes.js` validate plugin manifest integrity, `version` parity with `package.json`, `rules/AGENTS.md` size cap, zero em/en-dashes, and clean npm tarball surface (no `@gripm/playbook` dogfooding skills leaked into `@gripm/board` tarball or plugin bundle).
   - Document 1-step Antigravity installation (`agy plugin install`) in `README.md`, `README.es.md`, and `llms.txt` (`DEV-375`).

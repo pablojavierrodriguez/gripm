@@ -1,5 +1,5 @@
 # Backlog: gripm
-> Consolidado generado el 2026-11-27 por gripm
+> Consolidado generado el 2026-12-07 por gripm
 
 ## Resumen de Estados
 
@@ -356,7 +356,27 @@ Esta tarea solo se refina si se cumplen los cuatro:
 
 ---
 
-### 🚀 Ready for Deploy (5)
+### 🚀 Ready for Deploy (8)
+
+#### [DEV-350] Resolucion de agrupamiento jerarquico, colapso/expansion y gestion de items sin fechas
+- **Prioridad**: `high` | **Tipo**: `bug`
+- **Sprint / Milestone**: 1.13.0
+
+En la vista de Roadmap se presentan anomalias criticas de jerarquia, agrupamiento y visualizacion de tareas:
+1. **Colapso/Expansion Inoperativo:** Al agrupar por epicas, no es posible colapsar o expandir cuando el item padre no fue tipado estrictamente como `type: epic | initiative` o cuando las referencias (`parentId` / `epic`) no resuelven a un ID padre existente.
+2. **Modo Plano con Formato Inadecuado:** Al desactivar el agrupamiento, tareas individuales continuan mostrando estilo visual de agrupador/padre (badge de epica, porcentaje de avance simulado, bloqueo de manijas de redimensionamiento temporal).
+3. **Desbordamiento por Codigos Largos:** Tareas con codigos extensos (ej. `DOM-BENCHMARK-POST-DESARROLLOS` o `DOM-C4`) colapsan el ancho disponible para el titulo y desencadenan truncamiento abrupto en barras de Gantt y sidebar.
+4. **Items sin Fechas (Seccion Sin Planificar):** Dejar de asignar fechas arbitrarias (ej. `createdAt + 14 dias`) a items que no cuentan con `startDate`, `dueDate` ni herencia de Sprint/Release. Reubicarlos de forma clara en una seccion o carril dedicado de tareas "Sin planificar".
+5. **Warning en Desplazamiento de Epicas con Hijos:** Cuando el usuario arrastra la barra de una epica cuyas fechas provienen de sus hijos, emitir un aviso informativo o advertencia (toast/confirmacion) indicando que las fechas estan consolidadas a partir de las tareas contenidas.
+
+**Criterios de Aceptación:**
+- [x] #1 El agrupamiento jerarquico admite cualquier referencia valida de contenedor o padre y los chevrons de colapsar/expandir operan correctamente en cada grupo
+- [x] #2 En modo sin agrupar (lista plana), las tareas se presentan como filas estandar sin simular porcentajes ni estilos de contenedor
+- [x] #3 Los codigos extensos se ajustan ergonomicamente sin ocluir los titulos de tarea ni desbordar la celda
+- [x] #4 Las tareas sin fechas no inventan rangos temporales en la grilla y se muestran agrupadas en el panel / seccion 'Sin planificar'
+- [x] #5 Al intentar desplazar una epica con fechas calculadas de hijos se muestra una advertencia explicativa
+
+---
 
 #### [DEV-375] Exposicion de llms-txt en repo y demo web mas empaquetado de la skill gripm para skills-sh
 - **Prioridad**: `high` | **Tipo**: `feature`
@@ -431,7 +451,7 @@ Installing `@gripm/board` into Antigravity today requires manual `mcp_config.jso
     - `.antigravity-plugin/plugin.json` (valid Antigravity schema only: `name: "gripm"`, `displayName: "Gripm"`, `version` synced with `package.json`, `description`, `logo: "assets/logo.svg"`, `author`, `homepage`, `repository`, and 3 starter `suggestedPrompts`).
     - `mcp_config.json` launching `node ${PLUGIN_ROOT}/bin/gripm-mcp.js` (instant offline startup, zero `npx` cold start; choose a clean server key such as `"board"` or `"backlog"` so Antigravity's `<plugin>_<server>` namespacing stays readable instead of redundant `gripm_gripm`).
     - `skills/gripm/SKILL.md` in byte parity with `.agents/skills/gripm/SKILL.md` (reusing `DEV-375` mirror).
-    - Lean `rules/AGENTS.md` (< 2 KB, plain Markdown without frontmatter) instructing the agent to use `gripm` MCP tools only when the active workspace contains a Gripm backlog (`backlog/tasks/` or `.gripm/`), strictly upholding "100% offered, 0% imposed" and protecting the 20K-token global rules budget.
+    - Lean `rules/AGENTS.md` (< 2 KB, plain Markdown without frontmatter) instructing the agent to use `gripm` MCP tools only when the active workspace contains a Gripm backlog (`backlog/tasks/` or `.gripm/`), strictly upholding "100% offered, 0% imposed" and protecting the 20K-token global rules budget. *(Note: Superseded in `DEV-385`, which removed `rules/AGENTS.md` from the plugin bundle in favor of pure `skills/gripm/SKILL.md` progressive disclosure to avoid global `AGENTS.md` collisions across workspaces).*
     - `assets/logo.svg`: square high-contrast Gripm brand asset (>= 128x128 viewBox, transparent background, ~10% margin).
   - Ensure `scripts/verify-publish-surface.js` and `scripts/verify-changes.js` validate plugin manifest integrity, `version` parity with `package.json`, `rules/AGENTS.md` size cap, zero em/en-dashes, and clean npm tarball surface (no `@gripm/playbook` dogfooding skills leaked into `@gripm/board` tarball or plugin bundle).
   - Document 1-step Antigravity installation (`agy plugin install`) in `README.md`, `README.es.md`, and `llms.txt` (`DEV-375`).
@@ -521,6 +541,63 @@ Opening the full Gripm web cockpit (`localhost:4100`) forces context switching o
 - [x] #2 Embedded Mini-Board renders open tasks by status/priority under strict default CSP (`default-src 'none'`), persists status/AC toggles via app-only MCP tools (`app.callServerTool`), and adapts live to host light/dark theme variables (`useHostStyles`).
 - [x] #3 When `message` / `updateModelContext` capabilities are present on the host surface, users can attach a selected task as model context or dispatch a prompt to the owning conversation (buttons hidden gracefully on `global` view where absent).
 - [x] #4 Standalone Gripm Web Cockpit (`localhost:4100`) and existing MCP tools remain 100% unaffected, and headless tests verify resource MIME, payload budget (< 1 MiB tool results / < 10 MiB HTML), and app-only tool visibility.
+
+---
+
+#### [DEV-385] Eliminar rules/AGENTS.md en plugin Antigravity, blindar prepack restore y alinear Playbook v3
+- **Prioridad**: `high` | **Tipo**: `bug`
+- **Sprint / Milestone**: 1.13.0
+
+### Problem Statement
+1. **Global `rules/AGENTS.md` Collision in Antigravity:** Shipping `rules/AGENTS.md` inside the `@gripm/board` Antigravity plugin injects global workspace rules into every session regardless of repository context, consuming global rule token budget and colliding with `@gripm/playbook` or repository-level `AGENTS.md` files. Because `skills/gripm/SKILL.md` already provides full progressive disclosure when a backlog is present, `rules/AGENTS.md` is redundant and harmful.
+2. **Prepack `package.json` Corruption & `npm pack` Cache `EPERM` Failures:** `scripts/test-package-smoke.js` and `scripts/test-clean-room.js` invoke `npm pack` (which runs `prepack-strip-scripts.js` to mutate `package.json`). If `npm pack` fails mid-execution (for instance due to Windows/sandbox `EPERM` lock contention on the global npm cache), `postpack` never fires and `package.json` is left stripped on disk. Similarly, `scripts/verify-publish-surface.js` shares the global npm cache during `npm pack`.
+3. **Outdated Playbook Delegation Fallback:** `scripts/init/playbookDelegate.js` still falls back to `npx -y @gripm/playbook@^2.9.1` instead of `@gripm/playbook@^3.0.0`.
+
+### Bounded Scope & Decisions (Gate R1)
+- **In-Scope:**
+  - Remove `rules/AGENTS.md` (and `rules/`) from the repository and Antigravity plugin bundle (`scripts/build-antigravity-plugin.js`), actively cleaning stray `rules/AGENTS.md` during build and rejecting `rules/AGENTS.md` in `validatePluginBundle()`.
+  - Update `scripts/test-antigravity-plugin.js`, `scripts/verify-changes.js`, `scripts/verify-publish-surface.js`, `docs/ANTIGRAVITY_MARKETPLACE.md`, `README.md`, `README.es.md`, `llms.txt`, and `public/llms.txt` to reflect the rule-free plugin layout and document **Global Antigravity Plugin vs. Per-Repo `gripm --init`** coexistence in English and Spanish.
+  - Add unconditional `restoreScripts()` inside `finally` blocks of `scripts/test-package-smoke.js` and `scripts/test-clean-room.js`, and pass an isolated temporary `npm_config_cache` directory to `npm pack` in `test-package-smoke.js`, `test-clean-room.js`, and `verify-publish-surface.js` (while preserving normal `process.env` cache for `npm install --prefer-offline` in `test-clean-room.js`).
+  - Update `scripts/init/playbookDelegate.js` fallback from `@gripm/playbook@^2.9.1` to `@gripm/playbook@^3.0.0`.
+- **Out-of-Scope:**
+  - Modifying `@gripm/playbook` itself (handled independently in the `gripm-playbook` repository).
+
+**Criterios de Aceptación:**
+- [x] #1 `rules/AGENTS.md` is removed from the `@gripm/board` Antigravity plugin bundle, `validatePluginBundle()` rejects stray `rules/AGENTS.md`, and Plugin vs. `gripm --init` coexistence is documented in `README.md`, `README.es.md`, `llms.txt`, `public/llms.txt`, and `docs/ANTIGRAVITY_MARKETPLACE.md`.
+- [x] #2 `scripts/test-package-smoke.js`, `scripts/test-clean-room.js`, and `scripts/verify-dist.js` execute unconditional `restoreScripts()` in `finally`, and `npm pack` calls in `test-package-smoke.js`, `test-clean-room.js`, `verify-dist.js`, and `verify-publish-surface.js` use an isolated temporary `npm_config_cache` preventing `EPERM` failures and `package.json` corruption.
+- [x] #3 `scripts/init/playbookDelegate.js` updates its `npx` fallback from `@gripm/playbook@^2.9.1` to `@gripm/playbook@^3.0.0` with aligned init test coverage.
+- [x] #4 Full Verification Pyramid passes (`npx tsc --noEmit`, `npm test`, `npm run audit:ux:strict`, `npm run publish:check`, `npm run build`, `npm run validate`, `npm run backlog:check`).
+
+---
+
+#### [DEV-396] Sincronizar @gripm/playbook 3.0.0 y depurar artefactos obsoletos en repo de Board
+- **Prioridad**: `high` | **Tipo**: `tech_debt`
+- **Sprint / Milestone**: 1.13.0
+
+### Problem Statement
+`@gripm/playbook@3.0.0` ya fue publicado en produccion (Open Skills, Standalone Core, Progressive Governance, perfiles de `audit-ux`, soporte multi-harness y plugin nativo de Antigravity), pero el repositorio de `@gripm/board` (`gripm`) todavia consume `@gripm/playbook@^2.11.0` en `package.json` y mantiene `.gripm/playbook-lock.json` y `.agents/` sincronizados en `2.10.0`.
+
+Si bien `DEV-385` actualizo el fallback de `npx` en `scripts/init/playbookDelegate.js` a `^3.0.0`, falta completar la migracion real del repositorio de Board, sincronizar los artefactos gobernados y depurar configuraciones, scripts o archivos que hayan quedado obsoletos tras el salto de v2.x a v3.0.0.
+
+### Bounded Scope & Decisions (Confirmed by PO - Gate R1)
+- **Zero local forks of Playbook scope:** Mantener todo lo perteneciente al alcance de `@gripm/playbook` 3.0.0 sincronizado directamente desde el paquete, sin forks ni copias manuales locales. Solo permanecen locales las skills y docs fuera del scope del playbook (ej. `.agents/skills/gripm/`, `.agents/skills/list-views-filters/`, `.agents/rules/gripm-domain.md`, `.agents/rules/security.md`, `.agents/rules/backlog-dogfooding.md`, `.agents/rules/codebase-navigation.md`).
+- **In-Scope:**
+  - Actualizar `devDependencies["@gripm/playbook"]` a `^3.0.0` en `package.json` y regenerar `package-lock.json`.
+  - Ejecutar `npm run playbook:sync` para actualizar `.gripm/playbook-lock.json`, `.agents/TEAM_PLAYBOOK.md`, `.agents/STATE_MACHINE.md`, `.agents/rules/git-workflow.md`, todas las skills de rol de Playbook (incluyendo `release-management`) y templates gobernados por Playbook 3.0.0.
+  - Auditar y depurar archivos obsoletos, huerfanos o duplicados de Playbook v2.x en `.agents/`, `templates/`, `scripts/` y `package.json`.
+  - Alinear `.github/workflows/ci.yml`, `package.json`, `.gripm/.uxaudit.json` y `.gripm/audit-ux-baseline.json` con los breaking changes de v3.0.0 (`audit-ux --profile all` en CI para conservar cobertura v2.x; saneamiento de entradas obsoletas del baseline tras fixes de `UX-010`/`UX-016`).
+  - Verificar que el tarball de `@gripm/board` (`npm run publish:check`) excluya todos los artefactos de dogfooding de Playbook 3.0.0 y preserve `.agents/skills/gripm/`.
+- **Out-of-Scope:**
+  - Implementar Modo Zero-Ceremony en `gripm init` (cubierto en `DEV-373`).
+  - Refactorizar `App.tsx` o sanear toda la deuda historica de `audit-ux-baseline` (cubierto en `DEV-315` / `DEV-365`).
+  - Modificar `@gripm/playbook` upstream.
+
+**Criterios de Aceptación:**
+- [x] #1 `package.json` y `package-lock.json` actualizados a `@gripm/playbook@^3.0.0`, y `.gripm/playbook-lock.json` sincronizado a `3.0.0` sin drift (`npm run playbook:check` en verde).
+- [x] #2 Artefactos sincronizados de `.agents/` (`TEAM_PLAYBOOK.md`, `STATE_MACHINE.md`, `rules/git-workflow.md`, skills de rol incluida `release-management`, y templates) actualizados a Playbook 3.0.0 y depurados de copias obsoletas, duplicados o archivos huerfanos de v2.x (preservando intacta `.agents/skills/gripm/`).
+- [x] #3 Scripts de `package.json`, `.github/workflows/ci.yml`, `.gripm/.uxaudit.json` y `.gripm/audit-ux-baseline.json` alineados con los breaking changes de Playbook 3.0.0 (perfiles de `audit-ux` en CI sin perdida de cobertura respecto a v2.x, y limpieza de entradas obsoletas del baseline tras fixes de `UX-010`/`UX-016`).
+- [x] #4 Superficie de distribucion de `@gripm/board` verificada sin fugas de archivos de Playbook 3.0.0 (`npm run publish:check` en verde) y compatibilidad con `gripm --init` verificada.
+- [x] #5 Piramide de Verificacion completa en verde (`npx tsc --noEmit`, `npm test`, `npm run audit:ux:strict`, `npm run backlog:check`, `npm run publish:check`, `npm run build`, `npm run validate`).
 
 ---
 
@@ -1041,25 +1118,6 @@ La secuencia mas parsimoniosa es: DEV-026 puso los binarios como `devboard` en s
 - [ ] #5 Queda documentado en un lugar de gobernanza (AGENTS.md, gate o skill) que los ACs tildados antes del 2026-10-05 no son verificables por git, para que futuras auditorias no repitan este rastreo.
 - [ ] #6 `npm run backlog:sync` y `npm run backlog:check` salen con codigo 0 tras cualquier cambio sobre DEV-026.
 - [ ] #7 `node scripts/verify-changes.js --all` sale con codigo 0.
-
----
-
-#### [DEV-350] Resolucion de agrupamiento jerarquico, colapso/expansion y gestion de items sin fechas
-- **Prioridad**: `high` | **Tipo**: `bug`
-
-En la vista de Roadmap se presentan anomalias criticas de jerarquia, agrupamiento y visualizacion de tareas:
-1. **Colapso/Expansion Inoperativo:** Al agrupar por epicas, no es posible colapsar o expandir cuando el item padre no fue tipado estrictamente como `type: epic | initiative` o cuando las referencias (`parentId` / `epic`) no resuelven a un ID padre existente.
-2. **Modo Plano con Formato Inadecuado:** Al desactivar el agrupamiento, tareas individuales continuan mostrando estilo visual de agrupador/padre (badge de epica, porcentaje de avance simulado, bloqueo de manijas de redimensionamiento temporal).
-3. **Desbordamiento por Codigos Largos:** Tareas con codigos extensos (ej. `DOM-BENCHMARK-POST-DESARROLLOS` o `DOM-C4`) colapsan el ancho disponible para el titulo y desencadenan truncamiento abrupto en barras de Gantt y sidebar.
-4. **Items sin Fechas (Seccion Sin Planificar):** Dejar de asignar fechas arbitrarias (ej. `createdAt + 14 dias`) a items que no cuentan con `startDate`, `dueDate` ni herencia de Sprint/Release. Reubicarlos de forma clara en una seccion o carril dedicado de tareas "Sin planificar".
-5. **Warning en Desplazamiento de Epicas con Hijos:** Cuando el usuario arrastra la barra de una epica cuyas fechas provienen de sus hijos, emitir un aviso informativo o advertencia (toast/confirmacion) indicando que las fechas estan consolidadas a partir de las tareas contenidas.
-
-**Criterios de Aceptación:**
-- [ ] #1 El agrupamiento jerarquico admite cualquier referencia valida de contenedor o padre y los chevrons de colapsar/expandir operan correctamente en cada grupo
-- [ ] #2 En modo sin agrupar (lista plana), las tareas se presentan como filas estandar sin simular porcentajes ni estilos de contenedor
-- [ ] #3 Los codigos extensos se ajustan ergonomicamente sin ocluir los titulos de tarea ni desbordar la celda
-- [ ] #4 Las tareas sin fechas no inventan rangos temporales en la grilla y se muestran agrupadas en el panel / seccion 'Sin planificar'
-- [ ] #5 Al intentar desplazar una epica con fechas calculadas de hijos se muestra una advertencia explicativa
 
 ---
 
@@ -1790,6 +1848,24 @@ Esto evita inflar `bin/gripm-mcp.js` y el daemon con varios megabytes de compila
 - [ ] #8 El build del import graph del repositorio actual tarda menos de 1 segundo y el test lo mide
 - [ ] #9 `scripts/test-code-graph.js` y `scripts/test-graph-duplicates.js` están registrados en `STEPS` de `scripts/run-tests.js` y `npm test` los ejecuta en verde
 - [ ] #10 `npx tsc --noEmit`, `npm test` y `npm run publish:check` pasan, y `exports/code-graph.json` no forma parte del tarball
+
+---
+
+#### [DEV-395] Selector multi-proyecto en Gripm Mini-Board de Antigravity
+- **Prioridad**: `medium` | **Tipo**: `feature`
+
+Actualmente el Gripm Mini-Board embebido en Antigravity (Side Pane / Sidebar, DEV-382) muestra un unico proyecto resuelto automaticamente por precedencia en `scripts/mcpWorkspaceResolver.ts` (primer MCP root con backlog o `activeProjectId`) y no ofrece forma visual de cambiar de proyecto cuando el usuario tiene multiples workspaces abiertos o varios proyectos registrados en Gripm.
+
+Objetivo: incorporar un selector de proyecto (project switcher) en el header del Mini-Board, alineado con el comportamiento de la app web (un proyecto activo a la vez, nunca mezclando tareas de distintos proyectos), manteniendo el payload compacto (< 900 KB) y respetando SEC-03.
+
+**Criterios de Aceptación:**
+- [ ] #1 buildBoardListPayload en scripts/mcpAppHandlers.ts incluye la lista projects (id, name, codePrefix, repoPath) con los proyectos disponibles del registry/MCP roots, deduplicados por repoPath (case-insensitive en Windows).
+- [ ] #2 src/mcp-app/types.ts define MiniProjectOption y extiende MiniBoardPayload con projects: MiniProjectOption[].
+- [ ] #3 El header de src/mcp-app/App.tsx renderiza un selector accesible (<select> con aria-label, target >= 44px y focus visible) cuando hay mas de 1 proyecto disponible; cuando hay 1 solo proyecto mantiene el titulo estatico sin ruido visual.
+- [ ] #4 Al cambiar de proyecto en el selector, el Mini-Board llama a gripm_app_list_tasks pasando repoPath y projectId del proyecto elegido, limpia selectedTask y searchQuery, y mantiene el statusFilter vigente.
+- [ ] #5 Refrescar, abrir detalle (gripm_app_get_task) y mutar tareas (gripm_app_update_task) usan siempre el repoPath y projectId del proyecto actualmente seleccionado.
+- [ ] #6 El switcher funciona tanto cuando Antigravity abre multiples workspaces via MCP roots como cuando existen multiples proyectos registrados en el registry global, sin mezclar tareas entre proyectos.
+- [ ] #7 Los tests en scripts/test-mcp-app.js cubren el payload multi-proyecto (projects array), la deduplicacion y el cambio de proyecto via gripm_app_list_tasks; npm run build:mcp-app y npx tsc --noEmit pasan sin errores.
 
 ---
 

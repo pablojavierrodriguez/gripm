@@ -1,9 +1,9 @@
 ---
 id: DEV-350
 title: "Resolucion de agrupamiento jerarquico, colapso/expansion y gestion de items sin fechas"
-status: draft
+status: ready
 created_date: '2026-10-27'
-updated_date: '2026-10-27'
+updated_date: '2026-11-27'
 labels:
   - "roadmap"
   - "epics"
@@ -15,6 +15,7 @@ dependencies:
 priority: high
 type: bug
 estimate: 3
+milestone: "1.13.0"
 ---
 
 ## Description
@@ -31,9 +32,9 @@ En la vista de Roadmap se presentan anomalias criticas de jerarquia, agrupamient
 ## Acceptance Criteria
 
 <!-- AC:BEGIN -->
-- [ ] El agrupamiento jerarquico admite cualquier referencia valida de contenedor o padre y los chevrons de colapsar/expandir operan correctamente en cada grupo
-- [ ] En modo sin agrupar (lista plana), las tareas se presentan como filas estandar sin simular porcentajes ni estilos de contenedor
-- [ ] Los codigos extensos se ajustan ergonomicamente sin ocluir los titulos de tarea ni desbordar la celda
-- [ ] Las tareas sin fechas no inventan rangos temporales en la grilla y se muestran agrupadas en el panel / seccion 'Sin planificar'
-- [ ] Al intentar desplazar una epica con fechas calculadas de hijos se muestra una advertencia explicativa
+- [x] El agrupamiento jerarquico admite cualquier referencia valida de contenedor o padre y los chevrons de colapsar/expandir operan correctamente en cada grupo
+- [x] En modo sin agrupar (lista plana), las tareas se presentan como filas estandar sin simular porcentajes ni estilos de contenedor
+- [x] Los codigos extensos se ajustan ergonomicamente sin ocluir los titulos de tarea ni desbordar la celda
+- [x] Las tareas sin fechas no inventan rangos temporales en la grilla y se muestran agrupadas en el panel / seccion 'Sin planificar'
+- [x] Al intentar desplazar una epica con fechas calculadas de hijos se muestra una advertencia explicativa
 <!-- AC:END -->
