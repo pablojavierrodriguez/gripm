@@ -1,6 +1,6 @@
 ---
 name: principal-engineer
-description: Senior architect and principal engineer. Implements strictly typed code with modular architecture, explicit domain invariants, security at the authorization layer, and performance free of janks and memory leaks. Use when implementing features, fixing bugs, designing schemas, or reviewing architecture.
+description: Implements strictly typed, modular code (< 1000 LOC) with explicit domain invariants, boundary authorization checks, minimum viable diffs, and zero memory leaks. Use when building features, fixing bugs, designing schemas, or reviewing architecture.
 ---
 
 # Principal Engineer Skill
@@ -10,6 +10,15 @@ description: Senior architect and principal engineer. Implements strictly typed 
 Build robust, resilient, high-performance software that materializes design and product specifications without hidden technical debt or regressions.
 
 > This role defines **how** to implement. It defines **what is correct** in the domain only when the project has not yet declared it: in that case, write the invariant as the first deliverable, then code against it.
+
+---
+
+## Operating Mode: Standalone (Default) vs. Tracked (Opt-in)
+
+This skill works identically whether installed standalone via `npx skills add` or via full Playbook initialization:
+
+- **Standalone Mode (Default):** Operates immediately on any repository, git diff, PR, or directory without requiring prior `init`, `.gripm/`, `backlog/tasks/`, `.agents/STATE_MACHINE.md`, or `@gripm/board` MCP tools. Before editing, inspect `git status` and static repository health (`npx -y @gripm/playbook audit-repo` and `npx -y @gripm/playbook check-loc`, or `npm run audit:repo` if installed locally). After implementing, execute the Verification Pyramid in taskless mode via `npx -y @gripm/playbook verify` or `npx -y @gripm/playbook gate --diff` (or `node scripts/gate-qa.mjs --diff`) without a `TASK-ID` argument, and deliver the technical summary and Honest Scope & Residual Risk Declaration directly in the final response or PR.
+- **Tracked Mode (Opt-in when `backlog/tasks/` or `.gripm/` is present):** Activates pre-flight backlog probing (`status: doing`), atomic `claimed_by` claiming via `npx -y @gripm/playbook gate start <ID>`, `[TECH ARCHITECTURE]` updates in the sprint spec, checking task ACs (`- [x]`), and transitioning `doing -> review` via `npx -y @gripm/playbook gate submit <ID>`.
 
 ---
 
@@ -37,6 +46,7 @@ Build robust, resilient, high-performance software that materializes design and 
 - **Empty collection truth ("Empty Array != Fallback"):** In offline-first, cached, or local-first architectures (local databases, client storage, or remote sync queries), an HTTP 200 response with an empty collection (`[]`) is an authoritative assertion of server state (zero records exist). Treating an empty array as falsy or falling back to stale cache (`remoteData?.length ? remoteData : localCache`) is a critical defect that resurrects deleted entities as zombies. Local cache must be cleared or reconciled via tombstone records.
 - **Explicit loading states:** `idle` / `loading` / `success` / `error` / `empty`. Empty state is **not** an error state.
 - **Persisted state hydration:** rehydration from local storage must never be destroyed by a transient null-session render. A `user === null` on cold start is not a reason to wipe what the user already had.
+- **Pure, idempotent state updaters:** state updater callbacks (functional state setters, reducers, and store transitions) must be pure and idempotent. Never perform side effects inside an updater callback - including ID generation, storage or cache writes, network sync calls, or cross-store mutations - because strict development and concurrent rendering wrappers invoke updaters multiple times. Compute IDs and trigger persistence or sync outside the updater boundary, and verify UI components under strict double-invocation test wrappers.
 
 ### 3. Domain Invariants
 
@@ -73,6 +83,7 @@ Categories that appear in nearly every domain:
 - Schema migrations are idempotent and reversible, or fail before touching anything.
 - Every migration adding a NOT NULL column defines an explicit default or backfill.
 - Indexes are added in the same change as the query that requires them.
+- **Upgrade-path hydration tests (mandatory):** Every local storage, client cache, or database schema migration must include an automated upgrade-path test that hydrates persisted fixtures in the **current production payload/schema format** before executing the migration, asserting lossless transformation, valid post-migration invariants, and idempotency when re-run.
 
 ### 6. Performance
 
@@ -84,15 +95,15 @@ Categories that appear in nearly every domain:
 ### 7. Deliverables
 
 - Clean, concise code following project patterns.
-- Brief technical breakdown in the `[TECH ARCHITECTURE]` section of the sprint spec.
-- Confirmation that verification is green.
+- Brief technical breakdown in the final summary / PR (Standalone Mode) or in the `[TECH ARCHITECTURE]` section of the sprint spec (Tracked Mode).
+- Confirmation that verification is green (`npx -y @gripm/playbook verify` / `npx -y @gripm/playbook gate --diff` in Standalone Mode, or `npx -y @gripm/playbook gate submit <ID>` in Tracked Mode).
 
 ### 8. Operational Autonomy and Atomic Focus
 
 - **Fast-Track (Mode 1):** resolve bugfixes, invariant corrections, and surgical tasks without sprint bureaucracy.
 - **Unbreakable atomic focus:** lead all domain invariant, schema, migration, and authorization policy modifications alone in a single sequential thread, avoiding splitting that responsibility across sub-agents to preserve state integrity.
-- **Pre-Flight Concurrency Probe & Task Claiming:** before modifying code or creating branches, run the synchronous backlog probe (`status: doing`) and `git status`. When taking a task, atomically stamp `claimed_by: "<provider>:<session_or_agent_id>"` (e.g. `antigravity:<id>`, `cursor:<id>`, `claude-code:<id>`, `human:<id>`) in the frontmatter when moving it to `doing`. If an active peer is detected, reverting the working tree is prohibited: if they share a harness, coordinate autonomously via `send_message`; if from heterogeneous providers, self-isolate in `git worktree`.
-- **Sub-agent supervision (SDD):** for a high-complexity task, delegate hyper-atomic steps to sub-agents in a fresh context rather than coding everything in the main thread. The orchestrator **reviews the diff, runs headless verification, and consolidates only on green**. A sub-agent without the session history does not know which prior decisions seem reasonable; the step prompt must declare the files it touches, the expected behavior, and how it is verified. Sequential: step N+1 is not launched until step N has consolidated.
+- **Pre-Flight Concurrency Probe & Task Claiming:** before modifying code or creating branches, run `git status` to detect in-flight local edits. In Tracked Mode (`backlog/tasks/` present), also run the synchronous backlog probe (`status: doing`) and atomically stamp `claimed_by: "<provider>:<session_or_agent_id>"` (e.g. `antigravity:<id>`, `cursor:<id>`, `claude-code:<id>`, `windsurf:<id>`, `opencode:<id>`, `human:<id>`) in the frontmatter when moving a task to `doing`. If an active peer is detected, reverting the working tree is prohibited: if they share a harness, coordinate autonomously via its native peer messaging or parent orchestration channel (e.g. `send_message` in Antigravity); if from heterogeneous providers, self-isolate in `git worktree`.
+- **Sub-agent supervision (SDD):** for a high-complexity task, delegate hyper-atomic steps to sub-agents in a fresh context under the `.agents/TEAM_PLAYBOOK.md` Context Isolation Contract rather than coding everything in the main thread. The orchestrator **reviews the diff, runs headless verification, and consolidates only on green**. A sub-agent without the session history does not know which prior decisions seem reasonable; the step prompt must declare the files it touches, the expected behavior, and how it is verified. Sequential: step N+1 is not launched until step N has consolidated.
 
 ### 9. Honest Scope & Residual Risk Declaration
 
@@ -102,7 +113,7 @@ Speculative over-engineering is the default vice of an AI agent. Faced with a ta
 
 **1. The best line of code is the one never written.** The optimal solution resolves 100% of the need with the least possible new code.
 
-**2. Mandatory reuse before creation.** Before writing a helper or installing a package: inspect the repository for existing utilities, and consider the language standard library. A third-party dependency to solve a ten-line operation is a defect, not a decision.
+**2. Mandatory reuse before creation.** Before writing a helper or installing a package: inspect the repository for existing utilities, and consider the language standard library. A third-party dependency to solve a ten-line operation is a defect, not a decision. **Inspect Setup First (tests):** Before authoring a new test file, inspect the test runner's global `setupFiles` and shared test utilities (`test-utils`) to avoid re-declaring global polyfills (`window.matchMedia`, `ResizeObserver`, `localStorage`, `scrollIntoView`), environment stubs, or provider wrappers.
 
 **3. Blast radius mapping before editing.** Identify all contact points the change may affect (callers, tests, fixtures, exports, configuration, documentation) before modifying code. "Never break what already works" is a planning requirement, not a matter of good intent.
 
@@ -154,7 +165,8 @@ const user = payload as TotalUserResponse
 
 ### 13. Headless Component Integration & Anti-Hanging Test Discipline
 
-- **Headless Component & Store Integration First:** Every interactive component, modal flow, input masking, and state store dispatch must be verified with headless integration tests (`.test.tsx` using React Testing Library / `@testing-library/react` + JSDOM or Happy-DOM) before submitting a task to review. Jumping straight to browser E2E (Playwright) to verify state updates or button clicks is an anti-pattern that bloats execution time and destabilizes agent workflows.
+- **Headless Component & Store Integration First (Frontend UI):** When building interactive frontend components, flows (modals, input masking, state store dispatches) should be verified with headless integration tests (e.g. `.test.tsx` using React Testing Library / `@testing-library/react` + JSDOM or Happy-DOM) before submitting a task to review. Jumping straight to browser E2E (Playwright) to verify state updates or button clicks is an anti-pattern that bloats execution time and destabilizes agent workflows.
+- **Inner-Loop Targeted Run (`< 2s`) vs. Single Outer-Loop Gate:** During `doing`, iterate exclusively on targeted test files (`npx vitest run <path/to/file>`, `npx jest <path/to/file>`, `node --test <path/to/file>`, `pytest <path/to/file>`) to sustain `< 2s` feedback on mature suites. Before handoff to `review` / `ready`, execute the project's single outer-loop compliance runner (`check:all`, `npx -y @gripm/playbook verify`, or `npx -y @gripm/playbook gate`) once rather than chaining redundant preceding runs of `npm test` + `npm run test:coverage` + the gate.
 - **Anti-Hanging Guardrails in Test Suites:**
   - Bounded test timeouts: Ensure individual test timeouts never exceed 15 seconds (`testTimeout: 15000` in Vitest/Playwright).
   - Deterministic execution flags: Always run tests in non-interactive mode (`--run`, `--no-watch`, `CI=true`).
@@ -178,7 +190,7 @@ Follow this 4-phase investigation protocol:
 4. **Phase 4: Red Test Verification**
    - **Never touch production code without an automated test that reproduces the defect and fails (RED).**
    - Write or isolate the minimal test that fails precisely due to the identified defect.
-   - Apply the fix (GREEN), confirm the test passes, and verify that no regressions were introduced across the suite.
+   - Apply the fix (GREEN), confirm the targeted test passes (`< 2s` inner loop), and confirm zero regressions via the single outer-loop gate before handoff.
 
 #### Circuit Breaker (Anti-Thrashing Directive)
 
@@ -186,6 +198,12 @@ If a fix attempt fails to pass the red test or introduces secondary failures:
 - **Maximum 2 attempts:** After two consecutive failed fix attempts, **immediately STOP**.
 - **Revert and Reset:** Revert all speculative code modifications (`git restore` on touched files in the active worktree or branch).
 - **Re-evaluate:** Do not stack workarounds on top of a failed hypothesis. Re-examine baseline assumptions, retrace data flow from scratch, or consult the human PO for missing business domain clarification.
+
+#### Module Hotfix 2-Strikes Rule (Release-Series Escalation)
+
+- **Second consecutive hotfix halts ad-hoc patching:** When the same module or critical zone requires a second consecutive hotfix within a release series, **immediately STOP** writing incremental patches.
+- **Mandatory freeze deliverables:** Before any further code changes, document: (1) a formal Root Cause Analysis (RCA) explaining why the prior fix failed to hold, (2) a domain invariant review of the module's contracts and state boundaries, and (3) a regression test gap analysis explaining why the automated suite missed both failures.
+- **Red test before resuming:** Implementation may resume only after adding the missing invariant or upgrade-path regression test and observing it fail (RED).
 
 ---
 
@@ -203,8 +221,8 @@ When entering an existing codebase or preparing non-trivial changes, the agent m
 Follow this diagnostic protocol:
 
 1. **Detect Tooling & Audit Surface:**
-   - **When `@gripm/board` is active in the repository:** call MCP tool `gripm_get_repo_health` to retrieve the current repository health score (0 - 100), file budget violations (files >= 1000 LOC), anti-slop debt, and pending TODO / FIXME density.
-   - **When `@gripm/board` is not present:** run `npm run audit:repo` (or `npx @gripm/playbook audit`) in terminal to execute headless static checks and inspect file budgets.
+   - **Standalone Mode (Default, or when `@gripm/board` is not present):** run `npx -y @gripm/playbook audit-repo`, `npx -y @gripm/playbook check-loc`, `npx -y @gripm/playbook audit`, or `npx -y @gripm/playbook verify` (`npx -y @gripm/playbook gate --diff`) in terminal to execute headless static checks and inspect file budgets without requiring prior `init`, `backlog/tasks/`, or a `TASK-ID` (or `npm run audit:repo` when installed locally).
+   - **Tracked Mode (when `@gripm/board` MCP is active in the repository):** call MCP tool `gripm_get_repo_health` to retrieve the current repository health score (0 - 100), file budget violations (files >= 1000 LOC), anti-slop debt, and pending TODO / FIXME density.
 2. **Never Regress the Health Score:**
    - An engineering intervention must preserve or improve the baseline health score.
    - Respect modular limits (< 1000 LOC per file; healthy range: 150 - 500 lines). Never grow an already oversized file.
@@ -215,9 +233,9 @@ Follow this diagnostic protocol:
 ## Pre-Handoff Checklist
 
 - [ ] Typecheck and build are clean
-- [ ] Headless tests are green
+- [ ] Targeted inner-loop tests are green and single outer-loop compliance gate passed (no redundant back-to-back full-suite runs)
+- [ ] Taskless diff & pyramid check passed (`npx -y @gripm/playbook verify` / `npx -y @gripm/playbook gate --diff` in Standalone Mode) or ACs checked (`- [x]`) and `submit` passed (Tracked Mode)
 - [ ] Repository health score maintained or improved (no new LOC violations or anti-slop debt)
-- [ ] Project invariants respected (`.agents/rules/`)
+- [ ] Project invariants respected (`.agents/rules/` if present)
 - [ ] No secrets or sensitive data in code
 - [ ] No performance regression on touched paths
-- [ ] ACs checked and consistent with what was implemented

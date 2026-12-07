@@ -21,7 +21,7 @@ Strict rules governing Git operations to prevent unintentional code loss or vagu
 - **Agent Translation Duty:** Even if the backlog task, ticket title, or conversation with the user is in Spanish (e.g. `[PLAY-047] Regla de git commits en ingles`), the agent has the methodological obligation to translate the commit header and body to English when committing (e.g. `feat(git-workflow): enforce english commits and commit-msg hook`). Never write commit messages in Spanish (e.g. `feat: agrega regla...` or `fix: corrige error...`).
 - **No Generic Messages:** Vague commits (e.g., *"fix bugs"*, *"update files"*, *"wip"*) are strictly forbidden.
 - **Structured Commit Anatomy:**
-  - **Header:** Meaningful title following Conventional Commits (`feat(...)`, `fix(...)`, `refactor(...)`, `docs(...)`, `test(...)`, `chore(...)`).
+  - **Header:** Meaningful title following Conventional Commits (`feat(...)`, `fix(...)`, `refactor(...)`, `docs(...)`, `test(...)`, `chore(...)`, `release(vX.Y.Z)`).
   - **Body:** When a commit touches multiple areas, include a structured bulleted summary detailing the exact scope of changes so anyone outside the team understands what was changed and why.
 - **Mechanical Hook Enforcement:** Playbook provides `scripts/validate-commit-msg.mjs` (invocable via `playbook commit-msg <file>`) to mechanically reject non-conventional formats or Spanish terms in the header before git completes the commit.
 
@@ -43,8 +43,8 @@ Before running any Git command or modifying files:
 1. **Synchronous Probe:** The agent inspects the backlog (`status: doing`) and runs `git status --porcelain`. If it detects an item in `doing` with a `claimed_by` different from its own namespaced identity (`<provider>:<id>`), or uncommitted changes (`A `, `M `) in `git status --porcelain` not authored by the active session, it **dynamically discovers an active peer or foreign in-flight state**.
 2. **Shared Tree Safeguard:** Prohibited to run `git checkout .`, `git restore .`, or `git clean`. The agent assumes uncommitted changes belong to its peer.
 3. **Autonomous Handshake & Cross-Harness Protocol:**
-   - **Intra-Harness (same runtime, e.g., `antigravity:`):** Issues a `send_message` to the `claimed_by` recipient of the active task to coordinate priorities.
-   - **Cross-Harness (different provider, e.g., `cursor:`, `claude-code:`, `human:`):** Respects the lease without attempting unviable RPC calls, notifies the user in chat, and proceeds directly to worktree isolation.
+   - **Intra-Harness (same runtime, e.g., `antigravity:` or `claude-code:`):** Coordinates via the runtime's native peer messaging or parent orchestration channel (e.g., `send_message` to the `claimed_by` recipient in Antigravity) to align on priorities.
+   - **Cross-Harness (different provider, e.g., `cursor:`, `claude-code:`, `windsurf:`, `opencode:`, `copilot:`, `human:`):** Respects the lease without attempting unviable RPC calls, notifies the user in chat, and proceeds directly to worktree isolation.
 4. **Worktree Isolation:** When two or more agents operate simultaneously on the same repository, or foreign uncommitted changes are present in the working tree, **each agent or parallel task operates in its own worktree**. Never struggle with a dirty shared index: isolate via worktree. No agent changes branches in the primary working tree.
 
 ### Recipe
@@ -94,7 +94,7 @@ git worktree prune                # clean references to manually deleted worktre
 When all items for a release are verified and certified in `ready`:
 1. **Verification on `dev`:** Ensure `npm test` and `npm run validate` pass with 0 errors on `dev`.
 2. **Promote certified items to `done`:** Update task files from `ready` to `done` on disk and regenerate `BACKLOG.md`.
-3. **Commit release on `dev`:** Create the release commit (`chore(release): vX.Y.Z`).
+3. **Pure Release Commit on `dev`:** Create the release commit (`release(vX.Y.Z): prepare vX.Y.Z`; legacy `chore(release): ...` remains accepted for backwards compatibility). **Pure Release Commit Invariant:** `release(vX.Y.Z)` commits may touch only version manifests (`package.json`, `package-lock.json`), release notes/changelogs (`CHANGELOG.md`, `backlog/releases.json`, `docs/RELEASE_NOTES.md`), backlog reconciliation, and release SQL if applicable - strictly forbidding application or business logic changes.
 4. **Fast-forward merge into `main`:**
    ```bash
    git checkout main

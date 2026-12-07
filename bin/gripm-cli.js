@@ -12,7 +12,6 @@ var __export = (target, all) => {
 // node_modules/@gripm/playbook/scripts/check-loc.mjs
 import fs5 from "node:fs";
 import path6 from "node:path";
-import { fileURLToPath as fileURLToPath3 } from "node:url";
 function parseIgnoreLines(lines) {
   return lines.map((line) => line.trim()).filter((line) => line && !line.startsWith("#")).map((pattern) => {
     const isDirOnly = pattern.endsWith("/");
@@ -63,7 +62,21 @@ function countFileLines(filePath) {
   }
 }
 function checkFileBudget(options = {}) {
-  const root = path6.resolve(options.root || options.cwd || options.path || process.cwd());
+  const explicitRoot = options.root || options.cwd || null;
+  let root = path6.resolve(explicitRoot || options.path || process.cwd());
+  let srcTarget = options.src || null;
+  if (!srcTarget && options.path) {
+    const candidatePath = path6.resolve(explicitRoot || process.cwd(), options.path);
+    if (fs5.existsSync(candidatePath) && fs5.statSync(candidatePath).isFile()) {
+      root = explicitRoot ? path6.resolve(explicitRoot) : path6.dirname(candidatePath);
+      srcTarget = candidatePath;
+    }
+  } else if (srcTarget && !explicitRoot) {
+    const candidateSrc = path6.resolve(process.cwd(), srcTarget);
+    if (path6.isAbsolute(srcTarget) && fs5.existsSync(candidateSrc) && fs5.statSync(candidateSrc).isFile()) {
+      root = path6.dirname(candidateSrc);
+    }
+  }
   const maxLines = Number(options.maxLines ?? options.max ?? DEFAULT_MAX_LINES);
   const warnLines = Number(options.warnLines ?? options.warn ?? DEFAULT_WARN_LINES);
   const customExts = options.extensions ? new Set(options.extensions) : DEFAULT_EXTENSIONS;
@@ -113,8 +126,8 @@ function checkFileBudget(options = {}) {
       }
     }
   }
-  if (options.src) {
-    const target = path6.resolve(root, options.src);
+  if (srcTarget) {
+    const target = path6.resolve(root, srcTarget);
     if (fs5.existsSync(target)) {
       const stat = fs5.statSync(target);
       if (stat.isDirectory()) {
@@ -154,6 +167,8 @@ function checkFileBudget(options = {}) {
   };
 }
 function runCli(argv = process.argv.slice(2)) {
+  let rootPath = null;
+  let srcPath = null;
   let targetPath = null;
   let maxLines = DEFAULT_MAX_LINES;
   let warnLines = DEFAULT_WARN_LINES;
@@ -166,28 +181,38 @@ function runCli(argv = process.argv.slice(2)) {
       maxLines = parseInt(argv[++i], 10);
     } else if (arg === "--warn" || arg === "--warn-lines") {
       warnLines = parseInt(argv[++i], 10);
-    } else if (arg === "--path" || arg === "--src" || arg === "--root" || arg === "--cwd") {
+    } else if (arg === "--root" || arg === "--cwd" || arg === "--repo" || arg === "-r") {
+      rootPath = argv[++i];
+    } else if (arg.startsWith("--root=") || arg.startsWith("--cwd=") || arg.startsWith("--repo=")) {
+      rootPath = arg.slice(arg.indexOf("=") + 1);
+    } else if (arg === "--src") {
+      srcPath = argv[++i];
+    } else if (arg.startsWith("--src=")) {
+      srcPath = arg.slice(arg.indexOf("=") + 1);
+    } else if (arg === "--path") {
       targetPath = argv[++i];
-    } else if (arg.startsWith("--root=") || arg.startsWith("--cwd=") || arg.startsWith("--path=")) {
-      targetPath = arg.split("=")[1];
+    } else if (arg.startsWith("--path=")) {
+      targetPath = arg.slice(arg.indexOf("=") + 1);
     } else if (arg === "--exclude") {
       excludes.push(argv[++i]);
     } else if (arg === "--strict") {
       strict = true;
-    } else if (arg === "--json") {
+    } else if (arg === "--json" || arg === "--format=json" || arg === "--format" && argv[i + 1] === "json") {
+      if (arg === "--format") i += 1;
       formatJson = true;
     } else if (arg === "--help" || arg === "-h") {
       console.log(`
 Usage: node scripts/check-loc.mjs [options] [path]
 
 Options:
-  --max, --max-lines <n>   Ceiling lines limit (default: ${DEFAULT_MAX_LINES})
-  --warn, --warn-lines <n> Soft warning threshold (default: ${DEFAULT_WARN_LINES})
-  --path, --src <dir>      Directory or file to scan (default: auto-detect src/ or cwd)
-  --exclude <pattern>      Exclude file or directory pattern (repeatable)
-  --strict                 Exit 1 if any file reaches or exceeds limit (default: advisory exit 0)
-  --json                   Output results as JSON
-  --help, -h               Show this help message
+  --max, --max-lines <n>      Ceiling lines limit (default: ${DEFAULT_MAX_LINES})
+  --warn, --warn-lines <n>    Soft warning threshold (default: ${DEFAULT_WARN_LINES})
+  --root, --cwd, --repo <dir> Workspace root directory (default: cwd)
+  --src, --path <target>      File or directory to scan (single file or subdirectory)
+  --exclude <pattern>         Exclude file or directory pattern (repeatable)
+  --strict                    Exit 1 if any file reaches or exceeds limit (default: advisory exit 0)
+  --json                      Output results as JSON
+  --help, -h                  Show this help message
 `);
       process.exit(0);
     } else if (!arg.startsWith("--")) {
@@ -195,6 +220,8 @@ Options:
     }
   }
   const result = checkFileBudget({
+    root: rootPath,
+    src: srcPath,
     path: targetPath,
     maxLines,
     warnLines,
@@ -247,10 +274,19 @@ Options:
 `);
   process.exit(0);
 }
+function isSameEntryFile(argv1, selfPath) {
+  if (!argv1) return false;
+  if (path6.resolve(argv1) === selfPath) return true;
+  try {
+    return fs5.realpathSync(path6.resolve(argv1)) === fs5.realpathSync(selfPath);
+  } catch {
+    return false;
+  }
+}
 var __filename3, __dirname3, DEFAULT_MAX_LINES, DEFAULT_WARN_LINES, DEFAULT_EXTENSIONS, DEFAULT_IGNORED_DIRS, CANDIDATE_SRC_DIRS, isColorSupported, c, isDirectEntry;
 var init_check_loc = __esm({
   "node_modules/@gripm/playbook/scripts/check-loc.mjs"() {
-    __filename3 = fileURLToPath3(import.meta.url);
+    __filename3 = "__bundled_playbook_lib__";
     __dirname3 = path6.dirname(__filename3);
     DEFAULT_MAX_LINES = 1e3;
     DEFAULT_WARN_LINES = 500;
@@ -321,10 +357,43 @@ var init_check_loc = __esm({
       red: (s) => isColorSupported ? `\x1B[31m${s}\x1B[39m` : s,
       cyan: (s) => isColorSupported ? `\x1B[36m${s}\x1B[39m` : s
     };
-    isDirectEntry = process.argv[1] && path6.resolve(process.argv[1]) === __filename3 && path6.basename(process.argv[1]).includes("check-loc");
+    isDirectEntry = isSameEntryFile(process.argv[1], __filename3);
     if (isDirectEntry) {
       runCli();
     }
+  }
+});
+
+// node_modules/@gripm/playbook/scripts/lib/terminal.mjs
+var isColorSupported2;
+var init_terminal = __esm({
+  "node_modules/@gripm/playbook/scripts/lib/terminal.mjs"() {
+    isColorSupported2 = Boolean(
+      !("NO_COLOR" in process.env) && process.env.FORCE_COLOR !== "0" && (Boolean(process.env.FORCE_COLOR) || process.stdout?.isTTY && process.env.TERM !== "dumb")
+    );
+  }
+});
+
+// node_modules/@gripm/playbook/scripts/lib/cli-router.mjs
+import fs12 from "node:fs";
+import path13 from "node:path";
+import { fileURLToPath as fileURLToPath3 } from "node:url";
+function isDirectEntrypoint(argv1, moduleUrlOrPath) {
+  if (!argv1) return false;
+  const targetPath = moduleUrlOrPath.startsWith("file://") ? fileURLToPath3(moduleUrlOrPath) : path13.resolve(moduleUrlOrPath);
+  const entryPath = path13.resolve(argv1);
+  if (entryPath === targetPath) return true;
+  try {
+    return fs12.realpathSync(entryPath) === fs12.realpathSync(targetPath);
+  } catch {
+    return false;
+  }
+}
+var SCRIPT_DIR;
+var init_cli_router = __esm({
+  "node_modules/@gripm/playbook/scripts/lib/cli-router.mjs"() {
+    init_terminal();
+    SCRIPT_DIR = path13.resolve(path13.dirname(fileURLToPath3(import.meta.url)), "..");
   }
 });
 
@@ -344,9 +413,8 @@ __export(audit_engine_exports, {
   runCli: () => runCli2,
   scanCodebase: () => scanCodebase
 });
-import fs12 from "node:fs";
-import path13 from "node:path";
-import { fileURLToPath as fileURLToPath4 } from "node:url";
+import fs13 from "node:fs";
+import path14 from "node:path";
 function checkAntiSlop(line) {
   if (!line || typeof line !== "string") return null;
   if (ANTI_SLOP_PATTERNS.tsIgnore.test(line)) return { type: "@ts-ignore" };
@@ -356,16 +424,16 @@ function checkAntiSlop(line) {
   return null;
 }
 function detectStack(rootPath) {
-  const root = path13.resolve(rootPath || process.cwd());
+  const root = path14.resolve(rootPath || process.cwd());
   const detected = /* @__PURE__ */ new Set();
   const candidateDirs = [root];
-  const parent = path13.dirname(root);
+  const parent = path14.dirname(root);
   if (parent && parent !== root) candidateDirs.push(parent);
   for (const dir of candidateDirs) {
-    const pkgPath = path13.join(dir, "package.json");
-    if (fs12.existsSync(pkgPath)) {
+    const pkgPath = path14.join(dir, "package.json");
+    if (fs13.existsSync(pkgPath)) {
       try {
-        const pkg = JSON.parse(fs12.readFileSync(pkgPath, "utf8"));
+        const pkg = JSON.parse(fs13.readFileSync(pkgPath, "utf8"));
         const deps = { ...pkg.dependencies, ...pkg.devDependencies };
         detected.add("Node");
         if (deps.react || deps["react-dom"] || deps.next) detected.add("React");
@@ -376,14 +444,14 @@ function detectStack(rootPath) {
       }
     }
   }
-  const exists = (file) => fs12.existsSync(path13.join(root, file));
+  const exists = (file) => fs13.existsSync(path14.join(root, file));
   if (exists("tsconfig.json")) detected.add("TypeScript");
   if (["pyproject.toml", "requirements.txt", "setup.py", "Pipfile", "environment.yml"].some(exists)) detected.add("Python");
   if (exists("Cargo.toml")) detected.add("Rust");
   if (exists("go.mod")) detected.add("Go");
-  if (fs12.existsSync(root) && fs12.statSync(root).isDirectory()) {
+  if (fs13.existsSync(root) && fs13.statSync(root).isDirectory()) {
     try {
-      const files = fs12.readdirSync(root);
+      const files = fs13.readdirSync(root);
       if (files.some((f) => f.endsWith(".py"))) detected.add("Python");
       if (files.some((f) => f.endsWith(".ts") || f.endsWith(".tsx"))) detected.add("TypeScript");
       if (files.some((f) => f.endsWith(".rs"))) detected.add("Rust");
@@ -394,16 +462,16 @@ function detectStack(rootPath) {
   return [...detected];
 }
 function detectTests(rootPath) {
-  const root = path13.resolve(rootPath || process.cwd());
+  const root = path14.resolve(rootPath || process.cwd());
   let framework = null, verifyCommand = null, hasTests = false;
   const candidateDirs = [root];
-  const parent = path13.dirname(root);
+  const parent = path14.dirname(root);
   if (parent && parent !== root) candidateDirs.push(parent);
   for (const dir of candidateDirs) {
-    const pkgPath = path13.join(dir, "package.json");
-    if (fs12.existsSync(pkgPath)) {
+    const pkgPath = path14.join(dir, "package.json");
+    if (fs13.existsSync(pkgPath)) {
       try {
-        const pkg = JSON.parse(fs12.readFileSync(pkgPath, "utf8"));
+        const pkg = JSON.parse(fs13.readFileSync(pkgPath, "utf8"));
         const testScript = pkg.scripts?.test;
         if (testScript && !/no test specified/i.test(testScript)) {
           hasTests = true;
@@ -423,16 +491,16 @@ function detectTests(rootPath) {
       }
     }
     for (const cfg of TEST_CONFIG_MAP) {
-      if (fs12.existsSync(path13.join(dir, cfg.file))) {
+      if (fs13.existsSync(path14.join(dir, cfg.file))) {
         if (!framework) framework = cfg.fw;
         if (!verifyCommand && cfg.cmd) verifyCommand = cfg.cmd;
         hasTests = true;
       }
     }
-    const pyprojectPath = path13.join(dir, "pyproject.toml");
-    if (fs12.existsSync(pyprojectPath)) {
+    const pyprojectPath = path14.join(dir, "pyproject.toml");
+    if (fs13.existsSync(pyprojectPath)) {
       try {
-        const content = fs12.readFileSync(pyprojectPath, "utf8");
+        const content = fs13.readFileSync(pyprojectPath, "utf8");
         if (/tool\.pytest|pytest/i.test(content)) {
           if (!framework) framework = "pytest";
           if (!verifyCommand) verifyCommand = "pytest";
@@ -442,8 +510,8 @@ function detectTests(rootPath) {
       }
     }
     for (const folder of ["test", "tests", "__tests__", "spec", "specs"]) {
-      const p = path13.join(dir, folder);
-      if (fs12.existsSync(p) && fs12.readdirSync(p).length > 0) hasTests = true;
+      const p = path14.join(dir, folder);
+      if (fs13.existsSync(p) && fs13.readdirSync(p).length > 0) hasTests = true;
     }
     if (framework && hasTests) break;
   }
@@ -495,17 +563,17 @@ function createEmptyReport(maxLines = DEFAULT_MAX_LINES, warnLines = DEFAULT_WAR
   };
 }
 async function scanCodebase(targetPath, options = {}) {
-  const root = path13.resolve(targetPath || options.cwd || options.root || process.cwd());
+  const root = path14.resolve(targetPath || options.cwd || options.root || process.cwd());
   let auditConfig = {};
   try {
-    const parentDir = path13.dirname(root);
-    const configCandidates = [path13.join(root, ".gripm", "config.json"), path13.join(root, ".devboard", "config.json")];
+    const parentDir = path14.dirname(root);
+    const configCandidates = [path14.join(root, ".gripm", "config.json"), path14.join(root, ".devboard", "config.json")];
     if (parentDir && parentDir !== root) {
-      configCandidates.push(path13.join(parentDir, ".gripm", "config.json"), path13.join(parentDir, ".devboard", "config.json"));
+      configCandidates.push(path14.join(parentDir, ".gripm", "config.json"), path14.join(parentDir, ".devboard", "config.json"));
     }
-    const configPath = configCandidates.find((p) => fs12.existsSync(p));
+    const configPath = configCandidates.find((p) => fs13.existsSync(p));
     if (configPath) {
-      const parsed = JSON.parse(fs12.readFileSync(configPath, "utf8"));
+      const parsed = JSON.parse(fs13.readFileSync(configPath, "utf8"));
       if (parsed?.audit && typeof parsed.audit === "object") auditConfig = parsed.audit;
     }
   } catch {
@@ -521,14 +589,14 @@ async function scanCodebase(targetPath, options = {}) {
   const warnLines = Number(options.thresholds?.warnLines ?? options.warnLines ?? options.warn ?? auditConfig.thresholds?.warnLines ?? auditConfig.warnLines ?? DEFAULT_WARN_LINES);
   const customExts = options.extensions ? new Set(options.extensions) : DEFAULT_EXTENSIONS;
   const customIgnoredDirs = options.ignoredDirs ? new Set(options.ignoredDirs) : DEFAULT_IGNORED_DIRS;
-  if (!fs12.existsSync(root)) return createEmptyReport(maxLines, warnLines, rules);
-  const stat = fs12.statSync(root);
-  const gitignoreRules = parseIgnoreFile(path13.join(root, ".gitignore"));
+  if (!fs13.existsSync(root)) return createEmptyReport(maxLines, warnLines, rules);
+  const stat = fs13.statSync(root);
+  const gitignoreRules = parseIgnoreFile(path14.join(root, ".gitignore"));
   const locignorePath = [
-    path13.join(root, ".gripm", "locignore"),
-    path13.join(root, ".gripm", ".locignore"),
-    path13.join(root, ".locignore")
-  ].find((p) => fs12.existsSync(p)) || path13.join(root, ".locignore");
+    path14.join(root, ".gripm", "locignore"),
+    path14.join(root, ".gripm", ".locignore"),
+    path14.join(root, ".locignore")
+  ].find((p) => fs13.existsSync(p)) || path14.join(root, ".locignore");
   const locignoreRules = parseIgnoreFile(locignorePath);
   const configExcludes = Array.isArray(auditConfig.exclude) ? auditConfig.exclude : auditConfig.exclude ? [auditConfig.exclude] : [];
   const optExcludes = Array.isArray(options.exclude) ? options.exclude : options.exclude ? [options.exclude] : [];
@@ -540,7 +608,7 @@ async function scanCodebase(targetPath, options = {}) {
     totalFilesScanned++;
     let content = "";
     try {
-      content = fs12.readFileSync(filePath, "utf8");
+      content = fs13.readFileSync(filePath, "utf8");
     } catch {
       return;
     }
@@ -585,28 +653,28 @@ async function scanCodebase(targetPath, options = {}) {
   function walk(currentDir) {
     let entries = [];
     try {
-      entries = fs12.readdirSync(currentDir, { withFileTypes: true });
+      entries = fs13.readdirSync(currentDir, { withFileTypes: true });
     } catch {
       return;
     }
     for (const entry of entries) {
-      const full = path13.join(currentDir, entry.name);
-      const rel = path13.relative(root, full);
+      const full = path14.join(currentDir, entry.name);
+      const rel = path14.relative(root, full);
       if (entry.isDirectory()) {
         if (!isIgnored(rel, true, combinedRules, customIgnoredDirs)) walk(full);
       } else if (entry.isFile()) {
-        const ext = path13.extname(entry.name).toLowerCase();
+        const ext = path14.extname(entry.name).toLowerCase();
         if (customExts.has(ext) && !isIgnored(rel, false, combinedRules, customIgnoredDirs)) scanSingleFile(full, rel);
       }
     }
   }
   if (stat.isFile()) {
-    if (customExts.has(path13.extname(root).toLowerCase())) scanSingleFile(root, path13.basename(root));
+    if (customExts.has(path14.extname(root).toLowerCase())) scanSingleFile(root, path14.basename(root));
   } else if (stat.isDirectory()) {
     walk(root);
   }
   locViolations.sort((a, b) => b.lines - a.lines);
-  const targetDir = stat.isDirectory() ? root : path13.dirname(root);
+  const targetDir = stat.isDirectory() ? root : path14.dirname(root);
   const tests = rules.testRunner !== false ? detectTests(targetDir) : { detected: false, framework: null, verifyCommand: null, hasTests: false };
   const stack = detectStack(targetDir);
   const score = computeHealthScore({ totalFilesScanned, locViolations, suppressions, todos, tests, rules });
@@ -699,12 +767,12 @@ Options:
     console.log(`gripm audit: Health Score ${report.score}/100 - ${report.summary.totalFilesScanned} files - ${report.summary.locViolationsCount} LOC issues (${criticalLocViolations.length} critical) - ${criticalSuppressions.length} suppressions - ${report.summary.todosCount} TODOs [${statusTag}]`);
     process.exit(isStrict && hasCriticalViolations ? 1 : 0);
   }
-  const scoreText = report.score >= 80 ? c2.green(report.score + "/100") : report.score >= 50 ? c2.yellow(report.score + "/100") : c2.red(report.score + "/100");
-  const runnerText = report.summary.testFramework ? `${report.summary.testFramework} (verify: ${report.summary.verifyCommand || "npm test"})` : c2.dim("None detected");
+  const scoreText = report.score >= 80 ? c3.green(report.score + "/100") : report.score >= 50 ? c3.yellow(report.score + "/100") : c3.red(report.score + "/100");
+  const runnerText = report.summary.testFramework ? `${report.summary.testFramework} (verify: ${report.summary.verifyCommand || "npm test"})` : c3.dim("None detected");
   const locDetail = `${report.summary.locViolationsCount} (${criticalLocViolations.length} critical >= ${resolvedMax} LOC)`;
-  const stackText = report.summary.stack ? report.summary.stack : c2.dim("Not detected");
+  const stackText = report.summary.stack ? report.summary.stack : c3.dim("Not detected");
   console.log("\n  \u250C\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2510");
-  console.log(makeBoxLine(`${c2.bold("gripm")} ${c2.dim("\xB7")} Static Codebase Health Audit`, ""));
+  console.log(makeBoxLine(`${c3.bold("gripm")} ${c3.dim("\xB7")} Static Codebase Health Audit`, ""));
   console.log("  \u251C\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2524");
   console.log(makeBoxLine("Health Score:", scoreText));
   console.log(makeBoxLine("Files Scanned:", `${report.summary.totalFilesScanned} files`));
@@ -723,40 +791,41 @@ Options:
   console.log(makeBoxLine("Active Rules:", rulesDisplay));
   console.log("  \u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n");
   if (report.loc.violations.length > 0) {
-    console.log(`  ${c2.yellow("\u25B2 LOC Violations & Warnings:")}`);
+    console.log(`  ${c3.yellow("\u25B2 LOC Violations & Warnings:")}`);
     for (const v of report.loc.violations) {
-      const color = v.status === "error" ? c2.red : c2.yellow;
-      console.log(`    ${color(v.status.padEnd(8))} ${v.file.padEnd(52)} ${c2.bold(v.lines)} LOC`);
+      const color = v.status === "error" ? c3.red : c3.yellow;
+      console.log(`    ${color(v.status.padEnd(8))} ${v.file.padEnd(52)} ${c3.bold(v.lines)} LOC`);
     }
     console.log("");
   }
   if (report.quality.suppressions.length > 0) {
-    console.log(`  ${c2.yellow("\u25B2 Quality Suppressions:")}`);
+    console.log(`  ${c3.yellow("\u25B2 Quality Suppressions:")}`);
     for (const s of report.quality.suppressions) {
-      console.log(`    ${c2.yellow(s.type.padEnd(16))} ${s.file}:${s.line} - ${c2.dim(s.snippet)}`);
+      console.log(`    ${c3.yellow(s.type.padEnd(16))} ${s.file}:${s.line} - ${c3.dim(s.snippet)}`);
     }
     console.log("");
   }
   if (report.todos.length > 0) {
-    console.log(`  ${c2.dim("\u2139 Hidden Debt & Notes:")}`);
+    console.log(`  ${c3.dim("\u2139 Hidden Debt & Notes:")}`);
     for (const t of report.todos.slice(0, 10)) {
-      console.log(`    ${c2.cyan(t.type.padEnd(8))} ${t.file}:${t.line} - ${t.text}`);
+      console.log(`    ${c3.cyan(t.type.padEnd(8))} ${t.file}:${t.line} - ${t.text}`);
     }
-    if (report.todos.length > 10) console.log(`    ${c2.dim(`... and ${report.todos.length - 10} more`)}`);
+    if (report.todos.length > 10) console.log(`    ${c3.dim(`... and ${report.todos.length - 10} more`)}`);
     console.log("");
   }
   if (isStrict && hasCriticalViolations) {
-    console.error(`  ${c2.red("\u2716 Strict audit failed:")} ${criticalLocViolations.length} critical LOC violation(s) (>= ${resolvedMax} lines) and ${criticalSuppressions.length} suppression(s) detected.
+    console.error(`  ${c3.red("\u2716 Strict audit failed:")} ${criticalLocViolations.length} critical LOC violation(s) (>= ${resolvedMax} lines) and ${criticalSuppressions.length} suppression(s) detected.
 `);
     process.exit(1);
   }
   process.exit(0);
 }
-var __filename4, COMMENT_PREFIX, TODO_RE, ANTI_SLOP_PATTERNS, TS_IGNORE_RE, TS_NOCHECK_RE, ESLINT_DISABLE_RE, CONSOLE_LOG_RE, TEST_CONFIG_MAP, VERIFY_COMMAND_FALLBACKS, isColorSupported2, c2, entryBase, isCli;
+var __filename4, COMMENT_PREFIX, TODO_RE, ANTI_SLOP_PATTERNS, TS_IGNORE_RE, TS_NOCHECK_RE, ESLINT_DISABLE_RE, CONSOLE_LOG_RE, TEST_CONFIG_MAP, VERIFY_COMMAND_FALLBACKS, isColorSupported3, c3, entryBase;
 var init_audit_engine = __esm({
   "node_modules/@gripm/playbook/scripts/audit-engine.mjs"() {
+    init_cli_router();
     init_check_loc();
-    __filename4 = fileURLToPath4(import.meta.url);
+    __filename4 = "__bundled_playbook_lib__";
     COMMENT_PREFIX = "(?:\\/\\/|#|\\/\\*+|\\*)\\s*";
     TODO_RE = /(?:\/\/|#|\/\*+|\*)\s*(?:(TODO|FIXME|HACK|BUG|XXX)(?:(?:\([^)]*\))?[:\-]|(?!\s+(?:el|la|los|las|un|una|este|esta|ese|esa|del|al)\b)\s+|$)|(todo|fixme|hack|bug|xxx)(?:\([^)]*\))?[:\-])\s*(.*?)(?:\*\/|$)/;
     ANTI_SLOP_PATTERNS = {
@@ -791,27 +860,26 @@ var init_audit_engine = __esm({
       cargo: "cargo test",
       go: "go test ./..."
     };
-    isColorSupported2 = !("NO_COLOR" in process.env) && (process.env.FORCE_COLOR === "1" || process.stdout?.isTTY && process.env.TERM !== "dumb");
-    c2 = {
-      bold: (s) => isColorSupported2 ? `\x1B[1m${s}\x1B[22m` : s,
-      dim: (s) => isColorSupported2 ? `\x1B[2m${s}\x1B[22m` : s,
-      green: (s) => isColorSupported2 ? `\x1B[32m${s}\x1B[39m` : s,
-      yellow: (s) => isColorSupported2 ? `\x1B[33m${s}\x1B[39m` : s,
-      red: (s) => isColorSupported2 ? `\x1B[31m${s}\x1B[39m` : s,
-      cyan: (s) => isColorSupported2 ? `\x1B[36m${s}\x1B[39m` : s
+    isColorSupported3 = !("NO_COLOR" in process.env) && (process.env.FORCE_COLOR === "1" || process.stdout?.isTTY && process.env.TERM !== "dumb");
+    c3 = {
+      bold: (s) => isColorSupported3 ? `\x1B[1m${s}\x1B[22m` : s,
+      dim: (s) => isColorSupported3 ? `\x1B[2m${s}\x1B[22m` : s,
+      green: (s) => isColorSupported3 ? `\x1B[32m${s}\x1B[39m` : s,
+      yellow: (s) => isColorSupported3 ? `\x1B[33m${s}\x1B[39m` : s,
+      red: (s) => isColorSupported3 ? `\x1B[31m${s}\x1B[39m` : s,
+      cyan: (s) => isColorSupported3 ? `\x1B[36m${s}\x1B[39m` : s
     };
-    entryBase = process.argv[1] ? path13.basename(process.argv[1]).replace(/\.[cm]?js$/, "") : "";
-    isCli = process.argv[1] && (entryBase === "audit-repo" || entryBase === "audit-engine" || path13.resolve(process.argv[1]) === __filename4 && entryBase.includes("audit-engine"));
-    if (isCli) {
+    entryBase = process.argv[1] ? path14.basename(process.argv[1]).replace(/\.[cm]?js$/, "") : "";
+    if (process.argv[1] && (entryBase === "audit-repo" || entryBase === "audit-engine" || isDirectEntrypoint(process.argv[1], __filename4))) {
       runCli2();
     }
   }
 });
 
 // scripts/gripm-cli.ts
-import fs13 from "node:fs";
-import path14 from "node:path";
-import { fileURLToPath as fileURLToPath5 } from "node:url";
+import fs14 from "node:fs";
+import path15 from "node:path";
+import { fileURLToPath as fileURLToPath4 } from "node:url";
 import { execSync as execSync2, execFileSync, spawnSync } from "node:child_process";
 
 // scripts/backlogMdSections.ts
@@ -3021,7 +3089,7 @@ function readProjectBacklog(project, listTasksFn) {
       if (releases.length > 0) {
         for (const rel of releases) {
           const vClean = (rel.version || "").replace(/^v/i, "");
-          const existingCodes = new Set((rel.itemCodes || []).map((c4) => c4.toUpperCase()));
+          const existingCodes = new Set((rel.itemCodes || []).map((c5) => c5.toUpperCase()));
           for (const it of items) {
             const itRel = (it.release || it.targetRelease || "").replace(/^v/i, "");
             const inReleases = (it.releases || []).some((r) => r.replace(/^v/i, "") === vClean);
@@ -3333,7 +3401,7 @@ function saveTask(project, item) {
                 for (const rel of relsData) {
                   const vClean = (rel.version || "").replace(/^v/i, "");
                   if (!rel.itemCodes) rel.itemCodes = [];
-                  const idx2 = rel.itemCodes.findIndex((c4) => c4.toUpperCase() === taskCode);
+                  const idx2 = rel.itemCodes.findIndex((c5) => c5.toUpperCase() === taskCode);
                   if (targetVersion && vClean === targetVersion) {
                     versionFound = true;
                     if (idx2 < 0) {
@@ -4230,9 +4298,9 @@ var BacklogService = class _BacklogService {
 };
 
 // scripts/gripm-cli.ts
-var __filename5 = fileURLToPath5(import.meta.url);
-var __dirname4 = path14.dirname(__filename5);
-var ROOT_DIR = path14.resolve(__dirname4, "..");
+var __filename5 = fileURLToPath4(import.meta.url);
+var __dirname4 = path15.dirname(__filename5);
+var ROOT_DIR = path15.resolve(__dirname4, "..");
 function getRegistry() {
   const reg = loadRegistryFile(ROOT_DIR);
   if (!reg || !Array.isArray(reg.projects)) {
@@ -4247,7 +4315,7 @@ function getProject(projectId) {
     if (found) return found;
   }
   const cwd = process.cwd();
-  const matched = registry.projects.find((p) => p.repoPath && path14.normalize(p.repoPath) === path14.normalize(cwd));
+  const matched = registry.projects.find((p) => p.repoPath && path15.normalize(p.repoPath) === path15.normalize(cwd));
   if (matched) {
     const identity = resolveProjectIdentity(matched.repoPath || cwd);
     return {
@@ -4257,8 +4325,8 @@ function getProject(projectId) {
       codePrefix: identity.codePrefix || matched.codePrefix
     };
   }
-  const hasMdBacklog = fs13.existsSync(path14.join(cwd, "backlog/tasks"));
-  const hasJsonBacklog = fs13.existsSync(path14.join(cwd, ".gripm/backlog.json"));
+  const hasMdBacklog = fs14.existsSync(path15.join(cwd, "backlog/tasks"));
+  const hasJsonBacklog = fs14.existsSync(path15.join(cwd, ".gripm/backlog.json"));
   if (hasMdBacklog || hasJsonBacklog) {
     const identity = resolveProjectIdentity(cwd);
     return {
@@ -4294,7 +4362,7 @@ function loadTasks(project, options = {}) {
           if (tabIdx === -1) continue;
           const meta = chunk.slice(0, tabIdx).trim().split(/\s+/);
           const relPath = chunk.slice(tabIdx + 1);
-          entries.push({ sha: meta[1], relPath, file: path14.basename(relPath) });
+          entries.push({ sha: meta[1], relPath, file: path15.basename(relPath) });
         }
         entries.sort((a, b) => a.file.localeCompare(b.file, void 0, { numeric: true }));
         const res = spawnSync("git", ["cat-file", "--batch"], {
@@ -4341,30 +4409,30 @@ function loadTasks(project, options = {}) {
   }
   return BacklogService.listTasks(project, { includeDeleted: false });
 }
-var isColorSupported3 = !("NO_COLOR" in process.env) && (process.env.FORCE_COLOR === "1" || process.stdout?.isTTY && process.env.TERM !== "dumb");
-var c3 = {
-  bold: (s) => isColorSupported3 ? `\x1B[1m${s}\x1B[22m` : s,
-  dim: (s) => isColorSupported3 ? `\x1B[2m${s}\x1B[22m` : s,
-  cyan: (s) => isColorSupported3 ? `\x1B[36m${s}\x1B[39m` : s,
-  green: (s) => isColorSupported3 ? `\x1B[32m${s}\x1B[39m` : s,
-  yellow: (s) => isColorSupported3 ? `\x1B[33m${s}\x1B[39m` : s,
-  red: (s) => isColorSupported3 ? `\x1B[31m${s}\x1B[39m` : s
+var isColorSupported4 = !("NO_COLOR" in process.env) && (process.env.FORCE_COLOR === "1" || process.stdout?.isTTY && process.env.TERM !== "dumb");
+var c4 = {
+  bold: (s) => isColorSupported4 ? `\x1B[1m${s}\x1B[22m` : s,
+  dim: (s) => isColorSupported4 ? `\x1B[2m${s}\x1B[22m` : s,
+  cyan: (s) => isColorSupported4 ? `\x1B[36m${s}\x1B[39m` : s,
+  green: (s) => isColorSupported4 ? `\x1B[32m${s}\x1B[39m` : s,
+  yellow: (s) => isColorSupported4 ? `\x1B[33m${s}\x1B[39m` : s,
+  red: (s) => isColorSupported4 ? `\x1B[31m${s}\x1B[39m` : s
 };
 function printUsage() {
   console.log(`
-  ${c3.bold("gripm")} ${c3.dim("\xB7")} Gesti\xF3n, Auditor\xEDa y Mutaciones de Backlog
+  ${c4.bold("gripm")} ${c4.dim("\xB7")} Gesti\xF3n, Auditor\xEDa y Mutaciones de Backlog
 
-${c3.bold("Uso:")}
+${c4.bold("Uso:")}
   gripm [comando] [opciones]
   npm run tasks -- [opciones]
 
-${c3.bold("Comandos / Modos:")}
+${c4.bold("Comandos / Modos:")}
   list                 (Por defecto) Lista las tareas con filtros aplicados
   audit                Ejecuta auditor\xEDa est\xE1tica de salud, l\xEDmites LOC y calidad
   --stats              Muestra un panel consolidado de m\xE9tricas y agrupaci\xF3n por prefijo
   --update-status <s>  Actualiza masivamente el estado de todas las tareas filtradas
 
-${c3.bold("Filtros:")}
+${c4.bold("Filtros:")}
   --open, -o           Muestra solo tareas abiertas (excluye done, dismissed, released)
   --prefix <prefijo>   Filtra por prefijo de c\xF3digo (ej: FEAT, BUG, DEV)
   --ids <id1,id2>      Filtra por lista expl\xEDcita de IDs separados por coma
@@ -4409,7 +4477,7 @@ async function main() {
   const limit = limitStr ? parseInt(limitStr, 10) : showStats ? 999999 : 30;
   const project = getProject(projectId);
   if (!project) {
-    console.error(`  ${c3.red("\u2716")} No se encontr\xF3 ning\xFAn proyecto registrado en gripm.`);
+    console.error(`  ${c4.red("\u2716")} No se encontr\xF3 ning\xFAn proyecto registrado en gripm.`);
     process.exit(1);
   }
   let tasks = loadTasks(project);
@@ -4426,7 +4494,7 @@ async function main() {
       description: t.description || "",
       acceptanceCriteria: t.acceptanceCriteria || []
     }));
-    const exportPath = path14.join(project.repoPath || process.cwd(), "BACKLOG.md");
+    const exportPath = path15.join(project.repoPath || process.cwd(), "BACKLOG.md");
     if (args.includes("--check")) {
       let existing = "";
       if (isStaged) {
@@ -4437,11 +4505,11 @@ async function main() {
             stdio: ["pipe", "pipe", "pipe"]
           });
         } catch {
-          console.error(`  ${c3.red("\u2716")} BACKLOG.md no est\xE1 presente en el \xEDndice de Git (stage).`);
+          console.error(`  ${c4.red("\u2716")} BACKLOG.md no est\xE1 presente en el \xEDndice de Git (stage).`);
           process.exit(1);
         }
       } else {
-        existing = fs13.existsSync(exportPath) ? fs13.readFileSync(exportPath, "utf8") : "";
+        existing = fs14.existsSync(exportPath) ? fs14.readFileSync(exportPath, "utf8") : "";
       }
       const normalizeLf = (s) => s.replace(/\r\n/g, "\n").trim();
       const stripDateHeader = (s) => s.replace(/^> Consolidado generado el \d{4}-\d{2}-\d{2} por gripm( ⚡)?\n?/m, "");
@@ -4458,23 +4526,23 @@ async function main() {
           }
         }
         if (differingFiles.length > 0) {
-          console.error(`  ${c3.red("\u2716")} BACKLOG.md ${isStaged ? "en el \xEDndice de Git " : ""}no coincide con el estado de las tareas:`);
-          differingFiles.slice(0, 5).forEach((f) => console.error(`    ${c3.dim("\u2022")} ${f}`));
+          console.error(`  ${c4.red("\u2716")} BACKLOG.md ${isStaged ? "en el \xEDndice de Git " : ""}no coincide con el estado de las tareas:`);
+          differingFiles.slice(0, 5).forEach((f) => console.error(`    ${c4.dim("\u2022")} ${f}`));
           if (differingFiles.length > 5) {
-            console.error(`    ${c3.dim("...")} y ${differingFiles.length - 5} tarea(s) m\xE1s.`);
+            console.error(`    ${c4.dim("...")} y ${differingFiles.length - 5} tarea(s) m\xE1s.`);
           }
-          console.error(`    ${c3.yellow("\u25B2")} Acci\xF3n requerida: Regenera BACKLOG.md ${isStaged ? "desde el \xEDndice y stagealo" : "con npm run backlog:sync"}.
+          console.error(`    ${c4.yellow("\u25B2")} Acci\xF3n requerida: Regenera BACKLOG.md ${isStaged ? "desde el \xEDndice y stagealo" : "con npm run backlog:sync"}.
 `);
         } else {
-          console.error(`  ${c3.red("\u2716")} BACKLOG.md ${isStaged ? "en el \xEDndice de Git " : ""}est\xE1 desactualizado respecto a las tareas en backlog/tasks/. Ejecuta: npm run backlog:sync`);
+          console.error(`  ${c4.red("\u2716")} BACKLOG.md ${isStaged ? "en el \xEDndice de Git " : ""}est\xE1 desactualizado respecto a las tareas en backlog/tasks/. Ejecuta: npm run backlog:sync`);
         }
         process.exit(1);
       }
-      console.log(`  ${c3.green("\u2714")} BACKLOG.md ${isStaged ? "(\xEDndice Git) " : ""}100% sincronizado (modo solo lectura).`);
+      console.log(`  ${c4.green("\u2714")} BACKLOG.md ${isStaged ? "(\xEDndice Git) " : ""}100% sincronizado (modo solo lectura).`);
       return;
     }
     atomicWriteFileSync(exportPath, md, "utf8");
-    console.log(`  ${c3.green("\u2714")} Backlog consolidado exportado exitosamente a: ${exportPath}`);
+    console.log(`  ${c4.green("\u2714")} Backlog consolidado exportado exitosamente a: ${exportPath}`);
     return;
   }
   if (showStats) {
@@ -4513,21 +4581,21 @@ async function main() {
       return;
     }
     console.log(`
-  ${c3.bold("gripm")} ${c3.dim("\xB7")} M\xE9tricas de Backlog: ${c3.bold(project.name)} ${c3.dim(`[${project.storageType.toUpperCase()}]`)}
+  ${c4.bold("gripm")} ${c4.dim("\xB7")} M\xE9tricas de Backlog: ${c4.bold(project.name)} ${c4.dim(`[${project.storageType.toUpperCase()}]`)}
 `);
-    console.log(`  Total \xCDtems:       ${c3.bold(String(total))}`);
-    console.log(`  Abiertos:          ${openCount} ${c3.dim(`(${total > 0 ? Math.round(openCount / total * 100) : 0}%)`)}`);
-    console.log(`  Terminados:        ${doneCount} ${c3.dim(`(${completionRate}%)`)}`);
-    console.log(`  Tasa de Avance:    [${c3.green("\u2588".repeat(Math.round(completionRate / 5)))}${c3.dim("\u2591".repeat(20 - Math.round(completionRate / 5)))}] ${completionRate}%
+    console.log(`  Total \xCDtems:       ${c4.bold(String(total))}`);
+    console.log(`  Abiertos:          ${openCount} ${c4.dim(`(${total > 0 ? Math.round(openCount / total * 100) : 0}%)`)}`);
+    console.log(`  Terminados:        ${doneCount} ${c4.dim(`(${completionRate}%)`)}`);
+    console.log(`  Tasa de Avance:    [${c4.green("\u2588".repeat(Math.round(completionRate / 5)))}${c4.dim("\u2591".repeat(20 - Math.round(completionRate / 5)))}] ${completionRate}%
 `);
-    console.log(`  ${c3.bold("Por Estado:")}`);
+    console.log(`  ${c4.bold("Por Estado:")}`);
     for (const [st, cnt] of Object.entries(byStatus)) {
-      console.log(`    ${c3.dim("\u2022")} ${st.padEnd(12, " ")} : ${cnt}`);
+      console.log(`    ${c4.dim("\u2022")} ${st.padEnd(12, " ")} : ${cnt}`);
     }
     console.log(`
-  ${c3.bold("Agrupaci\xF3n por Prefijo de Tarea:")}`);
+  ${c4.bold("Agrupaci\xF3n por Prefijo de Tarea:")}`);
     console.log(`    Prefijo          Total      Abiertas   Terminadas`);
-    console.log(`    ${c3.dim("\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500  \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500  \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500  \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500")}`);
+    console.log(`    ${c4.dim("\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500  \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500  \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500  \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500")}`);
     for (const [pfx, data] of Object.entries(byPrefix)) {
       console.log(`    ${pfx.padEnd(15, " ")}  ${String(data.total).padEnd(9, " ")}  ${String(data.open).padEnd(9, " ")}  ${data.done}`);
     }
@@ -4573,7 +4641,7 @@ async function main() {
   if (updateStatus) {
     const newStatus = normalizeStatus(updateStatus);
     if (tasks.length === 0) {
-      console.log(`  ${c3.yellow("\u25B2")} No hay tareas que coincidan con los filtros para actualizar.`);
+      console.log(`  ${c4.yellow("\u25B2")} No hay tareas que coincidan con los filtros para actualizar.`);
       return;
     }
     const force = args.includes("--force") || args.includes("-f");
@@ -4587,14 +4655,14 @@ async function main() {
       );
       if (res.warning) {
         console.warn(`
-  ${c3.yellow("\u25B2")} ${res.warning}`);
+  ${c4.yellow("\u25B2")} ${res.warning}`);
       }
       console.log(`
-  ${c3.green("\u2714")} Actualizaci\xF3n masiva completada: ${res.updatedCount} tareas pasadas a estado '${newStatus}'.
+  ${c4.green("\u2714")} Actualizaci\xF3n masiva completada: ${res.updatedCount} tareas pasadas a estado '${newStatus}'.
 `);
     } catch (err) {
       console.error(`
-  ${c3.red("\u2716")} Error al actualizar tareas: ${err.message}
+  ${c4.red("\u2716")} Error al actualizar tareas: ${err.message}
 `);
       process.exit(1);
     }
@@ -4612,7 +4680,7 @@ async function main() {
     return;
   }
   console.log(`
-  ${c3.bold("gripm")} ${c3.dim("\xB7")} Backlog: ${project.name} ${c3.dim(`(${project.storageType.toUpperCase()})`)}`);
+  ${c4.bold("gripm")} ${c4.dim("\xB7")} Backlog: ${project.name} ${c4.dim(`(${project.storageType.toUpperCase()})`)}`);
   console.log(`  Mostrando ${sliced.length} de ${totalFiltered} tareas ${openOnly ? "abiertas" : ""}:
 `);
   if (sliced.length === 0) {
@@ -4623,7 +4691,7 @@ async function main() {
     const acList = t.acceptanceCriteria || t.acceptanceCriteriaList || [];
     const acProgress = acList.length > 0 ? ` [${acList.filter((ac) => ac.checked).length}/${acList.length} AC]` : "";
     const sprintTag = t.milestone || t.targetSprint ? ` <${t.milestone || t.targetSprint}>` : "";
-    const statusMarker = t.status === "doing" ? c3.cyan("\u25CF") : t.status === "review" ? c3.yellow("\u25D0") : t.status === "ready" ? c3.green("\u25CE") : t.status === "done" ? c3.green("\u2714") : c3.dim("\u25CB");
+    const statusMarker = t.status === "doing" ? c4.cyan("\u25CF") : t.status === "review" ? c4.yellow("\u25D0") : t.status === "ready" ? c4.green("\u25CE") : t.status === "done" ? c4.green("\u2714") : c4.dim("\u25CB");
     console.log(`  ${String(i + 1).padStart(2, " ")}. ${statusMarker} [${t.code || t.id}] (${t.status.toUpperCase()} / ${t.priority})${sprintTag} - ${t.title}${acProgress}`);
   });
   if (totalFiltered > limit) {
@@ -4633,6 +4701,6 @@ async function main() {
   console.log("");
 }
 main().catch((err) => {
-  console.error(`  ${c3.red("\u2716")} Error:`, err.message);
+  console.error(`  ${c4.red("\u2716")} Error:`, err.message);
   process.exit(1);
 });

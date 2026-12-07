@@ -28,6 +28,7 @@ import { execSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { disableBundledPlaybookCliEntryPlugin } from './build-binaries.js';
 import { validatePluginBundle } from './build-antigravity-plugin.js';
 
 let esbuild;
@@ -369,7 +370,9 @@ async function checkMcpBinarySync(filesList, isAllMode) {
       format: 'esm',
       write: false,
       external: ['fsevents'],
-      plugins: isAllMode ? [] : [gitIndexPlugin]
+      plugins: isAllMode
+        ? [disableBundledPlaybookCliEntryPlugin]
+        : [gitIndexPlugin, disableBundledPlaybookCliEntryPlugin]
     });
 
     const compiledText = res.outputFiles[0].text;
@@ -428,12 +431,17 @@ const PLUGIN_WATCH_FILES = new Set([
   'hooks.json',
   'scripts/hooks/session-start.mjs',
   'scripts/hooks/pre-tool-use.mjs',
-  'rules/AGENTS.md',
   'skills/gripm/SKILL.md',
   '.agents/skills/gripm/SKILL.md',
   'assets/logo.svg',
 ]);
-if (isAll || files.some((f) => PLUGIN_WATCH_FILES.has(f.replace(/\\/g, '/')))) {
+if (
+  isAll ||
+  files.some((f) => {
+    const norm = f.replace(/\\/g, '/');
+    return PLUGIN_WATCH_FILES.has(norm) || norm.startsWith('rules/');
+  })
+) {
   for (const err of validatePluginBundle(ROOT)) {
     fail('plugin.json', err, 'Ejecutá `npm run build:plugin` para sincronizar el bundle.');
   }

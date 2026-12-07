@@ -60,6 +60,8 @@ const FORBIDDEN_PLAYBOOK_ENTRIES = [
   '.agents/skills/code-level-ux-auditor/SKILL.md',
   '.agents/skills/market-researcher/SKILL.md',
   '.agents/skills/release-management/SKILL.md',
+  '.agents/workflows/discover.md',
+  '.agents/workflows/ship.md',
 ];
 
 /** Patrones de contenido que revelan entorno local o proyectos privados (SEC-08: soporte multiplataforma sin hardcoding personal). */
@@ -106,8 +108,11 @@ let failed = false;
 try {
   // 1. Empaquetar de verdad (sin publicar ni disparar scripts que muten git config, DEV-235 / GATE-10).
   // DEV-336: Aplicar strip de scripts dev antes de empaquetar para simular el tarball de producción exacto.
+  // DEV-385: Aislar npm_config_cache temporal para prevenir fallos EPERM en cachés globales compartidas.
   stripScripts();
-  const out = run('npm', ['pack', '--ignore-scripts', '--pack-destination', tmp, '--json']);
+  const out = run('npm', ['pack', '--ignore-scripts', '--pack-destination', tmp, '--json'], {
+    env: { npm_config_cache: path.join(tmp, 'npm-cache') },
+  });
   const parsed = JSON.parse(out);
   const filename = parsed[0].filename;
   tarballPath = path.join(tmp, filename);
@@ -171,8 +176,8 @@ try {
     }
   }
 
-  // 4c. Chequeo A3 - exclusión estricta de código fuente, scripts de test, metadatos y baselines (DEV-307, DEV-345).
-  const FORBIDDEN_DIRS = ['src/', 'server/', 'scripts/', '.githooks/', '.gripm/'];
+  // 4c. Chequeo A3 - exclusión estricta de código fuente, scripts de test, metadatos y baselines (DEV-307, DEV-345, DEV-385).
+  const FORBIDDEN_DIRS = ['src/', 'server/', 'scripts/', '.githooks/', '.gripm/', 'rules/'];
   const FORBIDDEN_DEV_FILES = [
     'audit-ux-baseline.json',
     '.playbook-lock.json',
@@ -226,7 +231,7 @@ try {
     }
   }
 
-  // 7. Chequeo D - Antigravity plugin bundle (plugin.json, mcp_config.json, rules/AGENTS.md, skills/gripm/SKILL.md)
+  // 7. Chequeo D - Antigravity plugin bundle (plugin.json, mcp_config.json, hooks.json, skills/gripm/SKILL.md; sin rules/AGENTS.md)
   const pluginErrors = validatePluginBundle(ROOT);
   for (const err of pluginErrors) {
     console.error(`  ${c.red('✖')} ANTIGRAVITY PLUGIN INVÁLIDO: ${err}`);
