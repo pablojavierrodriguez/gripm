@@ -3,6 +3,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { execSync, spawnSync } from 'node:child_process';
 import assert from 'node:assert';
+import { restoreScripts } from './postpack-restore-scripts.js';
 
 console.log('🧪 [Smoke Test] Verificando empaquetado de producción de npm (npm pack)...');
 
@@ -21,7 +22,8 @@ try {
   const packOutput = execSync('npm pack --pack-destination ' + tempDir, {
     cwd: ROOT_DIR,
     encoding: 'utf8',
-    stdio: ['pipe', 'pipe', 'pipe']
+    stdio: ['pipe', 'pipe', 'pipe'],
+    env: { ...process.env, npm_config_cache: path.join(tempDir, 'npm-cache') }
   }).trim();
 
   const tarballName = packOutput.split('\n').pop()?.trim();
@@ -119,6 +121,7 @@ try {
 
   console.log('🎉 [Smoke Test] Empaquetado validado al 100% sin dependencias faltantes.');
 } finally {
+  restoreScripts();
   try {
     fs.rmSync(tempDir, { recursive: true, force: true });
   } catch {}

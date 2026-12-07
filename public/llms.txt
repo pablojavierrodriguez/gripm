@@ -7,7 +7,8 @@
 - Launch the visual Kanban cockpit immediately: `npx @gripm/board`
 - Install globally for direct CLI and MCP commands: `npm install -g @gripm/board`
 - Install the agent skill via skills.sh: `npx skills add pablojavierrodriguez/gripm`
-- Install the native Antigravity plugin (MCP server, embedded board, skill, lean rules, opt-in hooks): `agy plugin install pablojavierrodriguez/gripm`
+- Install the native Antigravity plugin (MCP server, embedded board, `skills/gripm/SKILL.md` progressive disclosure, opt-in hooks): `agy plugin install pablojavierrodriguez/gripm`
+- Global Plugin vs. Per-Repo `gripm --init`: The global Antigravity plugin ships zero `rules/AGENTS.md` files so it never pollutes non-Gripm workspaces or collides with repo `AGENTS.md` governance; combine it freely with per-repo `npx @gripm/board --init` (`backlog/tasks/`, `.gripm/config.json`, and optional `@gripm/playbook` setup).
 
 ## CLI Commands
 
@@ -37,8 +38,8 @@
 ## Skills, Plugin & Documentation
 
 - [gripm Skill](./skills/gripm/SKILL.md) - Agent workflow instructions for querying, updating, and syncing Gripm backlogs
-- [Antigravity Plugin Manifest](./plugin.json) - Native Antigravity plugin metadata (`mcp_config.json`, `hooks.json`, `rules/AGENTS.md`)
-- [Antigravity Marketplace Guide](./docs/ANTIGRAVITY_MARKETPLACE.md) - Validation checklist and opt-in hooks documentation
+- [Antigravity Plugin Manifest](./plugin.json) - Native Antigravity plugin metadata (`mcp_config.json`, `hooks.json`, `skills/gripm/SKILL.md`)
+- [Antigravity Marketplace Guide](./docs/ANTIGRAVITY_MARKETPLACE.md) - Validation checklist, plugin vs. `gripm --init` coexistence, and opt-in hooks documentation
 - [README](./README.md) - Full product overview, architecture, and configuration reference
 - [Gripm Playbook](https://github.com/pablojavierrodriguez/gripm-playbook) - Independent multi-agent agile governance framework (roles, state machine, verification pyramid)
 - [Live Demo](https://gripm.vercel.app) - Hosted read-only demo cockpit and static `/llms.txt`

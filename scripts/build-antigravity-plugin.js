@@ -10,7 +10,6 @@ import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export const REPO_ROOT = path.resolve(__dirname, '..');
-export const MAX_RULES_BYTES = 2048;
 
 export const ALLOWED_MANIFEST_FIELDS = new Set([
   'name', 'displayName', 'version', 'description', 'logo',
@@ -70,27 +69,27 @@ export function renderHooksConfig() {
   };
 }
 
-export function renderPluginRules() {
-  return [
-    '# Gripm - Workspace Backlog Guidance',
-    '',
-    'Use the bundled `gripm` MCP server (`gripm_board_*`) and `gripm` skill **only** when the active workspace already contains a Gripm backlog (`backlog/tasks/` or `.gripm/`).',
-    '',
-    '- **Silent by default:** If the workspace has no `backlog/tasks/` or `.gripm/`, do not mention Gripm, do not suggest backlog scaffolding, and do not create task files unless the user explicitly asks.',
-    '- **When a Gripm backlog is present:**',
-    '  - Read `skills/gripm/SKILL.md` only when you need tool parameter details.',
-    '  - Move a task to `doing` before editing code and tick acceptance criteria with `gripm_update_task` as they are verified.',
-    '  - Never promote a task to `done` during development; `ready` is the terminal dev state.',
-    '',
-  ].join('\n');
-}
-
 function writeIfChanged(absPath, content) {
   const existing = fs.existsSync(absPath) ? fs.readFileSync(absPath, 'utf8') : null;
   if (existing === content) return false;
   fs.mkdirSync(path.dirname(absPath), { recursive: true });
   fs.writeFileSync(absPath, content, 'utf8');
   return true;
+}
+
+function removeLegacyPluginRules(root) {
+  let removed = false;
+  const rulesAgentPath = path.join(root, 'rules/AGENTS.md');
+  if (fs.existsSync(rulesAgentPath)) {
+    fs.rmSync(rulesAgentPath, { force: true });
+    removed = true;
+  }
+  const rulesDir = path.join(root, 'rules');
+  if (fs.existsSync(rulesDir) && fs.readdirSync(rulesDir).length === 0) {
+    fs.rmdirSync(rulesDir);
+    removed = true;
+  }
+  return removed;
 }
 
 function cleanUnexpectedSkills(skillsRoot) {
@@ -114,10 +113,10 @@ export function buildPluginBundle(root = REPO_ROOT) {
   }
   cleanUnexpectedSkills(path.join(root, 'skills'));
   const changed = [
+    removeLegacyPluginRules(root),
     writeIfChanged(path.join(root, 'plugin.json'), JSON.stringify(renderPluginManifest(pkg.version), null, 2) + '\n'),
     writeIfChanged(path.join(root, 'mcp_config.json'), JSON.stringify(renderMcpConfig(), null, 2) + '\n'),
     writeIfChanged(path.join(root, 'hooks.json'), JSON.stringify(renderHooksConfig(), null, 2) + '\n'),
-    writeIfChanged(path.join(root, 'rules/AGENTS.md'), renderPluginRules()),
     writeIfChanged(path.join(root, 'skills/gripm/SKILL.md'), fs.readFileSync(sourceSkillPath, 'utf8')),
   ].filter(Boolean).length;
   return { changed, version: pkg.version };
@@ -176,13 +175,10 @@ export function validatePluginBundle(root = REPO_ROOT) {
   }
 
   const rulesPath = path.join(root, 'rules/AGENTS.md');
-  if (!fs.existsSync(rulesPath)) {
-    errors.push('rules/AGENTS.md is missing');
-  } else {
-    const rules = fs.readFileSync(rulesPath, 'utf8');
-    if (rules.replace(/\r\n/g, '\n').startsWith('---\n')) errors.push('rules/AGENTS.md must not have YAML frontmatter');
-    if (Buffer.byteLength(rules, 'utf8') >= MAX_RULES_BYTES) errors.push('rules/AGENTS.md exceeds 2048 bytes');
-    if (EM_OR_EN_DASH_RE.test(rules)) errors.push('rules/AGENTS.md contains em/en-dash');
+  if (fs.existsSync(rulesPath)) {
+    errors.push(
+      'rules/AGENTS.md must not exist; rely on skills/gripm/SKILL.md progressive disclosure to avoid global AGENTS.md collisions'
+    );
   }
 
   const pluginSkill = path.join(root, 'skills/gripm/SKILL.md');

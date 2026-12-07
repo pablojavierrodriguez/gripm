@@ -6,12 +6,11 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import {
   ALLOWED_MANIFEST_FIELDS,
-  MAX_RULES_BYTES,
   REPO_ROOT,
   validatePluginBundle,
 } from './build-antigravity-plugin.js';
 
-console.log('🧪 Iniciando pruebas del plugin nativo de Antigravity (DEV-380)...');
+console.log('🧪 Iniciando pruebas del plugin nativo de Antigravity (DEV-380 / DEV-385)...');
 
 // 1. Validate bundle in repo root
 const errors = validatePluginBundle(REPO_ROOT);
@@ -37,11 +36,11 @@ assert.ok(vbMatch, 'assets/logo.svg must define a square viewBox');
 assert.equal(vbMatch[1], vbMatch[2], 'assets/logo.svg viewBox must be square');
 assert.ok(Number(vbMatch[1]) >= 128, 'assets/logo.svg viewBox must be >= 128x128');
 
-// 3. Validate rules/AGENTS.md size and conditional guidance
-const rules = fs.readFileSync(path.join(REPO_ROOT, 'rules/AGENTS.md'), 'utf8');
-assert.ok(Buffer.byteLength(rules, 'utf8') < MAX_RULES_BYTES, 'rules/AGENTS.md must be < 2 KB');
-assert.ok(!rules.startsWith('---'), 'rules/AGENTS.md must not contain YAML frontmatter');
-assert.ok(rules.includes('backlog/tasks/') && rules.includes('.gripm/'));
+// 3. Validate absence of rules/AGENTS.md (DEV-385 progressive disclosure via skills/gripm/SKILL.md)
+assert.ok(
+  !fs.existsSync(path.join(REPO_ROOT, 'rules/AGENTS.md')),
+  'rules/AGENTS.md must NOT exist in the plugin bundle (DEV-385)'
+);
 
 // 4. Validate skills/gripm/SKILL.md parity
 const canonicalSkill = fs.readFileSync(path.join(REPO_ROOT, '.agents/skills/gripm/SKILL.md'), 'utf8');
@@ -67,18 +66,34 @@ process.on('SIGTERM', () => { cleanup(); process.exit(1); });
 
 fs.mkdirSync(path.join(pluginRoot, 'bin'), { recursive: true });
 fs.mkdirSync(path.join(pluginRoot, 'assets'), { recursive: true });
-fs.mkdirSync(path.join(pluginRoot, 'rules'), { recursive: true });
 fs.mkdirSync(path.join(pluginRoot, 'skills/gripm'), { recursive: true });
+fs.mkdirSync(path.join(pluginRoot, '.agents/skills/gripm'), { recursive: true });
+fs.mkdirSync(path.join(pluginRoot, 'scripts/hooks'), { recursive: true });
 fs.mkdirSync(path.join(targetRepo, 'backlog/tasks'), { recursive: true });
 fs.mkdirSync(isolatedHome, { recursive: true });
 
 fs.copyFileSync(path.join(REPO_ROOT, 'package.json'), path.join(pluginRoot, 'package.json'));
 fs.copyFileSync(path.join(REPO_ROOT, 'plugin.json'), path.join(pluginRoot, 'plugin.json'));
 fs.copyFileSync(path.join(REPO_ROOT, 'mcp_config.json'), path.join(pluginRoot, 'mcp_config.json'));
+fs.copyFileSync(path.join(REPO_ROOT, 'hooks.json'), path.join(pluginRoot, 'hooks.json'));
+fs.copyFileSync(path.join(REPO_ROOT, 'scripts/hooks/session-start.mjs'), path.join(pluginRoot, 'scripts/hooks/session-start.mjs'));
+fs.copyFileSync(path.join(REPO_ROOT, 'scripts/hooks/pre-tool-use.mjs'), path.join(pluginRoot, 'scripts/hooks/pre-tool-use.mjs'));
 fs.copyFileSync(path.join(REPO_ROOT, 'assets/logo.svg'), path.join(pluginRoot, 'assets/logo.svg'));
-fs.copyFileSync(path.join(REPO_ROOT, 'rules/AGENTS.md'), path.join(pluginRoot, 'rules/AGENTS.md'));
 fs.copyFileSync(path.join(REPO_ROOT, 'skills/gripm/SKILL.md'), path.join(pluginRoot, 'skills/gripm/SKILL.md'));
+fs.copyFileSync(path.join(REPO_ROOT, '.agents/skills/gripm/SKILL.md'), path.join(pluginRoot, '.agents/skills/gripm/SKILL.md'));
 fs.copyFileSync(path.join(REPO_ROOT, 'bin/gripm-mcp.js'), path.join(pluginRoot, 'bin/gripm-mcp.js'));
+
+assert.deepEqual(validatePluginBundle(pluginRoot), [], 'Clean-room rule-free pluginRoot must pass validation');
+
+// Verify stray rules/AGENTS.md is actively rejected by validatePluginBundle (DEV-385 AC #1)
+fs.mkdirSync(path.join(pluginRoot, 'rules'), { recursive: true });
+fs.writeFileSync(path.join(pluginRoot, 'rules/AGENTS.md'), '# Stray rule\n', 'utf8');
+const strayErrors = validatePluginBundle(pluginRoot);
+assert.ok(
+  strayErrors.some((e) => e.includes('rules/AGENTS.md must not exist')),
+  `Expected validatePluginBundle to reject stray rules/AGENTS.md, got: ${strayErrors.join('; ')}`
+);
+fs.rmSync(path.join(pluginRoot, 'rules'), { recursive: true, force: true });
 
 fs.writeFileSync(
   path.join(targetRepo, 'backlog/tasks/PLG-001 - Clean Room Plugin Task.md'),

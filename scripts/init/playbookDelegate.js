@@ -8,7 +8,7 @@ import { normalizePlaybookOptions } from './playbookOptions.js';
  * Resolution order:
  * 1. process.env.GRIPM_PLAYBOOK_CLI
  * 2. local node_modules/.bin/playbook in targetRepo
- * 3. npx -y @gripm/playbook@^2.9.1
+ * 3. npx -y @gripm/playbook@^3.0.0
  */
 export function resolvePlaybookCommand(targetRepo = process.cwd()) {
   const isWin = process.platform === 'win32';
@@ -44,7 +44,7 @@ export function resolvePlaybookCommand(targetRepo = process.cwd()) {
   const npxCmd = isWin ? 'npx.cmd' : 'npx';
   return {
     command: npxCmd,
-    baseArgs: ['-y', '@gripm/playbook@^2.9.1'],
+    baseArgs: ['-y', '@gripm/playbook@^3.0.0'],
     shell: isWin
   };
 }

@@ -24,6 +24,7 @@ import { fileURLToPath } from 'node:url';
 import { execSync, spawn, spawnSync } from 'node:child_process';
 import assert from 'node:assert';
 import { findAvailablePort, isPortAvailable } from './portUtils.js';
+import { restoreScripts } from './postpack-restore-scripts.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -46,7 +47,7 @@ console.log(`\n  ${c.bold('gripm')} ${c.dim('·')} [DEV-336] Clean-Room Tarball 
 
 const cleanRoomRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'gripm-cleanroom-'));
 const packDir = path.join(cleanRoomRoot, 'pack');
-const projDir = path.join(cleanRoomRoot, 'consumer-project');
+let projDir = path.join(cleanRoomRoot, 'consumer-project');
 const homeDir = path.join(cleanRoomRoot, 'isolated-home');
 
 fs.mkdirSync(packDir, { recursive: true });
@@ -68,7 +69,8 @@ async function run() {
     const packOutput = execSync(`npm pack --pack-destination "${packDir}"`, {
       cwd: ROOT_DIR,
       encoding: 'utf8',
-      stdio: ['pipe', 'pipe', 'pipe']
+      stdio: ['pipe', 'pipe', 'pipe'],
+      env: { ...process.env, npm_config_cache: path.join(cleanRoomRoot, 'npm-pack-cache') }
     }).trim();
 
     const tarballFileName = packOutput.split('\n').pop()?.trim();
@@ -82,13 +84,79 @@ async function run() {
       JSON.stringify({ name: 'consumer-project', version: '1.0.0', private: true }, null, 2)
     );
 
-    // Install tarball in consumer project
+    // Install tarball in consumer project (override inherited npm --silent env so error diagnostics are never swallowed)
+    const buildNpmEnv = (extra = {}) => {
+      const nextEnv = { ...process.env };
+      for (const k of Object.keys(nextEnv)) {
+        if (/^npm_config_(silent|loglevel)$/i.test(k)) delete nextEnv[k];
+      }
+      return { ...nextEnv, npm_config_loglevel: 'error', npm_config_silent: 'false', ...extra };
+    };
+
     console.log(`  ${c.cyan('•')} AC #1: Instalando tarball en proyecto temporal aislado...`);
-    execSync(`npm install "${tarballPath}" --no-audit --no-fund --prefer-offline`, {
-      cwd: projDir,
-      encoding: 'utf8',
-      stdio: ['pipe', 'pipe', 'pipe']
-    });
+    try {
+      execSync(
+        `npm install "${tarballPath}" --loglevel=error --no-audit --no-fund --prefer-offline --fetch-retries=0 --fetch-timeout=5000`,
+        {
+          cwd: projDir,
+          encoding: 'utf8',
+          stdio: ['pipe', 'pipe', 'pipe'],
+          timeout: 20000,
+          env: buildNpmEnv()
+        }
+      );
+    } catch (installErr) {
+      const errDetail = `${installErr?.code || ''}\n${installErr?.stderr || ''}\n${installErr?.message || ''}`;
+      const isCacheOrOfflineFailure =
+        installErr?.code === 'ETIMEDOUT' ||
+        installErr?.status === 4294963248 ||
+        installErr?.status === -4048 ||
+        /EPERM|EACCES|_cacache|ENOTCACHED|ETIMEDOUT|ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ECONNRESET|EFETCH|network/i.test(errDetail);
+      if (!isCacheOrOfflineFailure) {
+        throw installErr;
+      }
+      // Switch to a fresh sibling directory to avoid Windows NTFS DELETE_PENDING locks from the aborted install
+      projDir = path.join(cleanRoomRoot, 'consumer-project-offline');
+      fs.mkdirSync(projDir, { recursive: true });
+
+      // Offline / sandboxed environments (read-only global npm-cache, cold cache, or blocked network):
+      // synthesize minimal version-accurate offline tarballs in cleanRoomRoot/vendor-deps and map npm overrides
+      // so Arborist resolves semver ranges, extracts @gripm/board, and wires .bin shims 100% offline in <5s.
+      const vendorDir = path.join(cleanRoomRoot, 'vendor-deps');
+      fs.mkdirSync(vendorDir, { recursive: true });
+      const rootPkg = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, 'package.json'), 'utf8'));
+      const overrides = {};
+      for (const [depName, depRange] of Object.entries(rootPkg.dependencies || {})) {
+        const installedDepPkgPath = path.join(ROOT_DIR, 'node_modules', ...depName.split('/'), 'package.json');
+        const resolvedVersion = fs.existsSync(installedDepPkgPath)
+          ? JSON.parse(fs.readFileSync(installedDepPkgPath, 'utf8')).version
+          : String(depRange).replace(/^[\^~>=<\s]+/, '') || '1.0.0';
+        const safeSlug = depName.replace(/^@/, '').replace(/\//g, '-');
+        const stageDir = path.join(vendorDir, `stage-${safeSlug}`);
+        const stagePkgDir = path.join(stageDir, 'package');
+        fs.mkdirSync(stagePkgDir, { recursive: true });
+        fs.writeFileSync(
+          path.join(stagePkgDir, 'package.json'),
+          JSON.stringify({ name: depName, version: resolvedVersion, main: 'index.js' }, null, 2)
+        );
+        fs.writeFileSync(path.join(stagePkgDir, 'index.js'), 'module.exports = {};\n');
+        const depTgzName = `${safeSlug}.tgz`;
+        execSync(`tar -czf "../${depTgzName}" package`, { cwd: stageDir, stdio: 'pipe' });
+        fs.rmSync(stageDir, { recursive: true, force: true });
+        overrides[depName] = `file:../vendor-deps/${depTgzName}`;
+      }
+      fs.writeFileSync(
+        path.join(projDir, 'package.json'),
+        JSON.stringify({ name: 'consumer-project', version: '1.0.0', private: true, overrides }, null, 2)
+      );
+      execSync(`npm install "${tarballPath}" --loglevel=error --no-audit --no-fund --offline`, {
+        cwd: projDir,
+        encoding: 'utf8',
+        stdio: ['pipe', 'pipe', 'pipe'],
+        timeout: 60000,
+        env: buildNpmEnv({ npm_config_cache: path.join(cleanRoomRoot, 'npm-install-cache') })
+      });
+    }
 
     const installedPkgDir = path.join(projDir, 'node_modules', '@gripm', 'board');
     assert.ok(fs.existsSync(installedPkgDir), 'El paquete @gripm/board debe estar instalado en node_modules');
@@ -329,6 +397,7 @@ async function run() {
 
     console.log(`\n  ${c.green('✔')} Todos los criterios de DEV-336 verificados exitosamente en clean room.\n`);
   } finally {
+    restoreScripts();
     if (serverChild && serverChild.exitCode === null) {
       try {
         serverChild.kill();

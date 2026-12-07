@@ -98,11 +98,13 @@ Gripm incluye un servidor nativo **Model Context Protocol (MCP)** sobre `stdio` 
 
 #### Antigravity (Plugin nativo en 1 paso)
 
-Instala el plugin nativo de Antigravity (incluye `gripm-mcp`, skill y regla condicional de workspace sin latencia de `npx`):
+Instala el plugin nativo de Antigravity (incluye `gripm-mcp`, tablero MCP App embebido, `skills/gripm/SKILL.md` por progressive disclosure y hooks opt-in sin latencia de `npx`):
 
 ```bash
 agy plugin install https://github.com/pablojavierrodriguez/gripm
 ```
+
+> **Plugin Global de Antigravity vs. `gripm --init` por repositorio:** El plugin global disponibiliza `gripm-mcp` y `skills/gripm/SKILL.md` en todos tus espacios de trabajo sin inyectar un `rules/AGENTS.md` global, evitando consumo innecesario de contexto y colisiones con el `AGENTS.md` de cada proyecto. Ejecuta `npx @gripm/board --init` dentro de cada repositorio donde quieras inicializar `.gripm/config.json`, `backlog/tasks/` o la gobernanza opcional de `@gripm/playbook` - ambos mecanismos coexisten sin fricciones.
 
 #### Cursor / Claude Code / Otros clientes MCP
 

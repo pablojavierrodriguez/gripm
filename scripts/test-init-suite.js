@@ -25,6 +25,7 @@ import { runInitWizard } from './initScaffold.js';
 import { parseMultiSelectInput, promptPlaybookOptions } from './init/prompts.js';
 import { renderManifest, PRESETS } from './init/catalog.js';
 import { parsePlaybookCliOptions, PLAYBOOK_INIT_CHOICES } from './init/playbookOptions.js';
+import { resolvePlaybookCommand } from './init/playbookDelegate.js';
 import { HARNESS_CHOICES } from '@gripm/playbook/scripts/lib/adapters.mjs';
 
 console.log('🧪 Running Gripm Suite Init Test Suite (DEV-344)...');
@@ -79,6 +80,23 @@ try {
     assert.strictEqual(prompted.rules.length, 0, 'Empty non-harness selections are allowed');
     assert.strictEqual(prompted.preset, 'strict');
     assert.strictEqual(prompted.automation, 'manual');
+
+    // DEV-385 AC #3: Verify npx fallback delegates to @gripm/playbook@^3.0.0
+    const savedCli = process.env.GRIPM_PLAYBOOK_CLI;
+    delete process.env.GRIPM_PLAYBOOK_CLI;
+    try {
+      const emptyTarget = path.join(tempRoot, 'empty-npx-fallback-check');
+      fs.mkdirSync(emptyTarget, { recursive: true });
+      const resolved = resolvePlaybookCommand(emptyTarget);
+      assert.deepStrictEqual(
+        resolved.baseArgs,
+        ['-y', '@gripm/playbook@^3.0.0'],
+        'Playbook CLI npx fallback must target @gripm/playbook@^3.0.0 (DEV-385)'
+      );
+    } finally {
+      if (savedCli !== undefined) process.env.GRIPM_PLAYBOOK_CLI = savedCli;
+    }
+
     console.log('  ✅ Multi-select input parser verified');
   }
 

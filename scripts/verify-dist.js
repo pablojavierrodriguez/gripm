@@ -15,6 +15,7 @@ import os from 'node:os';
 import { execSync } from 'node:child_process';
 import assert from 'node:assert';
 import { fileURLToPath } from 'node:url';
+import { restoreScripts } from './postpack-restore-scripts.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
@@ -33,7 +34,8 @@ try {
   // 1. Empaquetar
   const packOut = execSync(`npm pack --pack-destination "${tmp}" --json`, {
     cwd: ROOT,
-    encoding: 'utf8'
+    encoding: 'utf8',
+    env: { ...process.env, npm_config_cache: path.join(tmp, 'npm-cache') }
   });
   const jsonStart = packOut.indexOf('[');
   const jsonEnd = packOut.lastIndexOf(']');
@@ -148,6 +150,7 @@ try {
   console.log('✅ DEV-307 AC #3: Instalación limpia con --omit=dev y ejecución de binarios verificada');
   console.log('🎉 [Distribution Guard] Verificación de distribución de npm pasada con éxito!\n');
 } finally {
+  restoreScripts();
   if (tarballPath && fs.existsSync(tarballPath)) {
     try { fs.rmSync(tarballPath, { force: true }); } catch {}
   }
