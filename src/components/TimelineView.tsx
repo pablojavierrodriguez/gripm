@@ -1,14 +1,15 @@
 import React, { useState, useMemo, useRef, useEffect, useCallback } from 'react';
 import type { TimelineViewProps, TimeScale, TimelineSortMode } from './timeline/types';
-import type { Sprint, Release } from '../types';
+import type { BacklogItem, Sprint, Release } from '../types';
 import { isSprintModuleActive } from '../types';
 import { useTranslation } from '../utils/i18n';
-import { buildHierarchyRows } from './timeline/buildHierarchy';
+import { buildTimelineHierarchy } from './timeline/buildHierarchy';
 import { computeTimeLimitsAndColumns, computeTodayMarkerPx } from './timeline/dateEngine';
 import { useTimelineDrag } from './timeline/useTimelineDrag';
 import { TimelineToolbar } from './timeline/TimelineToolbar';
 import { TimelineSidebar } from './timeline/TimelineSidebar';
 import { TimelineCanvas } from './timeline/TimelineCanvas';
+import { TimelineUnscheduledPanel } from './timeline/TimelineUnscheduledPanel';
 
 export const TimelineView: React.FC<TimelineViewProps> = ({
   items,
@@ -133,9 +134,9 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
     document.addEventListener('mouseup', onMouseUp);
   }, [sidebarWidth]);
 
-  // Build hierarchy tree with context parents from allItems and selected sortMode
-  const hierarchyRows = useMemo(() => {
-    return buildHierarchyRows(
+  // Build hierarchy tree + unscheduled items with context parents from allItems and selected sortMode
+  const { hierarchyRows, unscheduledItems } = useMemo(() => {
+    return buildTimelineHierarchy(
       activeFilteredItems,
       groupByParent,
       sprintsMap,
@@ -164,9 +165,20 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
     return computeTodayMarkerPx(scale, sortedSprints, minGlobalDate, maxGlobalDate, pxPerDay);
   }, [scale, sortedSprints, minGlobalDate, maxGlobalDate, pxPerDay]);
 
-  const toggleEpic = (epicId: string) => {
+  const toggleEpic = useCallback((epicId: string) => {
     setExpandedEpics((prev) => ({ ...prev, [epicId]: !prev[epicId] }));
-  };
+  }, []);
+
+  const handleSafeClickItem = useCallback(
+    (item: BacklogItem) => {
+      if (item.id.startsWith('__group__:')) {
+        toggleEpic(item.id);
+        return;
+      }
+      onClickItem(item);
+    },
+    [onClickItem, toggleEpic]
+  );
 
   const scrollToToday = () => {
     if (canvasScrollRef.current && todayMarkerPx !== null) {
@@ -186,7 +198,7 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
     scale,
     sortedSprints,
     pxPerDay,
-    onClickItem,
+    onClickItem: handleSafeClickItem,
     onUpdateItem
   });
 
@@ -210,9 +222,10 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
         <TimelineSidebar
           sidebarWidth={sidebarWidth}
           hierarchyRows={hierarchyRows}
+          unscheduledCount={unscheduledItems.length}
           expandedEpics={expandedEpics}
           onToggleEpic={toggleEpic}
-          onClickItem={onClickItem}
+          onClickItem={handleSafeClickItem}
           onMouseDownResize={handleMouseDownResize}
         />
 
@@ -233,6 +246,8 @@ export const TimelineView: React.FC<TimelineViewProps> = ({
           onPointerUp={handlePointerUp}
         />
       </div>
+
+      <TimelineUnscheduledPanel items={unscheduledItems} onClickItem={onClickItem} />
     </div>
   );
 };

@@ -88,6 +88,14 @@ export function useTimelineDrag({
       return;
     }
 
+    if (originalRange.hasDerivedChildDates) {
+      setActionFeedback({
+        message: t('roadmap.epicDerivedDatesWarning'),
+        type: 'warn'
+      });
+      return;
+    }
+
     if (!onUpdateItem) return;
 
     if (scale === 'sprints') {
@@ -140,7 +148,7 @@ export function useTimelineDrag({
           dueDate: newDue
         });
         setActionFeedback({
-          message: `Fecha límite actualizada: ${formatDisplayDate(newDue)}`,
+          message: t('roadmap.dueDateUpdated', { due: formatDisplayDate(newDue) }),
           type: 'success'
         });
       }
@@ -152,7 +160,7 @@ export function useTimelineDrag({
           startDate: newStart
         });
         setActionFeedback({
-          message: `Fecha de inicio actualizada: ${formatDisplayDate(newStart)}`,
+          message: t('roadmap.startDateUpdated', { start: formatDisplayDate(newStart) }),
           type: 'success'
         });
       }

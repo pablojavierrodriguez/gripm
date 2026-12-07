@@ -36,6 +36,40 @@ interface TimelineCanvasProps {
   onPointerUp: (e: React.PointerEvent<HTMLDivElement>) => void;
 }
 
+function resolveDraggedGeometry(
+  coords: ItemCoordinates,
+  isDragging: boolean,
+  dragState: DragState | null
+): { leftPx: number; widthPx: number } {
+  if (!isDragging || !dragState) {
+    return { leftPx: coords.leftPx, widthPx: coords.widthPx };
+  }
+  if (dragState.mode === 'move') {
+    return { leftPx: coords.leftPx + dragState.deltaX, widthPx: coords.widthPx };
+  }
+  if (dragState.mode === 'resize-end') {
+    return { leftPx: coords.leftPx, widthPx: Math.max(32, coords.widthPx + dragState.deltaX) };
+  }
+  const clampedDelta = Math.min(dragState.deltaX, coords.widthPx - 32);
+  return {
+    leftPx: coords.leftPx + clampedDelta,
+    widthPx: coords.widthPx - clampedDelta
+  };
+}
+
+function formatDragPreviewDates(
+  range: ResolvedDateRange,
+  dragState: DragState,
+  pxPerDay: number
+): string {
+  const deltaDays = Math.round(dragState.deltaX / Math.max(1, pxPerDay));
+  const nextStart =
+    dragState.mode === 'resize-end' ? range.startDate : addDays(range.startDate, deltaDays);
+  const nextDue =
+    dragState.mode === 'resize-start' ? range.dueDate : addDays(range.dueDate, deltaDays);
+  return `${formatDisplayDate(nextStart)} - ${formatDisplayDate(nextDue)}`;
+}
+
 export const TimelineCanvas: React.FC<TimelineCanvasProps> = ({
   canvasScrollRef,
   totalGridWidthPx,
@@ -75,13 +109,13 @@ export const TimelineCanvas: React.FC<TimelineCanvasProps> = ({
                   isDragTarget ? 'bg-indigo-500/15 border-indigo-500/40' : ''
                 }`}
               >
-                <div className="flex items-center gap-1.5">
+                <div className="flex items-center gap-1.5 min-w-0">
                   <span className="text-xs font-bold text-slate-700 dark:text-slate-200 truncate">
                     {col.label}
                   </span>
                   {'status' in col && col.status && (
                     <span
-                      className={`px-1.5 py-0.5 rounded text-xs font-mono uppercase font-bold ${
+                      className={`px-1.5 py-0.5 rounded text-xs font-mono uppercase font-bold shrink-0 ${
                         col.status === 'active'
                           ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30'
                           : col.status === 'completed'
@@ -140,7 +174,7 @@ export const TimelineCanvas: React.FC<TimelineCanvasProps> = ({
           {/* Timeline Rows */}
           {hierarchyRows.map((row) => {
             const isExpanded = Boolean(expandedEpics[row.item.id]);
-            const epicCoords = calculateItemCoordinates(
+            const topCoords = calculateItemCoordinates(
               scale,
               sortedSprints,
               minGlobalDate,
@@ -150,37 +184,48 @@ export const TimelineCanvas: React.FC<TimelineCanvasProps> = ({
               row.isEpic,
               row.children
             );
-            const isDraggingEpic = dragState?.itemId === row.item.id;
-
-            const currentEpicLeft = isDraggingEpic
-              ? epicCoords.leftPx + (dragState?.mode === 'move' ? dragState.deltaX : 0)
-              : epicCoords.leftPx;
-            const currentEpicWidth = isDraggingEpic && dragState?.mode === 'resize-end'
-              ? Math.max(32, epicCoords.widthPx + dragState.deltaX)
-              : epicCoords.widthPx;
+            const isDraggingTop = dragState?.itemId === row.item.id;
+            const { leftPx: currentTopLeft, widthPx: currentTopWidth } = resolveDraggedGeometry(
+              topCoords,
+              isDraggingTop,
+              dragState
+            );
+            const canResizeTop = !row.isEpic && scale !== 'sprints';
+            const showTopCode = Boolean(row.item.code && !row.isVirtualGroup);
 
             return (
               <React.Fragment key={row.item.id}>
-                {/* Epic / Parent Bar */}
                 <div className="h-11 relative flex items-center px-1">
                   <div
                     style={{
-                      left: `${currentEpicLeft}px`,
-                      width: `${currentEpicWidth}px`
+                      left: `${currentTopLeft}px`,
+                      width: `${currentTopWidth}px`
                     }}
-                    onPointerDown={(e) => onPointerDown(e, row.item, row.range, epicCoords, 'move')}
-                    title={`${row.item.code}: ${row.item.title} (${row.range.startDate} al ${row.range.dueDate})`}
+                    onPointerDown={(e) => onPointerDown(e, row.item, row.range, topCoords, 'move')}
+                    title={`${row.item.code ? `${row.item.code}: ` : ''}${row.item.title} (${row.range.startDate} - ${row.range.dueDate})${
+                      !row.isEpic && row.range.isInherited && row.range.inheritedFrom
+                        ? ` [${row.range.inheritedFrom}]`
+                        : ''
+                    }`}
                     className={`absolute h-7 rounded-lg shadow-sm border flex items-center justify-between min-w-0 p-1 px-2.5 cursor-grab active:cursor-grabbing transition-shadow group ${
-                      isDraggingEpic ? 'shadow-xl ring-2 ring-indigo-500/80 z-30 scale-[1.01]' : ''
+                      isDraggingTop ? 'shadow-xl ring-2 ring-indigo-500/80 z-30 scale-[1.01]' : ''
                     } ${
                       row.isEpic
                         ? row.isContextParent
                           ? 'bg-purple-600/50 border-purple-400/50 text-white/90 border-dashed'
                           : 'bg-purple-600/95 border-purple-500 text-white'
-                        : getStatusColor(row.item.status)
+                        : `${getStatusColor(row.item.status)} ${
+                            row.range.isInherited ? 'opacity-90 border-dashed' : ''
+                          } ${topCoords.isUnassignedSprint ? 'ring-1 ring-amber-400/50' : ''}`
                     }`}
                   >
-                    {/* Progress Fill Indicator for Epics */}
+                    {canResizeTop && (
+                      <div
+                        onPointerDown={(e) => onPointerDown(e, row.item, row.range, topCoords, 'resize-start')}
+                        className="absolute left-0 top-0 bottom-0 w-2 cursor-w-resize hover:bg-white/30 rounded-l-lg transition-colors z-20"
+                      />
+                    )}
+
                     {row.isEpic && (
                       <div
                         style={{ width: `${row.progressPercent}%` }}
@@ -188,32 +233,57 @@ export const TimelineCanvas: React.FC<TimelineCanvasProps> = ({
                       />
                     )}
 
-                    <div className="flex items-center gap-1.5 truncate relative z-10 mr-2">
-                      <span className="text-xs font-mono font-bold opacity-80 uppercase shrink-0">
-                        {row.item.code}
-                      </span>
-                      <span className="text-xs font-medium truncate">
+                    <div className="flex items-center gap-1.5 min-w-0 flex-1 relative z-10 mr-2">
+                      {showTopCode && (
+                        <span
+                          className="text-xs font-mono font-bold opacity-80 uppercase shrink-0 max-w-[96px] truncate"
+                          title={row.item.code}
+                        >
+                          {row.item.code}
+                        </span>
+                      )}
+                      <span className="text-xs font-medium truncate min-w-0">
                         {row.item.title}
                       </span>
                     </div>
 
                     <div className="flex items-center gap-1.5 shrink-0 relative z-10">
-                      {row.progressPercent === 100 ? (
-                        <CheckCircle2 className="w-3.5 h-3.5 text-white opacity-90" />
+                      {row.isEpic ? (
+                        row.progressPercent === 100 ? (
+                          <CheckCircle2 className="w-3.5 h-3.5 text-white opacity-90" />
+                        ) : (
+                          <span className="text-xs font-mono tabular-nums font-bold opacity-90">
+                            {row.progressPercent}%
+                          </span>
+                        )
                       ) : (
-                        <span className="text-xs font-mono font-bold opacity-90">
-                          {row.progressPercent}%
-                        </span>
+                        <>
+                          {row.range.isInherited && row.range.inheritedFrom && (
+                            <span className="text-xs font-mono opacity-80 shrink-0">
+                              ~{row.range.inheritedFrom}
+                            </span>
+                          )}
+                          {topCoords.isUnassignedSprint && (
+                            <span className="text-xs font-mono bg-amber-500/20 px-1 rounded text-amber-200 shrink-0">
+                              {t('common.noSprint')}
+                            </span>
+                          )}
+                        </>
                       )}
                     </div>
 
-                    {/* Drag tooltip indicator */}
-                    {isDraggingEpic && (
+                    {canResizeTop && (
+                      <div
+                        onPointerDown={(e) => onPointerDown(e, row.item, row.range, topCoords, 'resize-end')}
+                        className="absolute right-0 top-0 bottom-0 w-2 cursor-e-resize hover:bg-white/30 rounded-r-lg transition-colors z-20"
+                      />
+                    )}
+
+                    {isDraggingTop && dragState && (
                       <div className="absolute -top-7 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded bg-slate-900 text-white text-xs font-mono shadow-md z-40 whitespace-nowrap pointer-events-none">
                         {scale === 'sprints' && dragState.targetSprintIndex !== undefined
-                          ? `Mover a: ${sortedSprints[dragState.targetSprintIndex]?.name || 'Sprint'}`
-                          : `${formatDisplayDate(addDays(row.range.startDate, Math.round(dragState.deltaX / pxPerDay)))} al ${formatDisplayDate(addDays(row.range.dueDate, Math.round(dragState.deltaX / pxPerDay)))}`
-                        }
+                          ? `${sortedSprints[dragState.targetSprintIndex]?.name || 'Sprint'}`
+                          : formatDragPreviewDates(row.range, dragState, pxPerDay)}
                       </div>
                     )}
                   </div>
@@ -232,13 +302,11 @@ export const TimelineCanvas: React.FC<TimelineCanvasProps> = ({
                   );
                   const isInherited = ch.range.isInherited;
                   const isDraggingChild = dragState?.itemId === ch.item.id;
-
-                  const currentChildLeft = isDraggingChild
-                    ? chCoords.leftPx + (dragState?.mode === 'move' ? dragState.deltaX : 0)
-                    : chCoords.leftPx;
-                  const currentChildWidth = isDraggingChild && dragState?.mode === 'resize-end'
-                    ? Math.max(32, chCoords.widthPx + dragState.deltaX)
-                    : chCoords.widthPx;
+                  const { leftPx: currentChildLeft, widthPx: currentChildWidth } = resolveDraggedGeometry(
+                    chCoords,
+                    isDraggingChild,
+                    dragState
+                  );
 
                   return (
                     <div key={ch.item.id} className="h-10 relative flex items-center px-1">
@@ -248,8 +316,8 @@ export const TimelineCanvas: React.FC<TimelineCanvasProps> = ({
                           width: `${currentChildWidth}px`
                         }}
                         onPointerDown={(e) => onPointerDown(e, ch.item, ch.range, chCoords, 'move')}
-                        title={`${ch.item.code}: ${ch.item.title} (${ch.range.startDate} al ${ch.range.dueDate})${
-                          isInherited ? ` [${ch.range.inheritedFrom}]` : ''
+                        title={`${ch.item.code}: ${ch.item.title} (${ch.range.startDate} - ${ch.range.dueDate})${
+                          isInherited && ch.range.inheritedFrom ? ` [${ch.range.inheritedFrom}]` : ''
                         }`}
                         className={`absolute h-6 rounded-md shadow-xs border flex items-center justify-between min-w-0 p-1 px-2 cursor-grab active:cursor-grabbing transition-shadow group ${
                           isDraggingChild ? 'shadow-xl ring-2 ring-indigo-500/80 z-30 scale-[1.01]' : ''
@@ -257,25 +325,28 @@ export const TimelineCanvas: React.FC<TimelineCanvasProps> = ({
                           isInherited ? 'opacity-90 border-dashed' : ''
                         } ${chCoords.isUnassignedSprint ? 'ring-1 ring-amber-400/50' : ''}`}
                       >
-                        {/* Resize handle left */}
                         {scale !== 'sprints' && (
                           <div
                             onPointerDown={(e) => onPointerDown(e, ch.item, ch.range, chCoords, 'resize-start')}
-                            className="absolute left-0 top-0 bottom-0 w-2 cursor-w-resize hover:bg-white/30 rounded-l-md transition-colors"
+                            className="absolute left-0 top-0 bottom-0 w-2 cursor-w-resize hover:bg-white/30 rounded-l-md transition-colors z-20"
                           />
                         )}
 
-                        <div className="flex items-center gap-1.5 truncate">
-                          <span className="text-xs font-mono opacity-80 shrink-0">
-                            {ch.item.code}
-                          </span>
-                          <span className="text-xs font-medium truncate">
+                        <div className="flex items-center gap-1.5 min-w-0 flex-1 mr-1">
+                          {ch.item.code && (
+                            <span
+                              className="text-xs font-mono opacity-80 shrink-0 max-w-[96px] truncate"
+                              title={ch.item.code}
+                            >
+                              {ch.item.code}
+                            </span>
+                          )}
+                          <span className="text-xs font-medium truncate min-w-0">
                             {ch.item.title}
                           </span>
                         </div>
 
-                        {/* Inherited badge or drag icon */}
-                        {isInherited && (
+                        {isInherited && ch.range.inheritedFrom && (
                           <span className="text-xs font-mono opacity-75 shrink-0 ml-1">
                             ~{ch.range.inheritedFrom}
                           </span>
@@ -283,32 +354,29 @@ export const TimelineCanvas: React.FC<TimelineCanvasProps> = ({
 
                         {chCoords.isUnassignedSprint && (
                           <span className="text-xs font-mono bg-amber-500/20 px-1 rounded text-amber-200 shrink-0 ml-1">
-                            Sin Sprint
+                            {t('common.noSprint')}
                           </span>
                         )}
 
-                        {/* Resize handle right */}
                         {scale !== 'sprints' && (
                           <div
                             onPointerDown={(e) => onPointerDown(e, ch.item, ch.range, chCoords, 'resize-end')}
-                            className="absolute right-0 top-0 bottom-0 w-2 cursor-e-resize hover:bg-white/30 rounded-r-md transition-colors"
+                            className="absolute right-0 top-0 bottom-0 w-2 cursor-e-resize hover:bg-white/30 rounded-r-md transition-colors z-20"
                           />
                         )}
 
-                        {/* Drag Tooltip */}
-                        {isDraggingChild && (
+                        {isDraggingChild && dragState && (
                           <div className="absolute -top-7 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded bg-slate-900 text-white text-xs font-mono shadow-md z-40 whitespace-nowrap pointer-events-none">
                             {scale === 'sprints' && dragState.targetSprintIndex !== undefined ? (
                               sortedSprints[dragState.targetSprintIndex]?.status === 'completed' ? (
-                                <span className="text-rose-300">⚠️ {sortedSprints[dragState.targetSprintIndex]?.name} (Cerrado)</span>
+                                <span className="text-rose-300">
+                                  {sortedSprints[dragState.targetSprintIndex]?.name}
+                                </span>
                               ) : (
-                                <span>🎯 Mover a: {sortedSprints[dragState.targetSprintIndex]?.name}</span>
+                                <span>{sortedSprints[dragState.targetSprintIndex]?.name}</span>
                               )
                             ) : (
-                              <span>
-                                {formatDisplayDate(addDays(ch.range.startDate, Math.round(dragState.deltaX / pxPerDay)))} al{' '}
-                                {formatDisplayDate(addDays(ch.range.dueDate, Math.round(dragState.deltaX / pxPerDay)))}
-                              </span>
+                              <span>{formatDragPreviewDates(ch.range, dragState, pxPerDay)}</span>
                             )}
                           </div>
                         )}

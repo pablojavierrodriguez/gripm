@@ -52,9 +52,9 @@ export function resolveTaskDates(
   if (item.startDate && item.dueDate) {
     const start = item.startDate.slice(0, 10);
     const due = item.dueDate.slice(0, 10);
-    if (start <= due) {
-      return { startDate: start, dueDate: due, isInherited: false };
-    }
+    return start <= due
+      ? { startDate: start, dueDate: due, isInherited: false }
+      : { startDate: due, dueDate: start, isInherited: false };
   }
 
   if (item.dueDate && !item.startDate) {
@@ -79,8 +79,8 @@ export function resolveTaskDates(
 
   // 2. Sprint inheritance
   const sprintName = item.sprint || item.targetSprint || (item.sprints && item.sprints.length > 0 ? item.sprints[item.sprints.length - 1] : undefined);
-  if (sprintName && sprintsMap.has(sprintName.toLowerCase())) {
-    const sp = sprintsMap.get(sprintName.toLowerCase());
+  if (sprintName && sprintsMap.has(sprintName.trim().toLowerCase())) {
+    const sp = sprintsMap.get(sprintName.trim().toLowerCase());
     if (sp?.startDate && sp?.endDate) {
       return {
         startDate: sp.startDate.slice(0, 10),
@@ -93,10 +93,14 @@ export function resolveTaskDates(
 
   // 3. Release inheritance
   const releaseVer = item.release || item.targetRelease || (item.releases && item.releases.length > 0 ? item.releases[item.releases.length - 1] : undefined);
-  if (releaseVer && releasesMap.has(releaseVer.toLowerCase())) {
-    const rel = releasesMap.get(releaseVer.toLowerCase());
+  if (releaseVer) {
+    const verKey = releaseVer.trim().toLowerCase();
+    const rel =
+      releasesMap.get(verKey) ||
+      releasesMap.get(verKey.replace(/^v/, '')) ||
+      releasesMap.get(`v${verKey}`);
     const targetDate = rel?.targetDate || rel?.date;
-    if (targetDate) {
+    if (rel && targetDate) {
       const due = targetDate.slice(0, 10);
       const start = addDays(due, -14);
       return {
@@ -108,14 +112,12 @@ export function resolveTaskDates(
     }
   }
 
-  // 4. Fallback: createdAt + 14 days
-  const created = item.createdAt ? item.createdAt.slice(0, 10) : new Date().toISOString().slice(0, 10);
-  const fallbackDue = addDays(created, 14);
+  // 4. Unscheduled (DEV-350 AC #4: never invent createdAt + 14d dates)
   return {
-    startDate: created,
-    dueDate: fallbackDue,
-    isInherited: true,
-    inheritedFrom: 'Creado'
+    startDate: '',
+    dueDate: '',
+    isInherited: false,
+    isUnscheduled: true
   };
 }
 
@@ -161,6 +163,7 @@ export function computeTimeLimitsAndColumns(
   let maxD = '0000-01-01';
 
   const checkDate = (d: string) => {
+    if (!d || d.length < 10) return;
     if (d < minD) minD = d;
     if (d > maxD) maxD = d;
   };
@@ -344,6 +347,10 @@ export function calculateItemCoordinates(
       widthPx: Math.max(60, colWidth - 16),
       isUnassignedSprint: true
     };
+  }
+
+  if (!range.startDate || !range.dueDate) {
+    return { leftPx: 0, widthPx: 32 };
   }
 
   const minMs = new Date(minGlobalDate).getTime();

@@ -16,10 +16,12 @@ export interface TimelineViewProps {
 export type TimeScale = 'quarters' | 'months' | 'sprints';
 
 export interface ResolvedDateRange {
-  startDate: string; // YYYY-MM-DD
-  dueDate: string;   // YYYY-MM-DD
+  startDate: string; // YYYY-MM-DD (or '' when isUnscheduled)
+  dueDate: string;   // YYYY-MM-DD (or '' when isUnscheduled)
   isInherited: boolean;
   inheritedFrom?: string;
+  isUnscheduled?: boolean;
+  hasDerivedChildDates?: boolean;
 }
 
 export interface TimelineRow {
@@ -29,6 +31,7 @@ export interface TimelineRow {
   children?: TimelineRow[];
   progressPercent: number;
   isContextParent?: boolean;
+  isVirtualGroup?: boolean;
 }
 
 export interface DragState {
