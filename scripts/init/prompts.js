@@ -213,29 +213,30 @@ export async function promptSpeed(rl, isEn = true) {
 }
 
 /**
- * Prompt for preset selection in Quick Mode with smart recommendation support (DEV-354).
+ * Prompt for preset selection (DEV-354 / DEV-398): 2 clear presets from second 1.
+ * All modules remain toggleable anytime in Settings > Modules & Add-ons.
  */
-export async function promptPreset(rl, isEn = true, recommendedPreset = 'minimal') {
-  const isFullRecommended = recommendedPreset === 'full';
-  const defaultOption = isFullRecommended ? '2' : '1';
-  const recBadge1 = !isFullRecommended ? (isEn ? ' [Recommended]' : ' [Recomendado]') : '';
-  const recBadge2 = isFullRecommended ? (isEn ? ' [Recommended]' : ' [Recomendado]') : '';
+export async function promptPreset(rl, isEn = true, recommendedPreset = 'solo') {
+  const isHybridRecommended = recommendedPreset === 'hybrid' || recommendedPreset === 'full';
+  const defaultOption = isHybridRecommended ? '2' : '1';
+  const recBadge1 = !isHybridRecommended ? (isEn ? ' [Recommended]' : ' [Recomendado]') : '';
+  const recBadge2 = isHybridRecommended ? (isEn ? ' [Recommended]' : ' [Recomendado]') : '';
 
   const promptText = isEn
-    ? '\n  4.1 Select Preset:\n' +
-      `      [1] Minimalist AI-First (Pure Kanban, no timeboxes, skill & clean backlog)${recBadge1}\n` +
-      `      [2] Batteries Included (Full Scrum with Sprints, Releases, Timeline & Metrics)${recBadge2}\n` +
-      `      Select option [${defaultOption}]: `
-    : '\n  4.1 Seleccionar Preset:\n' +
-      `      [1] Minimalista AI-First (Kanban puro, sin timeboxes, skill y backlog limpio)${recBadge1}\n` +
-      `      [2] Baterías Incluidas (Scrum completo con Sprints, Releases, Timeline y Métricas)${recBadge2}\n` +
-      `      Selecciona opción [${defaultOption}]: `;
+    ? '\n  4. Select Preset (all modules can be toggled anytime in Settings):\n' +
+      `     [1] Solo / Minimal (Kanban + MCP + mechanical gates)${recBadge1}\n` +
+      `     [2] Hybrid Team / Agile (Adds Sprints/Cycles, Releases, Changelog, Timeline & AGENTS.md)${recBadge2}\n` +
+      `     Select option [${defaultOption}]: `
+    : '\n  4. Seleccionar Preset (todos los módulos se ajustan en cualquier momento en Settings):\n' +
+      `     [1] Solo / Minimal (Kanban + MCP + gates mecánicos)${recBadge1}\n` +
+      `     [2] Hybrid Team / Agile (Suma Sprints/Cycles, Releases, Changelog, Timeline y AGENTS.md)${recBadge2}\n` +
+      `     Selecciona opción [${defaultOption}]: `;
 
   const answer = await rl.question(promptText);
-  const trimmed = answer.trim();
-  if (trimmed === '1') return 'minimal';
-  if (trimmed === '2') return 'full';
-  return defaultOption === '2' ? 'full' : 'minimal';
+  const trimmed = answer.trim().toLowerCase();
+  if (trimmed === '1' || trimmed === 'solo' || trimmed === 'minimal') return 'solo';
+  if (trimmed === '2' || trimmed === 'hybrid' || trimmed === 'full') return 'hybrid';
+  return defaultOption === '2' ? 'hybrid' : 'solo';
 }
 
 /**
@@ -326,9 +327,9 @@ export function printDiagnosticSnapshot(report, { hasTypeScript, recommendedProf
   const criticalLoc = report?.loc?.violations?.filter(v => v.status === 'error' || v.lines >= 1000)?.length ?? 0;
   const suppressions = report?.summary?.suppressionsCount ?? 0;
   const todosCount = report?.summary?.todosCount ?? 0;
-  const recText = recommendedProfile === 'full'
-    ? (isEn ? 'Batteries-Included (Scrum / Sprints)' : 'Baterías Incluidas (Scrum / Sprints)')
-    : (isEn ? 'Minimalist AI-First (Kanban)' : 'Minimalista AI-First (Kanban)');
+  const recText = (recommendedProfile === 'hybrid' || recommendedProfile === 'full')
+    ? (isEn ? 'Hybrid Team / Agile (Sprints + Releases)' : 'Hybrid Team / Agile (Sprints + Releases)')
+    : (isEn ? 'Solo / Minimal (Kanban + MCP)' : 'Solo / Minimal (Kanban + MCP)');
 
   console.log(`  ${c.bold(isEn ? 'Codebase Health & Diagnostic Snapshot:' : 'Radiografía Inicial y Diagnóstico del Repositorio:')}`);
   console.log('  ┌──────────────────────────────────────────────────────────────────┐');

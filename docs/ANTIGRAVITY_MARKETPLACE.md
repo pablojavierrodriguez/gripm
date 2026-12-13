@@ -8,10 +8,7 @@ This document tracks the Antigravity Marketplace submission package and validati
 
 - `plugin.json` - Plugin manifest (`name: "gripm"`, `version` synced with `package.json`, `assets/logo.svg`, 3 `suggestedPrompts`).
 - `mcp_config.json` - Bundled MCP server (`mcpServers.board` running `node ${PLUGIN_ROOT}/bin/gripm-mcp.js`).
-- `hooks.json` - Root lifecycle hooks (`gripm-board-session` and `gripm-board-status-guard`), both with `"enabled": false` by default.
-- `scripts/hooks/session-start.mjs` - Portable `SessionStart` handler (silent no-op outside Gripm repos; 1-line summary when `backlog/tasks/` or `.gripm/backlog.json` exists).
-- `scripts/hooks/pre-tool-use.mjs` - Portable `PreToolUse` handler (returns `force_ask` when promoting tasks to `done` outside release context).
-- `skills/gripm/SKILL.md` - Canonical Gripm skill synced from `.agents/skills/gripm/SKILL.md` (progressive disclosure; no `rules/AGENTS.md` is shipped so global rules never collide with repository `AGENTS.md` files).
+- `skills/gripm/SKILL.md` - Canonical Gripm skill synced from `.agents/skills/gripm/SKILL.md` (progressive disclosure; no `rules/AGENTS.md` and no passive `hooks.json` are shipped so global rules never collide with repository files and guardrails live in the MCP server and CLI gates).
 - `assets/logo.svg` - Square SVG logo (>= 128x128 viewBox).
 
 ## 2. Global Antigravity Plugin vs. Per-Repo `gripm --init`
@@ -19,12 +16,9 @@ This document tracks the Antigravity Marketplace submission package and validati
 - **Global Antigravity Plugin (`agy plugin install`)**: Registers `gripm-mcp`, the embedded MCP App board, and `skills/gripm/SKILL.md` globally across all Antigravity workspaces with zero `rules/AGENTS.md` injection. Non-Gripm repositories incur zero global rule overhead.
 - **Per-Repo `gripm --init`**: Bootstraps `.gripm/config.json`, `backlog/tasks/`, package scripts, and optional `@gripm/playbook` `AGENTS.md` governance inside a specific repository. Both mechanisms coexist cleanly without duplicating or overriding `AGENTS.md` rules.
 
-## 3. Opt-In Lifecycle Hooks
+## 3. Mechanical Guardrails (Zero Passive Hooks)
 
-Both hook groups in `hooks.json` ship disabled (`"enabled": false`) so zero hooks execute without explicit user opt-in:
-
-1. **`gripm-board-session` (`SessionStart`)**: Injects a single concise backlog summary line when the active workspace contains `backlog/tasks/` or `.gripm/backlog.json`. Outputs `{}` in all other repositories.
-2. **`gripm-board-status-guard` (`PreToolUse`)**: Matches `gripm_update_task` and `gripm_bulk_update_tasks`. Prompts the user via `{"decision": "force_ask", ...}` if an agent attempts `status: "done"` outside a release context, while allowing `draft -> doing -> review -> ready` transitions without friction.
+All delivery guardrails (acceptance criteria checks, `verifyCommand` execution, and deterministic status vocabulary) are enforced directly inside `gripm-mcp` and the CLI gates rather than via disabled lifecycle hooks. No `hooks.json` is shipped.
 
 ## 4. Pre-Submission Validation Checklist
 
@@ -59,8 +53,7 @@ Este documento registra el paquete de distribucion y la lista de verificacion pa
 
 - `plugin.json` - Manifiesto del plugin (`name: "gripm"`, `version` sincronizada con `package.json`, `assets/logo.svg`, 3 `suggestedPrompts`).
 - `mcp_config.json` - Servidor MCP embebido (`mcpServers.board` ejecutando `node ${PLUGIN_ROOT}/bin/gripm-mcp.js`).
-- `hooks.json` - Hooks de ciclo de vida en la raiz (`gripm-board-session` y `gripm-board-status-guard`), ambos con `"enabled": false` por defecto.
-- `skills/gripm/SKILL.md` - Skill canonica sincronizada desde `.agents/skills/gripm/SKILL.md` por progressive disclosure (sin `rules/AGENTS.md` para evitar colisiones con el `AGENTS.md` de cada repositorio).
+- `skills/gripm/SKILL.md` - Skill canonica sincronizada desde `.agents/skills/gripm/SKILL.md` por progressive disclosure (sin `rules/AGENTS.md` ni `hooks.json` pasivo; los guardrails viven en `gripm-mcp` y los gates CLI).
 - `assets/logo.svg` - Logo SVG cuadrado (`viewBox >= 128x128`).
 
 ## 2. Coexistencia: Plugin Global de Antigravity vs. `gripm --init` por Repositorio

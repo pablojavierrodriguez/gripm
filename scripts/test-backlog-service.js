@@ -185,10 +185,14 @@ try {
     acceptanceCriteria: [{ index: 1, text: 'Pendiente', checked: false }]
   });
 
+  const tsFlags = process.features?.typescript
+    ? ['--experimental-strip-types']
+    : process.execArgv.filter((flag, idx, arr) => flag === '--loader' || arr[idx - 1] === '--loader');
+
   // Ejecutar CLI sin --force esperando fallo
   const cliResFail = spawnSync(
     process.execPath,
-    ['--experimental-strip-types', cliPath, '--update-status', 'ready', '--id', 'DEV-003'],
+    [...tsFlags, cliPath, '--update-status', 'ready', '--id', 'DEV-003'],
     { cwd: tmpDir, encoding: 'utf8' }
   );
   assert.notStrictEqual(cliResFail.status, 0, 'CLI --update-status sin --force debe fallar ante ACs incompletos');
@@ -198,7 +202,7 @@ try {
   // Ejecutar CLI con --force esperando éxito
   const cliResSuccess = spawnSync(
     process.execPath,
-    ['--experimental-strip-types', cliPath, '--update-status', 'ready', '--id', 'DEV-003', '--force'],
+    [...tsFlags, cliPath, '--update-status', 'ready', '--id', 'DEV-003', '--force'],
     { cwd: tmpDir, encoding: 'utf8' }
   );
   assert.strictEqual(cliResSuccess.status, 0, 'CLI con --force debe salir con código 0');
@@ -247,10 +251,10 @@ try {
   assert.ok(!exportedRes.content.includes('DEV-003'), 'exportBacklogMd NO debe contener tareas borradas');
 
   // 7.5 CLI list la excluye
-  const cliListOutput = execSync(`node --experimental-strip-types "${cliPath}" list`, {
+  const cliListOutput = spawnSync(process.execPath, [...tsFlags, cliPath, 'list'], {
     cwd: tmpDir,
     encoding: 'utf8'
-  });
+  }).stdout || '';
   assert.ok(!cliListOutput.includes('[DEV-003]'), 'CLI list no debe mostrar tareas borradas');
 
   // 7.6 restoreTask la restaura

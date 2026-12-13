@@ -18,93 +18,107 @@ function findPackageRoot(startDir) {
 
 const PKG_ROOT = findPackageRoot(__dirname);
 
-export const PRESETS = {
-  minimal: {
-    id: 'minimal',
-    nameEn: 'Minimalist AI-First',
-    nameEs: 'Minimalista AI-First',
-    descriptionEn: 'Pure Kanban, no timeboxes or ceremonies, agent skill & clean backlog',
-    descriptionEs: 'Kanban puro, sin timeboxes ni ceremonias, skill de agente y backlog limpio',
-    methodology: 'kanban',
-    defaultView: 'kanban',
-    mode: 'single',
-    modules: {
-      sprint: false,
-      release: true,
-      timeline: false,
-      metrics: false,
-      calendar: false
-    },
-    enabledTabs: {
-      kanban: true,
-      sprint: false,
-      release: true,
-      timeline: false,
-      metrics: false
-    },
-    kanban: {
-      showIdeasByDefault: false,
-      showDoneHistoryByDefault: false,
-      wipLimits: {
-        'col-doing': 0,
-        'col-review': 0,
-        'col-ready': 0
-      }
-    },
-    estimation: {
-      enabled: false,
-      method: 'fibonacci'
-    },
-    assets: {
-      skill: true,
-      agentsMd: false,
-      packageJson: true,
-      gitignore: true
+const SOLO_PRESET = {
+  id: 'solo',
+  nameEn: 'Solo / Minimal',
+  nameEs: 'Solo / Minimal',
+  descriptionEn: 'Kanban + MCP + mechanical gates (all add-ons toggleable anytime in Settings)',
+  descriptionEs: 'Kanban + MCP + gates mecánicos (todos los add-ons activables en Settings)',
+  methodology: 'kanban',
+  defaultView: 'kanban',
+  mode: 'single',
+  modules: {
+    sprint: false,
+    release: false,
+    timeline: false,
+    metrics: false,
+    calendar: false
+  },
+  enabledTabs: {
+    kanban: true,
+    sprint: false,
+    release: false,
+    timeline: false,
+    metrics: false
+  },
+  kanban: {
+    showIdeasByDefault: false,
+    showDoneHistoryByDefault: false,
+    wipLimits: {
+      'col-doing': 0,
+      'col-review': 0,
+      'col-ready': 0
     }
   },
-  full: {
-    id: 'full',
-    nameEn: 'Batteries Included',
-    nameEs: 'Baterias Incluidas',
-    descriptionEn: 'Full Scrum with Sprints, Releases, Timeline, Metrics and AGENTS.md',
-    descriptionEs: 'Scrum completo con Sprints, Releases, Timeline, Metricas y AGENTS.md',
-    methodology: 'scrum',
-    defaultView: 'kanban',
-    mode: 'single',
-    modules: {
-      sprint: true,
-      release: true,
-      timeline: true,
-      metrics: true,
-      calendar: true
-    },
-    enabledTabs: {
-      kanban: true,
-      sprint: true,
-      release: true,
-      timeline: true,
-      metrics: true
-    },
-    kanban: {
-      showIdeasByDefault: true,
-      showDoneHistoryByDefault: false,
-      wipLimits: {
-        'col-doing': 0,
-        'col-review': 0,
-        'col-ready': 0
-      }
-    },
-    estimation: {
-      enabled: true,
-      method: 'fibonacci'
-    },
-    assets: {
-      skill: true,
-      agentsMd: true,
-      packageJson: true,
-      gitignore: true
-    }
+  estimation: {
+    enabled: false,
+    method: 'fibonacci'
+  },
+  assets: {
+    skill: true,
+    agentsMd: false,
+    packageJson: true,
+    gitignore: true
   }
+};
+
+const HYBRID_PRESET = {
+  id: 'hybrid',
+  nameEn: 'Hybrid Team / Agile',
+  nameEs: 'Hybrid Team / Agile',
+  descriptionEn: 'Adds Sprints/Cycles, Releases, Changelog, Timeline, Metrics & AGENTS.md governance',
+  descriptionEs: 'Suma Sprints/Cycles, Releases, Changelog, Timeline, Métricas y gobernanza AGENTS.md',
+  methodology: 'scrum',
+  defaultView: 'kanban',
+  mode: 'single',
+  modules: {
+    sprint: true,
+    release: true,
+    timeline: true,
+    metrics: true,
+    calendar: true
+  },
+  enabledTabs: {
+    kanban: true,
+    sprint: true,
+    release: true,
+    timeline: true,
+    metrics: true
+  },
+  kanban: {
+    showIdeasByDefault: true,
+    showDoneHistoryByDefault: false,
+    wipLimits: {
+      'col-doing': 0,
+      'col-review': 0,
+      'col-ready': 0
+    }
+  },
+  estimation: {
+    enabled: true,
+    method: 'fibonacci'
+  },
+  assets: {
+    skill: true,
+    agentsMd: true,
+    packageJson: true,
+    gitignore: true
+  }
+};
+
+export function normalizePresetId(raw) {
+  const val = String(raw || '').trim().toLowerCase();
+  if (val === 'hybrid' || val === 'full' || val === 'team' || val === 'agile') return 'hybrid';
+  if (val === 'solo' || val === 'minimal') return 'solo';
+  return null;
+}
+
+export const PRESETS = {
+  solo: SOLO_PRESET,
+  hybrid: HYBRID_PRESET,
+  // Backward-compatible aliases (DEV-398)
+  minimal: SOLO_PRESET,
+  full: HYBRID_PRESET
 };
 
 export const COCKPIT_MODULES = [

@@ -5,7 +5,7 @@
 <h1 align="center">gripm</h1>
 
 <p align="center">
-  <strong>A sovereign, local-first Agile & Product Management Cockpit for developers and AI pair programmers.</strong>
+  <strong>The Verified Delivery Cockpit for Tech Leads & AI Builders - local-first Git backlog, embedded MCP App, and mechanical quality gates.</strong>
 </p>
 
 <p align="center">
@@ -29,7 +29,7 @@
   <img src="docs/screenshots/01-kanban-dark.png" alt="Gripm Board Kanban view in dark mode" width="100%" />
 </p>
 
-> **Your roadmap should live alongside your code, not on third-party servers.** Gripm is a local workspace for tracking backlog items, iterative planning, and software releases. It provides developers and autonomous AI agents (Cursor, Claude Code, Antigravity) with structured specifications, acceptance criteria gates, and offline speed.
+> **Agents ship to `ready`; humans ship to `done`.** The bottleneck in AI-assisted engineering is no longer writing code - it is trusting what 1 or more autonomous agents built without reading thousands of lines of diff blind. Gripm keeps your backlog versioned alongside your code in Git, connects directly to your AI agents (Cursor, Claude Code, Antigravity) over native MCP, and enforces mechanical verification gates before anything ships.
 
 ---
 
@@ -47,11 +47,19 @@ Static `TODO.md` files fail as projects expand, while cloud issue trackers lock 
 
 ---
 
-## Quickstart
+## Quickstart (60-Second Wedge)
 
 Requires Node.js 20.0.0 (LTS) or later.
 
-### 1. Initialize your project
+### 1. Audit your repo in seconds (zero install)
+
+Scan any repository for hidden `@ts-ignore` suppressions, files over 1000 LOC, and technical debt before opening a board:
+
+```bash
+npx @gripm/board audit
+```
+
+### 2. Initialize your project with 2 clear presets
 
 Run inside your repository:
 
@@ -59,21 +67,17 @@ Run inside your repository:
 npx @gripm/board --init
 ```
 
-The onboarding wizard prompts for your preferred language (`en` or `es`), adoption profile (`Minimalist AI-First`, `Batteries-Included`, or `Custom`), and optionally links [Gripm Playbook](https://github.com/pablojavierrodriguez/gripm-playbook) team roles. It configures `.gripm/config.json`, bootstraps `backlog/tasks/`, installs the agent skill (`.agents/skills/gripm/`), and adds `"board"` and `"mcp"` scripts to your `package.json`.
+Pick the preset that fits your workflow from second 1 - every module can be toggled anytime in **Settings > Modules & Add-ons**:
+- **`Solo / Minimal` (`--solo`, alias `--minimal`):** Kanban + MCP + mechanical quality gates. Zero ceremony, zero timeboxes.
+- **`Hybrid Team / Agile` (`--hybrid`, alias `--full`):** Adds Sprints/Cycles, Releases, Changelog, Timeline, Metrics, Estimation, and `AGENTS.md` governance.
 
 *Non-interactive initialization for CI or scripts:*
 ```bash
-npx @gripm/board --init -y
+npx @gripm/board --init --solo -y
+npx @gripm/board --init --hybrid --with-playbook -y
 ```
 
-To initialize Board and Playbook together without another wizard:
-```bash
-npx @gripm/board --init --with-playbook --full --yes
-```
-
-Playbook selections can be overridden with `--playbook-harness <id>` (repeatable), `--playbook-skills`, `--playbook-rules`, `--playbook-scripts`, `--playbook-docs`, `--playbook-preset`, and `--playbook-automation`. List options accept comma-separated values, `all`, or `none`; `--scripts` remains the Board package-script option.
-
-### 2. Launch the visual board
+### 3. Launch the visual cockpit
 
 ```bash
 npx @gripm/board
@@ -86,7 +90,7 @@ npm run board
 The cockpit starts on `http://localhost:4100` and opens automatically in your browser.
 
 > [!TIP]
-> Install globally with `npm install -g @gripm/board` to use the direct commands `gripm`, `gripm add`, and `gripm-mcp`.
+> Install globally with `npm install -g @gripm/board` to use the direct commands `gripm`, `gripm add`, `gripm audit`, `gripm export`, and `gripm-mcp`.
 
 ---
 
@@ -98,7 +102,7 @@ Gripm provides a built-in **Model Context Protocol (MCP)** server over `stdio` (
 
 #### Antigravity (1-Step Native Plugin)
 
-Install the bundled Antigravity plugin (includes `gripm-mcp`, embedded MCP App board, `skills/gripm/SKILL.md` progressive disclosure, and opt-in hooks with zero `npx` cold-start):
+Install the bundled Antigravity plugin (includes `gripm-mcp`, embedded MCP App board, and `skills/gripm/SKILL.md` progressive disclosure with zero `npx` cold-start):
 
 ```bash
 agy plugin install https://github.com/pablojavierrodriguez/gripm
@@ -169,11 +173,12 @@ Choose how to persist your project without external databases:
 - **Single JSON File (`json`):** Compact storage at `.gripm/backlog.json`.
 - **Bidirectional Conversion:** Switch formats at any time from project settings with a single click.
 
-### Modular Agile Workflow
-Enable or disable tabs according to your team's cadence under **Settings > Modules & Add-ons** or in `.gripm/config.json`:
-- **Kanban Core:** Continuous flow, custom columns, WIP limits, and instant filtering.
-- **Sprints:** Optional timeboxed planning for iterative Scrum teams.
-- **Releases:** Package delivered value (`ready`) into semantic versions and generate `CHANGELOG.md` independently of sprints.
+### Hybrid Team & Corporate Add-ons (Opt-in)
+Start lean with `Solo / Minimal`, or enable team and corporate modules anytime under **Settings > Modules & Add-ons** (or via `--hybrid`):
+- **Sprints & Cycles:** Optional timeboxed planning for hybrid human + agent teams.
+- **Releases & Changelog:** Package verified `ready` items into SemVer releases and generate `CHANGELOG.md` independently of sprints.
+- **Multi-Project Hub & LAN Access (`--hub`, `--host 0.0.0.0`):** Manage multiple repositories from a single cockpit.
+- **Universal Offline Importer (`gripm import`):** Migrate existing Jira (JSON/CSV) or Linear (CSV) backlogs locally with zero cloud tokens.
 
 ### Concurrent Multi-Agent Isolation with Git Worktrees
 When running parallel autonomous agents or human developers, prevent dirty working tree collisions by checking out tasks in isolated worktrees:
@@ -191,8 +196,10 @@ Because Gripm stores items as independent Markdown files, merging branches back 
 | Command / Flag | Purpose |
 | :--- | :--- |
 | `gripm` | Starts the web cockpit on `http://localhost:4100` and launches the browser. |
-| `gripm --init` | Interactive onboarding wizard (creates `.gripm/`, `backlog/tasks/`, skill, and scripts). |
+| `gripm --init [--solo\|--hybrid]` | Onboarding wizard with 2 presets (`Solo / Minimal` or `Hybrid Team / Agile`). |
 | `gripm add "<title>" [options]` | Quick task capture from the terminal (`--priority`, `--type`, `--due`, `--labels`). |
+| `gripm export [options]` | Generates a consolidated `BACKLOG.md` report strictly on demand (`--out`, `--check`). |
+| `gripm audit [options]` | Static repository health, LOC budget, and suppression diagnostics. |
 | `gripm import --file <path>` | Universal offline importer for Jira (JSON/CSV), Linear (CSV), or generic CSV files. |
 | `gripm mcp` | Starts the `stdio` MCP server (identical to `gripm-mcp`). |
 | `gripm playbook sync` | Synchronizes role skills and agile methodology guides from Gripm Playbook into `.agents/`. |

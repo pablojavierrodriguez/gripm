@@ -19,6 +19,7 @@ import { findAvailablePort } from './portUtils.js';
 import { parsePlaybookCliOptions } from './init/playbookOptions.js';
 import { parseUniversalExport, formatTaskMarkdown } from '../src/utils/universalImporter.ts';
 import { runAddCommand, printAddHelp } from './cliAdd.ts';
+import { runExportCommand, printExportHelp } from './cliExport.ts';
 import { runCli as runAuditCli } from '@gripm/playbook/audit-engine';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -96,6 +97,7 @@ function printMainHelp() {
 
   Comandos:
     gripm add "<título>" [opciones] Captura rápida de tareas sin abrir el navegador
+    gripm export [opciones]        Genera BACKLOG.md consolidado bajo demanda (--out, --check)
     gripm audit [opciones]         Auditoría estática de salud, límites LOC y calidad del código
     gripm mcp                      Inicia el servidor MCP sobre stdio para agentes de IA
     gripm playbook sync            Sincroniza materiales de Gripm Playbook en el proyecto actual
@@ -112,9 +114,10 @@ function printMainHelp() {
 
   Opciones de Inicialización y Gestión:
     --init                         Configura Gripm Board en el proyecto actual
-    --minimal                      Inicialización ultraligera AI-First (Kanban puro, sin ceremonias)
-    --full                         Inicialización con baterías incluidas (Scrum, Sprints, gobernanza)
-    --language, --lang <es|en>     Idioma del proyecto para scaffolding y plantillas (por defecto: es)
+    --solo, --minimal              Preset Solo / Minimal (Kanban + MCP + gates mecánicos)
+    --hybrid, --full               Preset Hybrid Team / Agile (Sprints, Releases, Changelog, AGENTS.md)
+    --preset <solo|hybrid>         Selecciona preset explícitamente (aliases: minimal, full)
+    --language, --lang <es|en>     Idioma del proyecto para scaffolding y plantillas (por defecto: en)
     --with-playbook, --playbook    Instala también Gripm Playbook (@gripm/playbook) con roles de agentes
     --no-playbook                  Omite la instalación de Gripm Playbook (deja el repositorio limpio)
     --playbook-harness <id>        Harness de Playbook; repetible
@@ -230,6 +233,8 @@ async function main() {
     '--playbook-scripts', '--playbook-docs', '--playbook-preset',
     '--playbook-automation',
     '--format',
+    '--out', '-o',
+    '--preset',
     '--max', '--max-lines',
     '--warn', '--warn-lines',
     '--exclude'
@@ -247,7 +252,7 @@ async function main() {
   }
 
   const command = nonFlagArgs[0];
-  if (command && !['mcp', 'playbook', 'help', 'import', 'add', 'audit'].includes(command)) {
+  if (command && !['mcp', 'playbook', 'help', 'import', 'add', 'audit', 'export'].includes(command)) {
     console.error(`Comando desconocido: "${command}". Ejecuta "gripm --help" para ver los comandos disponibles.`);
     process.exitCode = 1;
     return;
@@ -262,6 +267,10 @@ async function main() {
     }
     if (sub === 'add') {
       printAddHelp();
+      process.exit(0);
+    }
+    if (sub === 'export') {
+      printExportHelp();
       process.exit(0);
     }
     if (sub === 'mcp') {
@@ -298,6 +307,16 @@ async function main() {
       process.exit(0);
     }
     await runAddCommand(args);
+    return;
+  }
+
+  // DEV-397: Handle 'export' subcommand (on-demand BACKLOG.md generation)
+  if (command === 'export') {
+    if (hasHelpFlag(args)) {
+      printExportHelp();
+      process.exit(0);
+    }
+    await runExportCommand(args);
     return;
   }
 
@@ -470,7 +489,7 @@ async function main() {
       console.log(`\n  ${c.green('✔')}  Simulación completada: ${importedCount} tareas listas para importar.`);
     } else {
       console.log(`\n  ${c.green('✔')}  ${importedCount} tareas importadas con éxito en backlog/tasks/`);
-      console.log(`  ${c.dim('Ejecuta "npm run backlog:sync" para consolidar BACKLOG.md.')}`);
+      console.log(`  ${c.dim('Ejecuta "gripm export" si necesitas generar un BACKLOG.md consolidado.')}`);
     }
     return;
   }
@@ -536,8 +555,10 @@ async function main() {
     const isSingleInit = args.includes('--single');
     const langIdx = args.findIndex(a => a === '--language' || a === '--lang');
     const cliLang = langIdx !== -1 && args[langIdx + 1] ? args[langIdx + 1].toLowerCase() : undefined;
-    const isMinimal = args.includes('--minimal');
-    const isFull = args.includes('--full');
+    const isSolo = args.includes('--solo') || args.includes('--minimal');
+    const isHybrid = args.includes('--hybrid') || args.includes('--full');
+    const presetIdx = args.findIndex(a => a === '--preset');
+    const cliPreset = presetIdx !== -1 && args[presetIdx + 1] ? args[presetIdx + 1].toLowerCase() : undefined;
     const isWithPlaybook = args.includes('--with-playbook') || args.includes('--playbook');
     const isNoPlaybook = args.includes('--no-playbook');
     const isNoBoard = args.includes('--no-board');
@@ -555,9 +576,12 @@ async function main() {
     
     const initResult = await runInitWizard(targetRepo, {
       yes: isYes,
-      minimal: isMinimal,
-      full: isFull,
-      profile: isMinimal ? 'minimal' : (isFull ? 'full' : undefined),
+      solo: isSolo,
+      hybrid: isHybrid,
+      minimal: isSolo,
+      full: isHybrid,
+      preset: cliPreset,
+      profile: cliPreset || (isSolo ? 'solo' : (isHybrid ? 'hybrid' : undefined)),
       mode: isHubInit ? 'multi' : (isSingleInit ? 'single' : cliInstMode),
       speedMode: cliSpeedMode,
       language: cliLang,

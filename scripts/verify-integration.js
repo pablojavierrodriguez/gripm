@@ -478,7 +478,7 @@ try {
       isInteractive: false,
       minimal: true
     });
-    assert.strictEqual(resMinimal.profile, 'minimal', 'Profile should be minimal');
+    assert.strictEqual(resMinimal.profile, 'solo', 'Profile --minimal alias should normalize to solo');
     assert.strictEqual(resMinimal.methodology, 'kanban', 'Methodology should be kanban');
     assert.strictEqual(resMinimal.enabledTabs.sprint, false, 'Sprint tab should be disabled');
     assert.strictEqual(resMinimal.enabledTabs.kanban, true, 'Kanban tab should be enabled');
@@ -499,7 +499,7 @@ try {
       isInteractive: false,
       full: true
     });
-    assert.strictEqual(resFull.profile, 'full', 'Profile should be full');
+    assert.strictEqual(resFull.profile, 'hybrid', 'Profile --full alias should normalize to hybrid');
     assert.strictEqual(resFull.methodology, 'scrum', 'Methodology should be scrum');
     assert.strictEqual(resFull.enabledTabs.sprint, true, 'Sprint tab should be enabled');
     assert.strictEqual(fs.existsSync(path.join(testFullRepo, '.gripm/config.json')), true, 'Config should exist');
@@ -748,12 +748,24 @@ try {
     });
     assert.ok(skipOut.includes('Sin cambios de backlog en este commit. Verificación omitida.'), 'DEV-159: Debe omitir verificación si no hay archivos de backlog en el stage');
 
-    // Test 2: Staging a task file without BACKLOG.md should fail (exit 1)
+    // Test 2 (DEV-397): Staging a valid task file without BACKLOG.md should pass (exit 0)
     const taskContent = '---\nid: DEV-001\ntitle: Test\nstatus: draft\n---\n\n<!-- AC:BEGIN -->\n- [ ] #1 AC\n<!-- AC:END -->\n';
     fs.writeFileSync(path.join(hookRepo, 'backlog/tasks/DEV-001 - test.md'), taskContent);
     execSync('git add "backlog/tasks/DEV-001 - test.md"', { cwd: hookRepo, stdio: 'pipe' });
 
-    let failedAsExpected = false;
+    const validTaskOut = execSync(`node "${verifyScript}" --hook`, {
+      cwd: hookRepo,
+      encoding: 'utf8',
+      stdio: ['pipe', 'pipe', 'pipe']
+    });
+    assert.ok(validTaskOut.includes('100% sincronizado'), 'DEV-397: Debe permitir commit de tareas válidas sin exigir BACKLOG.md');
+
+    // Test 3 (DEV-397): Staging a task with malformed AC block must still fail (exit 1)
+    const malformedTask = '---\nid: DEV-002\ntitle: Malformed\nstatus: draft\n---\n\n<!-- AC:BEGIN -->\n- [ ] #1 Unclosed AC\n';
+    fs.writeFileSync(path.join(hookRepo, 'backlog/tasks/DEV-002 - malformed.md'), malformedTask);
+    execSync('git add "backlog/tasks/DEV-002 - malformed.md"', { cwd: hookRepo, stdio: 'pipe' });
+
+    let malformedFailed = false;
     try {
       execSync(`node "${verifyScript}" --hook`, {
         cwd: hookRepo,
@@ -761,33 +773,13 @@ try {
         stdio: ['pipe', 'pipe', 'pipe']
       });
     } catch (err) {
-      failedAsExpected = true;
+      malformedFailed = true;
       const combined = (err.stderr || '') + (err.stdout || '');
-      assert.ok(combined.includes('BACKLOG.md" no está incluido en el índice'), 'DEV-159: Debe exigir BACKLOG.md cuando hay tareas en el stage');
+      assert.ok(combined.includes('Marcador AC Malformado'), 'DEV-397: Debe seguir bloqueando tareas con bloque AC malformado');
     }
-    assert.strictEqual(failedAsExpected, true, 'DEV-159: Debe rechazar commit si hay tareas stageadas sin BACKLOG.md');
+    assert.strictEqual(malformedFailed, true, 'DEV-397: Debe rechazar tareas malformadas en pre-commit');
 
-    // Test 3: Staging BACKLOG.md while it references an untracked ghost task should fail
-    fs.writeFileSync(path.join(hookRepo, 'BACKLOG.md'), '# Backlog\n\n| DEV-002 | Ghost Task |\n');
-    fs.writeFileSync(path.join(hookRepo, 'backlog/tasks/DEV-002 - ghost.md'), '---\nid: DEV-002\nstatus: draft\n---\n');
-    // DEV-002 is untracked (??) on disk!
-    execSync('git add BACKLOG.md', { cwd: hookRepo, stdio: 'pipe' });
-
-    let ghostFailed = false;
-    try {
-      execSync(`node "${verifyScript}" --hook`, {
-        cwd: hookRepo,
-        encoding: 'utf8',
-        stdio: ['pipe', 'pipe', 'pipe']
-      });
-    } catch (err) {
-      ghostFailed = true;
-      const combined = (err.stderr || '') + (err.stdout || '');
-      assert.ok(combined.includes('archivos fantasma') || combined.includes('DEV-002'), 'DEV-159: Debe detectar tareas fantasma no trackeadas');
-    }
-    assert.strictEqual(ghostFailed, true, 'DEV-159: Debe rechazar BACKLOG.md con tareas fantasma');
-
-    console.log('✅ DEV-159: Conditional pre-commit backlog validation on git index verified');
+    console.log('✅ DEV-159 / DEV-397: Conditional pre-commit backlog validation without mandatory BACKLOG.md verified');
   } finally {
     fs.rmSync(hookRepo, { recursive: true, force: true });
   }
@@ -987,98 +979,17 @@ status: doing
 `, 'utf8');
     execSync('git add "backlog/tasks/DEV-200 - other-agent-task.md"', { cwd: tempGitDir, stdio: 'pipe' });
 
-    // Tarea 3: Archivo sin trackear real (fantasma)
-    const ghostTaskFile = path.join(testTasksDir, 'DEV-300 - ghost-task.md');
-    fs.writeFileSync(ghostTaskFile, `---
-id: DEV-300
-title: Ghost task
-status: draft
----
-`, 'utf8');
-
-    // BACKLOG.md referencia a DEV-100, DEV-200 y DEV-300
-    fs.writeFileSync(backlogFile, `# Backlog
-- [DEV-100](backlog/tasks/DEV-100%20-%20base-task.md)
-- [DEV-200](backlog/tasks/DEV-200%20-%20other-agent-task.md)
-- [DEV-300](backlog/tasks/DEV-300%20-%20ghost-task.md)
-`, 'utf8');
-
-    // Escenario A: Commit por pathspec excluyendo la tarea stageada DEV-200
-    // Simulamos el hook pre-commit corriendo bajo un commit por pathspec (GIT_INDEX_FILE apunta a un índice temporal)
-    const tempIndexLock = path.join(tempGitDir, '.git/temp-index.lock');
-    // Creamos el índice temporal con solo BACKLOG.md staged
-    execSync(`git read-tree HEAD`, { cwd: tempGitDir, env: { ...process.env, GIT_INDEX_FILE: tempIndexLock }, stdio: 'pipe' });
-    execSync(`git add BACKLOG.md`, { cwd: tempGitDir, env: { ...process.env, GIT_INDEX_FILE: tempIndexLock }, stdio: 'pipe' });
-
-    // Si BACKLOG solo referencia a DEV-200 (stageada en índice principal), debe detectar pathspec y NO fantasma
-    const backlogOnly200 = `# Backlog
-- [DEV-100](backlog/tasks/DEV-100%20-%20base-task.md)
-- [DEV-200](backlog/tasks/DEV-200%20-%20other-agent-task.md)
-`;
-    fs.writeFileSync(backlogFile, backlogOnly200, 'utf8');
-    execSync(`git add BACKLOG.md`, { cwd: tempGitDir, env: { ...process.env, GIT_INDEX_FILE: tempIndexLock }, stdio: 'pipe' });
-
-    let pathspecErrorOutput = '';
-    try {
-      execSync(`node "${verifyScriptPath}" --hook`, {
-        cwd: tempGitDir,
-        env: { ...process.env, GIT_INDEX_FILE: tempIndexLock },
-        stdio: 'pipe'
-      });
-      assert.fail('Should have failed when pathspec excludes staged task referenced in BACKLOG.md');
-    } catch (err) {
-      pathspecErrorOutput = (err.stderr || err.stdout || '').toString();
-    }
-
-    assert.ok(
-      pathspecErrorOutput.includes('El commit por pathspec excluye tarea(s) stageadas en el índice principal'),
-      'DEV-333: Must identify pathspec commit as cause'
-    );
-    assert.ok(
-      pathspecErrorOutput.includes('stageada en índice principal con \'A \''),
-      'DEV-333: Must report status in main index'
-    );
-    assert.ok(
-      !pathspecErrorOutput.includes('archivos fantasma reales'),
-      'DEV-333: Must NOT falsely report staged tasks as real ghost files'
-    );
-    assert.ok(
-      pathspecErrorOutput.includes('1. Incluir los archivos en el pathspec del commit'),
-      'DEV-333: Must offer legitimate solution 1'
-    );
-    assert.ok(
-      pathspecErrorOutput.includes('2. Commitear previamente los archivos stageados en su respectiva rama/tarea'),
-      'DEV-333: Must offer legitimate solution 2'
-    );
-
-    // Escenario B: Fantasma real (archivo ?? no stageado en ningún índice pero referenciado en BACKLOG.md)
-    fs.writeFileSync(backlogFile, `# Backlog
-- [DEV-100](backlog/tasks/DEV-100%20-%20base-task.md)
-- [DEV-300](backlog/tasks/DEV-300%20-%20ghost-task.md)
-`, 'utf8');
+    // DEV-397: BACKLOG.md ya no bloquea commits (es un export bajo demanda con `gripm export`).
+    // Un commit que solo modifica BACKLOG.md o solo tareas válidas pasa limpiamente con exit 0.
+    fs.writeFileSync(backlogFile, '# Backlog snapshot\n', 'utf8');
     execSync('git add BACKLOG.md', { cwd: tempGitDir, stdio: 'pipe' });
-
-    let ghostErrorOutput = '';
-    try {
-      execSync(`node "${verifyScriptPath}" --hook`, {
-        cwd: tempGitDir,
-        stdio: 'pipe'
-      });
-      assert.fail('Should have failed when real untracked ghost task is referenced in BACKLOG.md');
-    } catch (err) {
-      ghostErrorOutput = (err.stderr || err.stdout || '').toString();
-    }
-
-    assert.ok(
-      ghostErrorOutput.includes('archivos fantasma reales'),
-      'DEV-333: Must reject real ghost tasks (?? untracked)'
-    );
-    assert.ok(
-      ghostErrorOutput.includes('DEV-300'),
-      'DEV-333: Must name the untracked ghost task'
-    );
-
-    console.log('✅ DEV-333: Pre-commit guard distinguishes pathspec-excluded staged tasks from untracked ghost files');
+    const hookOut = execSync(`node "${verifyScriptPath}" --hook`, {
+      cwd: tempGitDir,
+      encoding: 'utf8',
+      stdio: ['pipe', 'pipe', 'pipe']
+    });
+    assert.ok(hookOut.includes('100% sincronizado') || hookOut.includes('Verificación omitida'), 'DEV-397: BACKLOG.md nunca debe bloquear pre-commit');
+    console.log('✅ DEV-397: Pre-commit decouples BACKLOG.md cleanly without false pathspec/ghost blocks');
   } finally {
     fs.rmSync(tempGitDir, { recursive: true, force: true });
   }

@@ -5,8 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { resolveProjectIdentity } from './registryConfig.js';
 import {
   PRESETS,
-  COCKPIT_MODULES,
-  REPO_ASSETS,
+  normalizePresetId,
   renderManifest,
   getSkillTemplate,
   getAgentsMdTemplate
@@ -15,12 +14,7 @@ import {
   promptLanguage,
   promptSuite,
   promptIdentity,
-  promptSpeed,
   promptPreset,
-  promptMethodology,
-  promptMode,
-  promptMultiSelect,
-  promptPlaybookOptions,
   promptConfirm,
   printDiagnosticSnapshot
 } from './init/prompts.js';
@@ -75,7 +69,7 @@ export async function runInitWizard(targetRepo = process.cwd(), options = {}) {
   }
   const hasTests = Boolean(auditReport?.tests?.hasTests || auditReport?.tests?.detected);
   const detectedVerifyCommand = auditReport?.tests?.verifyCommand || (hasTests ? 'npm test' : null);
-  const recommendedProfile = (hasTypeScript && hasTests) ? 'full' : 'minimal';
+  const recommendedProfile = (hasTypeScript && hasTests) ? 'hybrid' : 'solo';
 
   let projectName = options.name || detectedIdentity.name;
   let projectId = options.id || detectedIdentity.id;
@@ -102,10 +96,11 @@ export async function runInitWizard(targetRepo = process.cwd(), options = {}) {
     ? Boolean(options.playbook)
     : (options.withPlaybook ? true : (options.noPlaybook ? false : false));
 
-  // Adoption profile & capabilities setup
-  let profile = options.profile || (options.minimal ? 'minimal' : (options.full ? 'full' : null));
-  let speedMode = options.speedMode || (profile ? 'quick' : null);
-  const basePreset = PRESETS[profile || 'minimal'] || PRESETS.minimal;
+  // Adoption profile & capabilities setup (DEV-398: 2 presets: solo | hybrid, with minimal/full aliases)
+  let profile = normalizePresetId(options.preset || options.profile)
+    || (options.solo || options.minimal ? 'solo' : ((options.hybrid || options.full) ? 'hybrid' : null));
+  let speedMode = options.speedMode || 'quick';
+  const basePreset = PRESETS[profile || 'solo'] || PRESETS.solo;
 
   let mode = options.mode || (options.hub || options.multi ? 'multi' : (options.single ? 'single' : basePreset.mode));
   let methodology = options.methodology || basePreset.methodology;
@@ -125,7 +120,7 @@ export async function runInitWizard(targetRepo = process.cwd(), options = {}) {
   let installSkill = options.skill !== undefined ? options.skill : basePreset.assets.skill;
   let installAgentsMd = options.agentsMd !== undefined
     ? options.agentsMd
-    : (profile === 'minimal' ? false : true);
+    : (profile === 'solo' ? false : basePreset.assets.agentsMd);
   let updatePkgJson = options.packageJson !== undefined ? options.packageJson : basePreset.assets.packageJson;
   let updateGitignore = options.gitignore !== undefined ? options.gitignore : basePreset.assets.gitignore;
   let shouldImportTodos = false;
@@ -187,128 +182,55 @@ export async function runInitWizard(targetRepo = process.cwd(), options = {}) {
         shouldImportTodos = await promptConfirm(rl, todoPrompt, true);
       }
 
-      // 4. Configuration Speed (if Board is selected)
+      // 4. Direct 2-Preset Selection (DEV-398 - all modules toggleable in Settings)
       if (installBoard) {
-        speedMode = await promptSpeed(rl, isEn);
+        speedMode = 'quick';
+        profile = await promptPreset(rl, isEn, recommendedProfile);
+        const chosenPreset = PRESETS[profile] || PRESETS.solo;
+        methodology = chosenPreset.methodology;
+        mode = chosenPreset.mode;
+        modules = { ...chosenPreset.modules };
+        enabledTabs = { ...chosenPreset.enabledTabs };
+        estimation = { ...chosenPreset.estimation };
+        kanban = { ...chosenPreset.kanban };
+        installSkill = chosenPreset.assets.skill;
+        installAgentsMd = chosenPreset.assets.agentsMd;
+        updatePkgJson = chosenPreset.assets.packageJson;
+        updateGitignore = chosenPreset.assets.gitignore;
 
-        if (speedMode === 'quick') {
-          profile = await promptPreset(rl, isEn, recommendedProfile);
-          const chosenPreset = PRESETS[profile] || PRESETS.minimal;
-          methodology = chosenPreset.methodology;
-          mode = chosenPreset.mode;
-          modules = { ...chosenPreset.modules };
-          enabledTabs = { ...chosenPreset.enabledTabs };
-          estimation = { ...chosenPreset.estimation };
-          kanban = { ...chosenPreset.kanban };
-          installSkill = chosenPreset.assets.skill;
-          installAgentsMd = chosenPreset.assets.agentsMd;
-          updatePkgJson = chosenPreset.assets.packageJson;
-          updateGitignore = chosenPreset.assets.gitignore;
+        // Manifest & Confirmation
+        console.log('\n' + renderManifest({
+          methodology,
+          mode,
+          modules,
+          estimation,
+          kanban,
+          assets: {
+            skill: installSkill,
+            agentsMd: installAgentsMd && !installPlaybook,
+            packageJson: updatePkgJson,
+            gitignore: updateGitignore
+          },
+          playbook: installPlaybook
+        }, isEn));
 
-          // Manifest & Confirmation
-          console.log('\n' + renderManifest({
-            methodology,
+        const confirmed = await promptConfirm(
+          rl,
+          isEn ? 'Proceed with this configuration?' : '¿Proceder con esta configuración?',
+          true
+        );
+
+        if (!confirmed) {
+          console.log(isEn ? '\n  ℹ️  Initialization cancelled.' : '\n  ℹ️  Inicialización cancelada.');
+          return {
+            projectName,
+            projectId,
+            codePrefix,
             mode,
-            modules,
-            estimation,
-            kanban,
-            assets: {
-              skill: installSkill,
-              agentsMd: installAgentsMd && !installPlaybook,
-              packageJson: updatePkgJson,
-              gitignore: updateGitignore
-            },
-            playbook: installPlaybook
-          }, isEn));
-
-          const confirmed = await promptConfirm(
-            rl,
-            isEn ? 'Proceed with this configuration?' : '¿Proceder con esta configuración?',
-            true
-          );
-
-          if (!confirmed) {
-            console.log(isEn ? '  ℹ️  Switching to Component-by-Component mode...\n' : '  ℹ️  Cambiando a modo Componente por Componente...\n');
-            speedMode = 'granular';
-          }
-        }
-
-        if (speedMode === 'granular') {
-          profile = 'custom';
-          mode = await promptMode(rl, isEn);
-          methodology = await promptMethodology(rl, isEn);
-
-          // Modules multi-select
-          const defaultModuleIndices = [0]; // releases on by default
-          if (methodology === 'scrum' || methodology === 'scrumban') {
-            defaultModuleIndices.push(1); // sprints on
-          }
-
-          const selectedModules = await promptMultiSelect(
-            rl,
-            isEn ? '4.3 Cockpit Modules:' : '4.3 Módulos del Cockpit:',
-            COCKPIT_MODULES,
-            defaultModuleIndices,
-            isEn
-          );
-
-          const selectedKeys = new Set(selectedModules.map(m => m.key));
-          modules = {
-            release: selectedKeys.has('release'),
-            sprint: selectedKeys.has('sprint'),
-            timeline: selectedKeys.has('timeline'),
-            metrics: selectedKeys.has('metrics'),
-            calendar: selectedKeys.has('calendar')
+            language,
+            profile: 'none',
+            cancelled: true
           };
-          enabledTabs = {
-            kanban: true,
-            release: modules.release,
-            sprint: modules.sprint,
-            timeline: modules.timeline,
-            metrics: modules.metrics
-          };
-          estimation = {
-            enabled: selectedKeys.has('estimation'),
-            method: 'fibonacci'
-          };
-          kanban = {
-            showIdeasByDefault: selectedKeys.has('ideas'),
-            showDoneHistoryByDefault: false,
-            wipLimits: {
-              'col-doing': 0,
-              'col-review': 0,
-              'col-ready': 0
-            }
-          };
-
-          // Repo Assets multi-select
-          const defaultAssetIndices = [0, 2, 3]; // skill, package.json, gitignore
-          if (!installPlaybook) {
-            defaultAssetIndices.push(1); // agents.md only if playbook is not selected
-          }
-
-          const selectedAssets = await promptMultiSelect(
-            rl,
-            isEn ? '4.4 Repository Assets:' : '4.4 Artefactos en el Repositorio:',
-            REPO_ASSETS,
-            defaultAssetIndices,
-            isEn
-          );
-
-          const assetKeys = new Set(selectedAssets.map(a => a.key));
-          installSkill = assetKeys.has('skill');
-          installAgentsMd = assetKeys.has('agentsMd');
-          updatePkgJson = assetKeys.has('packageJson');
-          updateGitignore = assetKeys.has('gitignore');
-
-          if (installPlaybook) {
-            playbookOptions = await promptPlaybookOptions(
-              rl,
-              PLAYBOOK_INIT_CHOICES,
-              playbookOptions,
-              isEn
-            );
-          }
         }
       }
     } finally {
@@ -318,11 +240,11 @@ export async function runInitWizard(targetRepo = process.cwd(), options = {}) {
     if (options.importTodos) {
       shouldImportTodos = true;
     }
-    // Non-interactive fallback: if no profile specified, default to recommended or minimal
+    // Non-interactive fallback: if no profile specified, default to recommended or solo
     if (!profile) {
-      profile = recommendedProfile || 'minimal';
+      profile = recommendedProfile || 'solo';
       speedMode = options.speedMode || 'quick';
-      const chosenPreset = PRESETS[profile] || PRESETS.minimal;
+      const chosenPreset = PRESETS[profile] || PRESETS.solo;
       methodology = options.methodology || chosenPreset.methodology;
       mode = options.mode || (options.hub || options.multi ? 'multi' : (options.single ? 'single' : chosenPreset.mode));
       modules = { ...chosenPreset.modules, ...(options.modules || {}) };
@@ -330,7 +252,7 @@ export async function runInitWizard(targetRepo = process.cwd(), options = {}) {
       estimation = options.estimation || { ...chosenPreset.estimation };
       kanban = options.kanban || { ...chosenPreset.kanban };
       if (options.skill === undefined) installSkill = chosenPreset.assets.skill;
-      if (options.agentsMd === undefined) installAgentsMd = options.minimal ? chosenPreset.assets.agentsMd : true;
+      if (options.agentsMd === undefined) installAgentsMd = chosenPreset.assets.agentsMd;
       if (options.packageJson === undefined) updatePkgJson = chosenPreset.assets.packageJson;
       if (options.gitignore === undefined) updateGitignore = chosenPreset.assets.gitignore;
     }

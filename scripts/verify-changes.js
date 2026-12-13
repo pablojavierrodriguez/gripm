@@ -429,8 +429,6 @@ const PLUGIN_WATCH_FILES = new Set([
   'plugin.json',
   'mcp_config.json',
   'hooks.json',
-  'scripts/hooks/session-start.mjs',
-  'scripts/hooks/pre-tool-use.mjs',
   'skills/gripm/SKILL.md',
   '.agents/skills/gripm/SKILL.md',
   'assets/logo.svg',

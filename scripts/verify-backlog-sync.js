@@ -69,139 +69,18 @@ function getStagedFiles(repoDir) {
   }
 }
 
-// DEV-159: Validación condicional en pre-commit:
-// El hook solo opera si el commit incluye archivos de backlog (BACKLOG.md o tareas en backlog/tasks/).
-// Si el commit solo toca código o documentación ajena al backlog, se omite con código 0.
+// DEV-159 / DEV-397: Validación condicional en pre-commit:
+// El hook solo opera si el commit incluye cambios en backlog/tasks/, backlog/releases.json o backlog/sprints.json.
+// BACKLOG.md es opcional y se genera bajo demanda con `gripm export` (nunca bloquea commits).
 if (isHookMode) {
   const staged = getStagedFiles(currentRepoDir);
   const stagedTasks = staged.filter(f => f.startsWith('backlog/tasks/') && f.endsWith('.md'));
-  const isBacklogStaged = staged.includes('BACKLOG.md');
-  const hasBacklogInStage = stagedTasks.length > 0 || isBacklogStaged;
+  const hasBacklogMeta = staged.includes('backlog/releases.json') || staged.includes('backlog/sprints.json');
+  const hasBacklogInStage = stagedTasks.length > 0 || hasBacklogMeta;
 
   if (!hasBacklogInStage) {
     console.log(`  ${c.dim('ℹ')} Sin cambios de backlog en este commit. Verificación omitida.\n`);
     process.exit(0);
-  }
-
-  // 1. Si hay tareas en el stage, BACKLOG.md debe estar incluido en el stage (a menos que ya esté 100% sincronizado)
-  if (stagedTasks.length > 0 && !isBacklogStaged) {
-    const exportScript = path.join(ROOT_DIR, 'scripts/gripm-cli.ts');
-    let isAlreadySynced = false;
-    if (fs.existsSync(exportScript)) {
-      try {
-        execSync(`node --experimental-strip-types "${exportScript}" export --check --staged`, { cwd: currentRepoDir, stdio: 'pipe' });
-        isAlreadySynced = true;
-      } catch {
-        isAlreadySynced = false;
-      }
-    }
-    if (!isAlreadySynced) {
-      console.error(`\n  ${c.red('✖')} Commit rechazado: Se detectaron tareas modificadas en el commit pero "BACKLOG.md" no está incluido en el índice:`);
-      stagedTasks.forEach(t => console.error(`    ${c.dim('•')} ${t}`));
-      console.error(`\n    ${c.yellow('▲')} Para mantener la coherencia del consolidado con el árbol de tareas:`);
-      console.error('      1. npm run backlog:sync    # Sincroniza y actualiza BACKLOG.md');
-      console.error('      2. git add BACKLOG.md      # Incluye el consolidado en el commit\n');
-      process.exit(1);
-    }
-  }
-
-  // 2. Si BACKLOG.md está en el stage, verificar que no referencie tareas no trackeadas (archivos fantasma)
-  // o tareas excluidas por commit selectivo con pathspec.
-  if (isBacklogStaged) {
-    try {
-      const untrackedOut = execSync('git status --porcelain -z backlog/tasks/', {
-        cwd: currentRepoDir,
-        encoding: 'utf8',
-        stdio: ['pipe', 'pipe', 'pipe']
-      });
-      const entries = untrackedOut.split('\0').filter(Boolean);
-      const untrackedFiles = [];
-      for (const entry of entries) {
-        if (entry.startsWith('?? ')) {
-          untrackedFiles.push(entry.slice(3));
-        }
-      }
-
-      if (untrackedFiles.length > 0) {
-        const stagedBacklogContent = execSync('git show :BACKLOG.md', {
-          cwd: currentRepoDir,
-          encoding: 'utf8',
-          stdio: ['pipe', 'pipe', 'pipe']
-        });
-
-        // Obtener status contra el índice principal si Git está ejecutando un commit por pathspec
-        // (en ese caso Git define GIT_INDEX_FILE apuntando a un archivo temporal como .git/next-index-*.lock)
-        const isPathspecCommit = Boolean(process.env.GIT_INDEX_FILE);
-        let mainIndexStatusMap = new Map();
-
-        if (isPathspecCommit) {
-          try {
-            const mainEnv = { ...process.env };
-            delete mainEnv.GIT_INDEX_FILE;
-            const mainStatusOut = execSync('git status --porcelain -z backlog/tasks/', {
-              cwd: currentRepoDir,
-              encoding: 'utf8',
-              stdio: ['pipe', 'pipe', 'pipe'],
-              env: mainEnv
-            });
-            const mainEntries = mainStatusOut.split('\0').filter(Boolean);
-            for (const mEntry of mainEntries) {
-              const statusCode = mEntry.slice(0, 2);
-              const filePath = mEntry.slice(3);
-              mainIndexStatusMap.set(filePath, statusCode);
-            }
-          } catch {
-            // Si falla la consulta al índice principal, se procesará defensivamente
-          }
-        }
-
-        const realGhostTasks = [];
-        const pathspecExcludedStagedTasks = [];
-
-        for (const uf of untrackedFiles) {
-          const base = path.basename(uf);
-          const taskIdMatch = base.match(/^([A-Za-z0-9_-]+)/);
-          if (taskIdMatch) {
-            const taskId = taskIdMatch[1];
-            if (stagedBacklogContent.includes(taskId)) {
-              const mainStatus = mainIndexStatusMap.get(uf);
-              // Si en el índice principal está stageado (ej. 'A ', 'M ', 'AM', etc.), es un pathspec commit
-              if (isPathspecCommit && mainStatus && (mainStatus[0] === 'A' || mainStatus[0] === 'M')) {
-                pathspecExcludedStagedTasks.push({ id: taskId, file: uf, statusInMainIndex: mainStatus });
-              } else {
-                realGhostTasks.push({ id: taskId, file: uf });
-              }
-            }
-          }
-        }
-
-        if (pathspecExcludedStagedTasks.length > 0) {
-          console.error(`\n  ${c.red('✖')} Commit rechazado: El commit por pathspec excluye tarea(s) stageadas en el índice principal que están referenciadas en "BACKLOG.md":`);
-          pathspecExcludedStagedTasks.forEach(g => console.error(`    ${c.dim('•')} ${g.id} (stageada en índice principal con '${g.statusInMainIndex}': ${g.file})`));
-          console.error(`\n    ${c.yellow('▲')} Causa:`);
-          console.error('      El commit se ejecutó con un pathspec selectivo (ej. "git commit -- <paths>"). Git aisló el commit');
-          console.error('      en un índice temporal donde las tareas stageadas en el índice principal quedaron excluidas.');
-          console.error(`\n    ${c.yellow('▲')} Para resolverlo legítimamente sin arrastrar trabajo ajeno:`);
-          console.error('      1. Incluir los archivos en el pathspec del commit si corresponden a esta entrega, o');
-          console.error('      2. Commitear previamente los archivos stageados en su respectiva rama/tarea antes de este commit.\n');
-          process.exit(1);
-        }
-
-        if (realGhostTasks.length > 0) {
-          console.error(`\n  ${c.red('✖')} Commit rechazado: BACKLOG.md referencia tarea(s) que no están trackeadas en Git (archivos fantasma reales):`);
-          realGhostTasks.forEach(g => console.error(`    ${c.dim('•')} ${g.id} (archivo sin trackear: ${g.file})`));
-          console.error(`\n    ${c.yellow('▲')} Para resolverlo:`);
-          console.error('      git add ' + realGhostTasks.map(g => `"${g.file}"`).join(' '));
-          console.error('      O regenera BACKLOG.md sin esas tareas antes de commitear.\n');
-          process.exit(1);
-        }
-      }
-    } catch (e) {
-      if (e && e.status) {
-        process.exit(e.status);
-      }
-      // Ignorar fallas de lectura de status en entornos restringidos
-    }
   }
 }
 
@@ -514,46 +393,8 @@ if (errorsFound > 0) {
   process.exit(1);
 }
 
-// Regenerar BACKLOG.md consolidado.
-//
-// Este bloque se ejecuta SOLO si las verificaciones de arriba pasaron, de modo
-// que un commit rechazado nunca deja el consolidado reescrito como efecto
-// secundario.
-//
-// IMPORTANTE (contrato del hook): el hook NO escribe en el índice de git.
-// Anteriormente ejecutaba `git add BACKLOG.md backlog/`, lo que stageaba
-// TODO el directorio backlog/ e arrastraba tareas sin trackear de otras
-// temáticas a cualquier commit, haciendo imposible componer commits
-// selectivos. Un hook verifica, no muta. Si BACKLOG.md quedo desfasado, el
-// propio commit lo dejara modificado y el usuario decide si lo incluye.
-try {
-  const exportScript = path.join(ROOT_DIR, 'scripts/gripm-cli.ts');
-  if (fs.existsSync(exportScript)) {
-    if (isFixMode) {
-      // DEV-293: Verificar si BACKLOG.md ya está al día para evitar churn diario de git por fecha en cabecera
-      let isAlreadySynced = false;
-      try {
-        execSync(`node --experimental-strip-types "${exportScript}" export --check`, { cwd: currentRepoDir, stdio: 'pipe' });
-        isAlreadySynced = true;
-      } catch {
-        isAlreadySynced = false;
-      }
-
-      if (isAlreadySynced) {
-        console.log(`  ${c.green('✔')} BACKLOG.md ya se encuentra sincronizado (sin diffs artificiales de timestamp).`);
-      } else {
-        execSync(`node --experimental-strip-types "${exportScript}" export`, { cwd: currentRepoDir, stdio: 'inherit' });
-      }
-    } else if (isHookMode) {
-      execSync(`node --experimental-strip-types "${exportScript}" export --check --staged`, { cwd: currentRepoDir, stdio: 'inherit' });
-    } else {
-      execSync(`node --experimental-strip-types "${exportScript}" export --check`, { cwd: currentRepoDir, stdio: 'inherit' });
-    }
-  }
-} catch (exportErr) {
-  process.exit(1);
-}
-
+// DEV-397: BACKLOG.md ya no se exige ni se regenera automáticamente en pre-commit o backlog:check.
+// Para generar un consolidado bajo demanda, ejecutar: gripm export
 if (fixedCount > 0) {
   console.log(`  ${c.green('✔')} Se auto-reconciliaron ${fixedCount} tarea(s) correctamente.`);
 } else {

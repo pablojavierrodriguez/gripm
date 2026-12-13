@@ -235,17 +235,7 @@ export async function runAddCommand(rawArgs: string[]): Promise<void> {
     return;
   }
 
-  // Si es un proyecto Markdown con BACKLOG.md, sincronizar BACKLOG.md para mantener coherencia (AC #2)
-  if (project.storageType === 'markdown' && project.repoPath) {
-    const backlogMdPath = path.join(project.repoPath, 'BACKLOG.md');
-    if (fs.existsSync(backlogMdPath)) {
-      try {
-        BacklogService.exportBacklogMd(project);
-      } catch (err: any) {
-        console.warn(`  ${c.yellow('▲')} Aviso: No se pudo auto-sincronizar BACKLOG.md: ${err.message}`);
-      }
-    }
-  }
+  // DEV-397: BACKLOG.md se genera estrictamente bajo demanda con `gripm export` (sin auto-mutación).
 
   if (opts.json) {
     console.log(JSON.stringify({

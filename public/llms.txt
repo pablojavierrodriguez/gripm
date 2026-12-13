@@ -1,22 +1,26 @@
 # Gripm (@gripm/board)
 
-> Local-first Agile & Product Management cockpit for AI pair programming: Markdown-backed backlog (`backlog/tasks/`), multi-workspace MCP server (`gripm-mcp`), embedded MCP App board, and CLI.
+> The Verified Delivery Cockpit for Tech Leads & AI Builders: local-first Git backlog (`backlog/tasks/`), multi-workspace MCP server (`gripm-mcp`), embedded MCP App board, mechanical quality gates, and CLI. Agents ship to `ready`; humans ship to `done`.
 
-## Installation
+## Installation & 60-Second Wedge
 
+- Audit repository health, LOC budgets, and suppressions immediately: `npx @gripm/board audit`
+- Initialize with 2 clear presets (`Solo / Minimal` or `Hybrid Team / Agile`): `npx @gripm/board --init` (`--solo` / `--hybrid`)
 - Launch the visual Kanban cockpit immediately: `npx @gripm/board`
 - Install globally for direct CLI and MCP commands: `npm install -g @gripm/board`
 - Install the agent skill via skills.sh: `npx skills add pablojavierrodriguez/gripm`
-- Install the native Antigravity plugin (MCP server, embedded board, `skills/gripm/SKILL.md` progressive disclosure, opt-in hooks): `agy plugin install pablojavierrodriguez/gripm`
-- Global Plugin vs. Per-Repo `gripm --init`: The global Antigravity plugin ships zero `rules/AGENTS.md` files so it never pollutes non-Gripm workspaces or collides with repo `AGENTS.md` governance; combine it freely with per-repo `npx @gripm/board --init` (`backlog/tasks/`, `.gripm/config.json`, and optional `@gripm/playbook` setup).
+- Install the native Antigravity plugin (MCP server, embedded board, `skills/gripm/SKILL.md` progressive disclosure): `agy plugin install pablojavierrodriguez/gripm`
+- Global Plugin vs. Per-Repo `gripm --init`: The global Antigravity plugin ships zero `rules/AGENTS.md` files and zero passive hooks so it never pollutes non-Gripm workspaces or collides with repo `AGENTS.md` governance; combine it freely with per-repo `npx @gripm/board --init`.
 
 ## CLI Commands
 
 - `gripm` / `npx @gripm/board` - Start the local web Kanban cockpit and API server
-- `gripm --init` - Initialize `backlog/tasks/`, `.gripm/config.json`, and `skills/gripm/SKILL.md` in the current repository
+- `gripm --init [--solo|--hybrid]` - Initialize `backlog/tasks/`, `.gripm/config.json`, and `skills/gripm/SKILL.md` using the `Solo / Minimal` or `Hybrid Team / Agile` preset
+- `gripm audit` - Run static repository health, LOC limits, and suppression diagnostics
+- `gripm export [--out <path>] [--check]` - Export a consolidated `BACKLOG.md` report strictly on demand
 - `gripm-mcp` - Start the stdio Model Context Protocol (MCP) server with multi-workspace `roots/list` and `repoPath` resolution
-- `gripm list --open` - List open backlog tasks from the terminal
-- `gripm add` - Create a new Markdown task in `backlog/tasks/`
+- `gripm add "<title>"` - Create a new Markdown task in `backlog/tasks/`
+- `gripm import --file <path>` - Offline importer for Jira (JSON/CSV), Linear (CSV), and generic CSV exports
 
 ## MCP Tools (14 Model-Visible Tools)
 
@@ -27,9 +31,9 @@
 - `gripm_create_task` - Create a new task with structured acceptance criteria and metadata
 - `gripm_update_task` - Update status (`draft`, `doing`, `review`, `ready`, `done`), acceptance criteria, or fields
 - `gripm_bulk_update_tasks` - Apply atomic updates across multiple task IDs
-- `gripm_export_backlog` - Export consolidated backlog data
+- `gripm_export_backlog` - Export consolidated backlog data on demand
 - `gripm_list_releases` - Query planned and released versions in `backlog/releases.json`
-- `gripm_sync_backlog` - Reconcile `BACKLOG.md` with `backlog/tasks/*.md`
+- `gripm_sync_backlog` - Reconcile backlog task metadata and acceptance criteria
 - `gripm_create_retro` - Record a sprint retrospective entry
 - `gripm_list_retros` - List recorded sprint retrospectives
 - `gripm_get_repo_health` - Run deterministic repository health, LOC, and debt diagnostics
@@ -37,9 +41,9 @@
 
 ## Skills, Plugin & Documentation
 
-- [gripm Skill](./skills/gripm/SKILL.md) - Agent workflow instructions for querying, updating, and syncing Gripm backlogs
-- [Antigravity Plugin Manifest](./plugin.json) - Native Antigravity plugin metadata (`mcp_config.json`, `hooks.json`, `skills/gripm/SKILL.md`)
-- [Antigravity Marketplace Guide](./docs/ANTIGRAVITY_MARKETPLACE.md) - Validation checklist, plugin vs. `gripm --init` coexistence, and opt-in hooks documentation
+- [gripm Skill](./skills/gripm/SKILL.md) - Agent workflow instructions for querying, updating, and verifying Gripm backlogs
+- [Antigravity Plugin Manifest](./plugin.json) - Native Antigravity plugin metadata (`mcp_config.json`, `skills/gripm/SKILL.md`)
+- [Antigravity Marketplace Guide](./docs/ANTIGRAVITY_MARKETPLACE.md) - Validation checklist and plugin vs. `gripm --init` coexistence
 - [README](./README.md) - Full product overview, architecture, and configuration reference
 - [Gripm Playbook](https://github.com/pablojavierrodriguez/gripm-playbook) - Independent multi-agent agile governance framework (roles, state machine, verification pyramid)
 - [Live Demo](https://gripm.vercel.app) - Hosted read-only demo cockpit and static `/llms.txt`

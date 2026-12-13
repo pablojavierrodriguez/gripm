@@ -352,9 +352,7 @@ export async function handleAuditRoutes(
       }
 
       if (taskIds.length > 0) {
-        // Sincronización inmediata de BACKLOG.md
-        BacklogService.syncBacklog(project, { autoFix: false });
-
+        // DEV-397: BACKLOG.md se genera bajo demanda vía `gripm export` / `POST /api/export`.
         // Emisión de evento en tiempo real
         broadcastSse('backlog_changed', {
           projectId: project.id,

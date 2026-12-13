@@ -119,9 +119,9 @@ try {
     console.log('  ✅ Capability manifest renderer verified');
   }
 
-  // --- 3. Preset Minimalist AI-First ---
+  // --- 3. Preset Solo / Minimal (with --minimal alias) ---
   {
-    console.log('  Testing Minimalist AI-First preset...');
+    console.log('  Testing Solo / Minimal preset (and --minimal alias)...');
     const repoMinimal = path.join(tempRoot, 'minimal-repo');
     fs.mkdirSync(repoMinimal, { recursive: true });
 
@@ -130,33 +130,40 @@ try {
       minimal: true
     });
 
-    assert.strictEqual(res.profile, 'minimal', 'Profile should be minimal');
+    assert.strictEqual(res.profile, 'solo', 'Profile should normalize to solo');
     assert.strictEqual(res.methodology, 'kanban', 'Methodology should be kanban');
     assert.strictEqual(res.enabledTabs.sprint, false, 'Sprint tab should be disabled');
     assert.strictEqual(res.modules.sprint, false, 'Sprint module should be disabled');
-    assert.strictEqual(res.modules.release, true, 'Release module should be enabled');
+    assert.strictEqual(res.modules.release, false, 'Release module should be disabled by default in Solo / Minimal');
     assert.strictEqual(res.skill, true, 'Agent skill should be installed');
-    assert.strictEqual(res.agentsMd, false, 'AGENTS.md should NOT be created in minimal profile');
+    assert.strictEqual(res.agentsMd, false, 'AGENTS.md should NOT be created in solo profile');
 
     const config = JSON.parse(fs.readFileSync(path.join(repoMinimal, '.gripm/config.json'), 'utf8'));
     assert.strictEqual(config.methodology, 'kanban');
     assert.strictEqual(config.defaultView, 'kanban');
     assert.strictEqual(config.modules.sprint, false);
-    assert.strictEqual(config.modules.release, true);
+    assert.strictEqual(config.modules.release, false);
     assert.strictEqual(config.modules.timeline, false);
     assert.strictEqual(config.modules.metrics, false);
     assert.strictEqual(config.modules.calendar, false);
     assert.strictEqual(config.enabledTabs.sprint, false);
-    assert.strictEqual(config.enabledTabs.release, true);
+    assert.strictEqual(config.enabledTabs.release, false);
     assert.strictEqual(config.estimation.enabled, false);
     assert.strictEqual(fs.existsSync(path.join(repoMinimal, '.agents/skills/gripm/SKILL.md')), true);
     assert.strictEqual(fs.existsSync(path.join(repoMinimal, 'AGENTS.md')), false);
-    console.log('  ✅ Minimalist AI-First preset verified');
+
+    // Explicit --solo preset check
+    const repoSolo = path.join(tempRoot, 'solo-repo');
+    fs.mkdirSync(repoSolo, { recursive: true });
+    const resSolo = await runInitWizard(repoSolo, { isInteractive: false, solo: true });
+    assert.strictEqual(resSolo.profile, 'solo');
+    assert.strictEqual(resSolo.modules.release, false);
+    console.log('  ✅ Solo / Minimal preset verified');
   }
 
-  // --- 4. Preset Batteries Included ---
+  // --- 4. Preset Hybrid Team / Agile (with --full alias) ---
   {
-    console.log('  Testing Batteries Included preset...');
+    console.log('  Testing Hybrid Team / Agile preset (and --full alias)...');
     const repoFull = path.join(tempRoot, 'full-repo');
     fs.mkdirSync(repoFull, { recursive: true });
 
@@ -165,10 +172,11 @@ try {
       full: true
     });
 
-    assert.strictEqual(res.profile, 'full', 'Profile should be full');
+    assert.strictEqual(res.profile, 'hybrid', 'Profile should normalize to hybrid');
     assert.strictEqual(res.methodology, 'scrum', 'Methodology should be scrum');
     assert.strictEqual(res.enabledTabs.sprint, true, 'Sprint tab should be enabled');
     assert.strictEqual(res.modules.sprint, true, 'Sprint module should be enabled');
+    assert.strictEqual(res.modules.release, true, 'Release module should be enabled');
     assert.strictEqual(res.modules.timeline, true, 'Timeline module should be enabled');
     assert.strictEqual(res.modules.metrics, true, 'Metrics module should be enabled');
     assert.strictEqual(res.modules.calendar, true, 'Calendar module should be enabled');
@@ -177,13 +185,21 @@ try {
     const config = JSON.parse(fs.readFileSync(path.join(repoFull, '.gripm/config.json'), 'utf8'));
     assert.strictEqual(config.methodology, 'scrum');
     assert.strictEqual(config.modules.sprint, true);
+    assert.strictEqual(config.modules.release, true);
     assert.strictEqual(config.modules.timeline, true);
     assert.strictEqual(config.modules.metrics, true);
     assert.strictEqual(config.modules.calendar, true);
     assert.strictEqual(config.estimation.enabled, true);
     assert.strictEqual(config.estimation.method, 'fibonacci');
     assert.strictEqual(fs.existsSync(path.join(repoFull, 'AGENTS.md')), true);
-    console.log('  ✅ Batteries Included preset verified');
+
+    // Explicit --hybrid preset check
+    const repoHybrid = path.join(tempRoot, 'hybrid-repo');
+    fs.mkdirSync(repoHybrid, { recursive: true });
+    const resHybrid = await runInitWizard(repoHybrid, { isInteractive: false, hybrid: true });
+    assert.strictEqual(resHybrid.profile, 'hybrid');
+    assert.strictEqual(resHybrid.modules.sprint, true);
+    console.log('  ✅ Hybrid Team / Agile preset verified');
   }
 
   // --- 5. Project identity & custom codePrefix without truncation ---
@@ -481,7 +497,15 @@ try {
         scripts: {}
       }, null, 2), 'utf8');
       const runnerPath = path.join(path.dirname(fileURLToPath(import.meta.url)), 'gripm-runner.js');
-      const cliRuntimeFlags = process.execArgv.filter(flag => flag === '--experimental-strip-types');
+      const cliRuntimeFlags = [];
+      for (let i = 0; i < process.execArgv.length; i++) {
+        const flag = process.execArgv[i];
+        if (flag === '--experimental-strip-types') {
+          cliRuntimeFlags.push(flag);
+        } else if (flag === '--loader' && process.execArgv[i + 1]) {
+          cliRuntimeFlags.push(flag, process.execArgv[++i]);
+        }
+      }
       const cliFailure = spawnSync(process.execPath, [
         ...cliRuntimeFlags,
         runnerPath,
@@ -586,8 +610,8 @@ try {
     });
 
     assert.ok(res.auditReport, 'Debe incluir auditReport en el resultado');
-    assert.strictEqual(res.recommendedProfile, 'full', 'Con TypeScript y tests debe recomendar perfil full');
-    assert.strictEqual(res.profile, 'full', 'En modo non-interactive sin flag explícita adopta la recomendación');
+    assert.strictEqual(res.recommendedProfile, 'hybrid', 'Con TypeScript y tests debe recomendar perfil hybrid');
+    assert.strictEqual(res.profile, 'hybrid', 'En modo non-interactive sin flag explícita adopta la recomendación');
     console.log('  ✅ Smart profile recommendation para TS + tests verificado');
 
     // Simple repo without tests
@@ -600,8 +624,8 @@ try {
       yes: true
     });
 
-    assert.strictEqual(resSimple.recommendedProfile, 'minimal', 'Repo simple sin tests debe recomendar minimal');
-    assert.strictEqual(resSimple.profile, 'minimal', 'Adopta minimal');
+    assert.strictEqual(resSimple.recommendedProfile, 'solo', 'Repo simple sin tests debe recomendar solo');
+    assert.strictEqual(resSimple.profile, 'solo', 'Adopta solo');
     console.log('  ✅ Smart profile recommendation para repos simples verificado');
   }
 

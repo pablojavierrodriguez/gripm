@@ -3847,7 +3847,7 @@ function readProjectBacklog(project, listTasksFn) {
       if (releases.length > 0) {
         for (const rel of releases) {
           const vClean = (rel.version || "").replace(/^v/i, "");
-          const existingCodes = new Set((rel.itemCodes || []).map((c6) => c6.toUpperCase()));
+          const existingCodes = new Set((rel.itemCodes || []).map((c7) => c7.toUpperCase()));
           for (const it of items) {
             const itRel = (it.release || it.targetRelease || "").replace(/^v/i, "");
             const inReleases = (it.releases || []).some((r) => r.replace(/^v/i, "") === vClean);
@@ -4159,7 +4159,7 @@ function saveTask(project, item) {
                 for (const rel of relsData) {
                   const vClean = (rel.version || "").replace(/^v/i, "");
                   if (!rel.itemCodes) rel.itemCodes = [];
-                  const idx2 = rel.itemCodes.findIndex((c6) => c6.toUpperCase() === taskCode);
+                  const idx2 = rel.itemCodes.findIndex((c7) => c7.toUpperCase() === taskCode);
                   if (targetVersion && vClean === targetVersion) {
                     versionFound = true;
                     if (idx2 < 0) {
@@ -5106,8 +5106,8 @@ var init_backlogService = __esm({
 });
 
 // server/sse/sseManager.ts
-import fs22 from "node:fs";
-import path23 from "node:path";
+import fs23 from "node:fs";
+import path24 from "node:path";
 function broadcastSse(event, data) {
   const msg = `event: ${event}
 data: ${JSON.stringify(data)}
@@ -5138,15 +5138,15 @@ function setupProjectWatchers() {
   closeWatchers();
   const registry = getRegistry();
   const dirsToWatch = /* @__PURE__ */ new Set();
-  const dataDir = path23.resolve(PKG_ROOT4, "data");
-  if (fs22.existsSync(dataDir)) dirsToWatch.add(dataDir);
+  const dataDir = path24.resolve(PKG_ROOT4, "data");
+  if (fs23.existsSync(dataDir)) dirsToWatch.add(dataDir);
   for (const p of registry.projects) {
     try {
-      if (p.repoPath && fs22.existsSync(p.repoPath)) {
-        const backlogDir = path23.join(p.repoPath, p.backlogDir || "backlog");
-        if (fs22.existsSync(backlogDir)) dirsToWatch.add(backlogDir);
-        const gripmDir = path23.join(p.repoPath, ".gripm");
-        if (fs22.existsSync(gripmDir)) dirsToWatch.add(gripmDir);
+      if (p.repoPath && fs23.existsSync(p.repoPath)) {
+        const backlogDir = path24.join(p.repoPath, p.backlogDir || "backlog");
+        if (fs23.existsSync(backlogDir)) dirsToWatch.add(backlogDir);
+        const gripmDir = path24.join(p.repoPath, ".gripm");
+        if (fs23.existsSync(gripmDir)) dirsToWatch.add(gripmDir);
       }
     } catch (err) {
       console.warn(`[gripm Watcher] Error checking repoPath for ${p.id}:`, err.message);
@@ -5165,7 +5165,7 @@ function setupProjectWatchers() {
   };
   for (const dir of dirsToWatch) {
     try {
-      const watcher = fs22.watch(dir, { recursive: true }, (_eventType, filename) => {
+      const watcher = fs23.watch(dir, { recursive: true }, (_eventType, filename) => {
         if (filename && (filename.endsWith(".log") || filename.endsWith(".tmp") || filename.includes(".git") || filename.startsWith(".") && !filename.includes("gripm") && !filename.includes("backlog"))) {
           return;
         }
@@ -5483,32 +5483,32 @@ var init_auditService = __esm({
 });
 
 // server/services/fsExplorer.ts
-import fs23 from "node:fs";
-import path24 from "node:path";
+import fs24 from "node:fs";
+import path25 from "node:path";
 import os2 from "node:os";
 function getAllowedBrowseRoots() {
   const roots = [];
   const homedir = os2.homedir();
   if (homedir) {
-    roots.push(path24.resolve(homedir));
+    roots.push(path25.resolve(homedir));
     try {
-      roots.push(fs23.realpathSync(homedir));
+      roots.push(fs24.realpathSync(homedir));
     } catch {
     }
   }
   const cwd = process.cwd();
   if (cwd) {
-    roots.push(path24.resolve(cwd));
+    roots.push(path25.resolve(cwd));
     try {
-      roots.push(fs23.realpathSync(cwd));
+      roots.push(fs24.realpathSync(cwd));
     } catch {
     }
   }
   const tmpdir = os2.tmpdir();
   if (tmpdir) {
-    roots.push(path24.resolve(tmpdir));
+    roots.push(path25.resolve(tmpdir));
     try {
-      roots.push(fs23.realpathSync(tmpdir));
+      roots.push(fs24.realpathSync(tmpdir));
     } catch {
     }
   }
@@ -5517,9 +5517,9 @@ function getAllowedBrowseRoots() {
     if (reg && Array.isArray(reg.projects)) {
       for (const p of reg.projects) {
         if (p.repoPath) {
-          roots.push(path24.resolve(p.repoPath));
+          roots.push(path25.resolve(p.repoPath));
           try {
-            roots.push(fs23.realpathSync(p.repoPath));
+            roots.push(fs24.realpathSync(p.repoPath));
           } catch {
           }
         }
@@ -5529,11 +5529,11 @@ function getAllowedBrowseRoots() {
   }
   const extra = process.env.GRIPM_ALLOWED_PATHS;
   if (extra) {
-    for (const p of extra.split(path24.delimiter)) {
+    for (const p of extra.split(path25.delimiter)) {
       if (p.trim()) {
-        roots.push(path24.resolve(p.trim()));
+        roots.push(path25.resolve(p.trim()));
         try {
-          roots.push(fs23.realpathSync(p.trim()));
+          roots.push(fs24.realpathSync(p.trim()));
         } catch {
         }
       }
@@ -5544,14 +5544,14 @@ function getAllowedBrowseRoots() {
 function isSystemRootDir(targetPath) {
   if (!targetPath || typeof targetPath !== "string") return true;
   try {
-    const resolved = path24.resolve(targetPath);
-    const parsed = path24.parse(resolved);
+    const resolved = path25.resolve(targetPath);
+    const parsed = path25.parse(resolved);
     if (resolved.toLowerCase() === parsed.root.toLowerCase()) return true;
     const tmp = os2.tmpdir();
     if (tmp) {
-      if (isPathContained(resolved, path24.resolve(tmp))) return false;
+      if (isPathContained(resolved, path25.resolve(tmp))) return false;
       try {
-        const realTmp = fs23.realpathSync(tmp);
+        const realTmp = fs24.realpathSync(tmp);
         if (realTmp && isPathContained(resolved, realTmp)) return false;
       } catch {
       }
@@ -5570,27 +5570,27 @@ function isSystemRootDir(targetPath) {
       "/proc",
       "/dev"
     ];
-    return restrictedPrefixes.some((p) => lower === p || lower.startsWith(p + path24.sep));
+    return restrictedPrefixes.some((p) => lower === p || lower.startsWith(p + path25.sep));
   } catch {
     return true;
   }
 }
 function isPathContained(targetPath, rootDir) {
-  const relative = path24.relative(rootDir, targetPath);
-  return !relative.startsWith("..") && !path24.isAbsolute(relative);
+  const relative = path25.relative(rootDir, targetPath);
+  return !relative.startsWith("..") && !path25.isAbsolute(relative);
 }
 function isAllowedBrowsePath(targetPath, extraRoots = []) {
   if (!targetPath || typeof targetPath !== "string") return false;
   try {
-    const normalized = path24.resolve(path24.normalize(targetPath));
+    const normalized = path25.resolve(path25.normalize(targetPath));
     if (isSystemRootDir(normalized)) return false;
     const baseRoots = getAllowedBrowseRoots();
     const roots = [...baseRoots];
     for (const er of extraRoots) {
       if (er) {
-        roots.push(path24.resolve(er));
+        roots.push(path25.resolve(er));
         try {
-          roots.push(fs23.realpathSync(er));
+          roots.push(fs24.realpathSync(er));
         } catch {
         }
       }
@@ -5601,17 +5601,17 @@ function isAllowedBrowsePath(targetPath, extraRoots = []) {
     let realPath = normalized;
     while (true) {
       try {
-        const resolvedAncestor = fs23.realpathSync(current);
-        realPath = remainingSegments.length > 0 ? path24.join(resolvedAncestor, ...remainingSegments) : resolvedAncestor;
+        const resolvedAncestor = fs24.realpathSync(current);
+        realPath = remainingSegments.length > 0 ? path25.join(resolvedAncestor, ...remainingSegments) : resolvedAncestor;
         break;
       } catch (err) {
         if (err && (err.code === "ENOENT" || err.code === "ENOTDIR")) {
-          const parent = path24.dirname(current);
+          const parent = path25.dirname(current);
           if (parent === current) {
             realPath = current;
             break;
           }
-          remainingSegments.unshift(path24.basename(current));
+          remainingSegments.unshift(path25.basename(current));
           current = parent;
         } else {
           return false;
@@ -5626,20 +5626,20 @@ function isAllowedBrowsePath(targetPath, extraRoots = []) {
 }
 function getSafeInitialBrowseDir() {
   const candidates = [
-    path24.resolve(process.cwd(), ".."),
+    path25.resolve(process.cwd(), ".."),
     process.cwd(),
     os2.homedir()
   ];
   for (const candidate of candidates) {
     try {
-      if (candidate && fs23.existsSync(candidate) && isAllowedBrowsePath(candidate)) {
-        fs23.readdirSync(candidate);
+      if (candidate && fs24.existsSync(candidate) && isAllowedBrowsePath(candidate)) {
+        fs24.readdirSync(candidate);
         return candidate;
       }
     } catch {
     }
   }
-  return path24.resolve(os2.homedir() || process.cwd());
+  return path25.resolve(os2.homedir() || process.cwd());
 }
 var init_fsExplorer = __esm({
   "server/services/fsExplorer.ts"() {
@@ -5649,16 +5649,16 @@ var init_fsExplorer = __esm({
 });
 
 // server/routes/audit.ts
-import path25 from "node:path";
+import path26 from "node:path";
 function clearAuditCache(repoPath) {
   if (repoPath) {
-    auditCache.delete(path25.resolve(repoPath));
+    auditCache.delete(path26.resolve(repoPath));
   } else {
     auditCache.clear();
   }
 }
 function getCachedAudit(repoPath) {
-  const key = path25.resolve(repoPath);
+  const key = path26.resolve(repoPath);
   const entry = auditCache.get(key);
   if (entry && Date.now() - entry.timestamp < CACHE_TTL_MS2) {
     return entry.report;
@@ -5666,7 +5666,7 @@ function getCachedAudit(repoPath) {
   return null;
 }
 function setCachedAudit(repoPath, report) {
-  const key = path25.resolve(repoPath);
+  const key = path26.resolve(repoPath);
   auditCache.set(key, {
     report,
     timestamp: Date.now()
@@ -5686,8 +5686,8 @@ function resolveAuditProject(req, activeProject, registry, body) {
     if (!isAllowedBrowsePath(customPath)) {
       return { error: "Target path is outside allowed repository paths", statusCode: 400 };
     }
-    repoPath = path25.resolve(customPath);
-    if (!project || project.repoPath && path25.resolve(project.repoPath) !== repoPath) {
+    repoPath = path26.resolve(customPath);
+    if (!project || project.repoPath && path26.resolve(project.repoPath) !== repoPath) {
       project = {
         id: projectId || "custom-audit-project",
         name: "Custom Audit Project",
@@ -5700,8 +5700,8 @@ function resolveAuditProject(req, activeProject, registry, body) {
     }
   } else {
     const targetRepoEnv = process.env.GRIPM_TARGET_REPO;
-    repoPath = project?.repoPath || (targetRepoEnv ? path25.resolve(targetRepoEnv) : path25.resolve(process.cwd()));
-    repoPath = path25.resolve(repoPath);
+    repoPath = project?.repoPath || (targetRepoEnv ? path26.resolve(targetRepoEnv) : path26.resolve(process.cwd()));
+    repoPath = path26.resolve(repoPath);
   }
   const finalProject = project || {
     id: "default",
@@ -5902,7 +5902,6 @@ async function handleAuditRoutes(req, res, pathname, activeProject, registry) {
         existingLocRefs.add(fileLocKey);
       }
       if (taskIds.length > 0) {
-        BacklogService.syncBacklog(project, { autoFix: false });
         broadcastSse("backlog_changed", {
           projectId: project.id,
           action: "todos_imported",
@@ -5942,12 +5941,12 @@ var init_audit = __esm({
 });
 
 // scripts/import-docs.js
-import fs24 from "node:fs";
-import path26 from "node:path";
+import fs25 from "node:fs";
+import path27 from "node:path";
 import { fileURLToPath as fileURLToPath9 } from "node:url";
 function runMigration(docsDir = M3_DOCS_DIR, targetFile = OUT_FILE, projectMeta = null) {
   console.log(`[gripm Migrator] Starting migration from: ${docsDir}`);
-  if (!fs24.existsSync(docsDir)) {
+  if (!fs25.existsSync(docsDir)) {
     throw new Error(`Docs directory not found: ${docsDir}`);
   }
   if (!projectMeta) {
@@ -5963,28 +5962,28 @@ function runMigration(docsDir = M3_DOCS_DIR, targetFile = OUT_FILE, projectMeta 
   }
   const ctx = { codePrefix, projectId: projectMeta.id };
   const itemsMap = /* @__PURE__ */ new Map();
-  const qualityLogPath = path26.join(docsDir, "QUALITY_LOG.md");
-  if (fs24.existsSync(qualityLogPath)) {
-    const content = fs24.readFileSync(qualityLogPath, "utf8");
+  const qualityLogPath = path27.join(docsDir, "QUALITY_LOG.md");
+  if (fs25.existsSync(qualityLogPath)) {
+    const content = fs25.readFileSync(qualityLogPath, "utf8");
     parseQualityLog(content, itemsMap, ctx);
   } else {
     console.warn(`[gripm Migrator] Warning: QUALITY_LOG.md not found at ${qualityLogPath}`);
   }
-  const backlogPath = path26.join(docsDir, "BACKLOG.md");
-  if (fs24.existsSync(backlogPath)) {
-    const content = fs24.readFileSync(backlogPath, "utf8");
+  const backlogPath = path27.join(docsDir, "BACKLOG.md");
+  if (fs25.existsSync(backlogPath)) {
+    const content = fs25.readFileSync(backlogPath, "utf8");
     parseBacklog(content, itemsMap, ctx);
   } else {
     console.warn(`[gripm Migrator] Warning: BACKLOG.md not found at ${backlogPath}`);
   }
-  const specsDir = path26.join(docsDir, "specs");
-  if (fs24.existsSync(specsDir)) {
+  const specsDir = path27.join(docsDir, "specs");
+  if (fs25.existsSync(specsDir)) {
     parseSpecs(specsDir, itemsMap, ctx);
   }
   const releases = [];
-  const releaseNotesPath = path26.join(docsDir, "RELEASE_NOTES.md");
-  if (fs24.existsSync(releaseNotesPath)) {
-    const content = fs24.readFileSync(releaseNotesPath, "utf8");
+  const releaseNotesPath = path27.join(docsDir, "RELEASE_NOTES.md");
+  if (fs25.existsSync(releaseNotesPath)) {
+    const content = fs25.readFileSync(releaseNotesPath, "utf8");
     const parsedReleases = parseReleaseNotes(content, itemsMap, ctx);
     releases.push(...parsedReleases);
   }
@@ -6010,10 +6009,10 @@ function runMigration(docsDir = M3_DOCS_DIR, targetFile = OUT_FILE, projectMeta 
     lastUpdated: (/* @__PURE__ */ new Date()).toISOString()
   };
   if (targetFile) {
-    if (!fs24.existsSync(path26.dirname(targetFile))) {
-      fs24.mkdirSync(path26.dirname(targetFile), { recursive: true });
+    if (!fs25.existsSync(path27.dirname(targetFile))) {
+      fs25.mkdirSync(path27.dirname(targetFile), { recursive: true });
     }
-    fs24.writeFileSync(targetFile, JSON.stringify(boardData, null, 2), "utf8");
+    fs25.writeFileSync(targetFile, JSON.stringify(boardData, null, 2), "utf8");
     console.log(`[gripm Migrator] Migration successfully written to ${targetFile}`);
   }
   console.log(`[gripm Migrator] Summary: ${items.length} items, ${releases.length} releases, 1 project.`);
@@ -6044,7 +6043,7 @@ function parseQualityLog(content, itemsMap, ctx) {
       continue;
     }
     if (inTable && trimmed.startsWith("|")) {
-      const cols = trimmed.split("|").map((c6) => c6.trim()).filter((_, idx, arr) => idx > 0 && idx < arr.length - 1);
+      const cols = trimmed.split("|").map((c7) => c7.trim()).filter((_, idx, arr) => idx > 0 && idx < arr.length - 1);
       if (cols.length >= 6) {
         const rawId = cols[0].replace(/\*\*/g, "").replace(/`/g, "").trim();
         const area = cols[1].replace(/\*\*/g, "").trim();
@@ -6191,10 +6190,10 @@ ${problema}`;
   }
 }
 function parseSpecs(specsDir, itemsMap, ctx) {
-  const files = fs24.readdirSync(specsDir).filter((f) => f.endsWith(".md"));
+  const files = fs25.readdirSync(specsDir).filter((f) => f.endsWith(".md"));
   for (const file of files) {
-    const filePath = path26.join(specsDir, file);
-    const content = fs24.readFileSync(filePath, "utf8");
+    const filePath = path27.join(specsDir, file);
+    const content = fs25.readFileSync(filePath, "utf8");
     const titleMatch = content.match(/^#\s+(.+)$/m);
     const title = titleMatch ? titleMatch[1].replace(/[- - - ].*$/, "").trim() : file.replace(".md", "");
     const paras = content.split("\n\n").map((p) => p.trim()).filter((p) => p && !p.startsWith("#"));
@@ -6265,10 +6264,10 @@ var init_import_docs = __esm({
   "scripts/import-docs.js"() {
     "use strict";
     __filename10 = fileURLToPath9(import.meta.url);
-    __dirname8 = path26.dirname(__filename10);
+    __dirname8 = path27.dirname(__filename10);
     M3_DOCS_DIR = process.env.M3_DOCS_DIR || "";
-    DATA_DIR = path26.join(__dirname8, "../data");
-    OUT_FILE = path26.join(DATA_DIR, "gripm-board.json");
+    DATA_DIR = path27.join(__dirname8, "../data");
+    OUT_FILE = path27.join(DATA_DIR, "gripm-board.json");
     if (process.argv[1] && fileURLToPath9(import.meta.url) === process.argv[1]) {
       try {
         if (!process.env.M3_DOCS_DIR) {
@@ -6285,12 +6284,12 @@ var init_import_docs = __esm({
 });
 
 // server/routes/projectsRoutes.ts
-import fs25 from "node:fs";
-import path27 from "node:path";
+import fs26 from "node:fs";
+import path28 from "node:path";
 function getVisibleProjects(projects, activeProject) {
   return projects.filter((p) => {
     if (p.isDemo || p.id === "demo") return true;
-    if (activeProject && (p.id === activeProject.id || p.repoPath && activeProject.repoPath && path27.resolve(p.repoPath) === path27.resolve(activeProject.repoPath))) {
+    if (activeProject && (p.id === activeProject.id || p.repoPath && activeProject.repoPath && path28.resolve(p.repoPath) === path28.resolve(activeProject.repoPath))) {
       return true;
     }
     if (p.repoPath) {
@@ -6386,13 +6385,13 @@ async function handleProjectsRoutes(req, res, pathname, _url, searchParams, acti
     let storageType = body.storageType;
     let backlogDir = body.backlogDir || "backlog";
     if (body.backlogDir) {
-      const normBacklog = path27.normalize(body.backlogDir);
-      if (path27.isAbsolute(normBacklog) || normBacklog.startsWith("..") || normBacklog.includes(`..${path27.sep}`)) {
+      const normBacklog = path28.normalize(body.backlogDir);
+      if (path28.isAbsolute(normBacklog) || normBacklog.startsWith("..") || normBacklog.includes(`..${path28.sep}`)) {
         sendJson(res, 400, { ok: false, error: "Invalid backlogDir: must be a relative directory inside the repository" });
         return true;
       }
     }
-    const normalizedRepoPath = body.repoPath ? path27.normalize(body.repoPath.trim()) : void 0;
+    const normalizedRepoPath = body.repoPath ? path28.normalize(body.repoPath.trim()) : void 0;
     if (normalizedRepoPath && !isAllowedBrowsePath(normalizedRepoPath)) {
       sendJson(res, 403, { error: "Forbidden: repoPath is outside allowed roots" });
       return true;
@@ -6441,7 +6440,7 @@ async function handleProjectsRoutes(req, res, pathname, _url, searchParams, acti
   }
   if (req.method === "POST" && pathname === "/api/projects/detect-path") {
     const body = await getBody(req, res);
-    const inputPath = body.repoPath ? path27.normalize(body.repoPath.trim()) : "";
+    const inputPath = body.repoPath ? path28.normalize(body.repoPath.trim()) : "";
     if (!inputPath) {
       sendJson(res, 400, { error: "repoPath required" });
       return true;
@@ -6450,8 +6449,8 @@ async function handleProjectsRoutes(req, res, pathname, _url, searchParams, acti
       sendJson(res, 403, { error: "Forbidden: repoPath is outside allowed roots" });
       return true;
     }
-    const exists = fs25.existsSync(inputPath);
-    const isGit = exists && fs25.existsSync(path27.join(inputPath, ".git"));
+    const exists = fs26.existsSync(inputPath);
+    const isGit = exists && fs26.existsSync(path28.join(inputPath, ".git"));
     const detection = detectProjectStorage(inputPath);
     sendJson(res, 200, {
       ok: true,
@@ -6501,30 +6500,30 @@ async function handleProjectsRoutes(req, res, pathname, _url, searchParams, acti
     if (!targetDir) {
       targetDir = getSafeInitialBrowseDir();
     } else {
-      targetDir = path27.resolve(path27.normalize(targetDir));
+      targetDir = path28.resolve(path28.normalize(targetDir));
       if (!isAllowedBrowsePath(targetDir)) {
         sendJson(res, 403, { error: "Forbidden: Path is outside allowed roots" });
         return true;
       }
     }
     try {
-      if (!fs25.existsSync(targetDir)) {
+      if (!fs26.existsSync(targetDir)) {
         targetDir = getSafeInitialBrowseDir();
       }
-      const stat = fs25.statSync(targetDir);
+      const stat = fs26.statSync(targetDir);
       if (!stat.isDirectory()) {
-        targetDir = path27.dirname(targetDir);
+        targetDir = path28.dirname(targetDir);
       }
       if (!isAllowedBrowsePath(targetDir)) {
         sendJson(res, 403, { error: "Forbidden: Path is outside allowed roots" });
         return true;
       }
-      const parent = path27.dirname(targetDir);
+      const parent = path28.dirname(targetDir);
       const parentPath = parent !== targetDir && isAllowedBrowsePath(parent) ? parent : null;
       let entries = [];
       let dirWarning = void 0;
       try {
-        entries = fs25.readdirSync(targetDir, { withFileTypes: true });
+        entries = fs26.readdirSync(targetDir, { withFileTypes: true });
       } catch (readErr) {
         console.warn(`[gripm FS] Cannot scan ${targetDir}: ${readErr.message}`);
         dirWarning = readErr.code === "EPERM" || readErr.code === "EACCES" ? `Permiso restringido por el sistema al explorar esta carpeta (${readErr.message}). Puedes escribir o pegar la ruta exacta manualmente.` : `No se pudieron leer subcarpetas: ${readErr.message}`;
@@ -6534,12 +6533,12 @@ async function handleProjectsRoutes(req, res, pathname, _url, searchParams, acti
         if (!entry.isDirectory()) continue;
         if (entry.name.startsWith(".") && entry.name !== ".backlog") continue;
         if (["node_modules", "dist", "build", ".git", "$RECYCLE.BIN", "System Volume Information"].includes(entry.name)) continue;
-        const fullPath = path27.join(targetDir, entry.name);
+        const fullPath = path28.join(targetDir, entry.name);
         let isGit = false;
         let hasBacklog = false;
         try {
-          isGit = fs25.existsSync(path27.join(fullPath, ".git"));
-          hasBacklog = fs25.existsSync(path27.join(fullPath, "backlog")) || fs25.existsSync(path27.join(fullPath, ".backlog"));
+          isGit = fs26.existsSync(path28.join(fullPath, ".git"));
+          hasBacklog = fs26.existsSync(path28.join(fullPath, "backlog")) || fs26.existsSync(path28.join(fullPath, ".backlog"));
         } catch {
         }
         folders.push({
@@ -6554,9 +6553,9 @@ async function handleProjectsRoutes(req, res, pathname, _url, searchParams, acti
       let hasCurrentBacklog = false;
       let hasCurrentGripm = false;
       try {
-        isCurrentGit = fs25.existsSync(path27.join(targetDir, ".git"));
-        hasCurrentBacklog = fs25.existsSync(path27.join(targetDir, "backlog")) || fs25.existsSync(path27.join(targetDir, ".backlog"));
-        hasCurrentGripm = fs25.existsSync(path27.join(targetDir, ".gripm"));
+        isCurrentGit = fs26.existsSync(path28.join(targetDir, ".git"));
+        hasCurrentBacklog = fs26.existsSync(path28.join(targetDir, "backlog")) || fs26.existsSync(path28.join(targetDir, ".backlog"));
+        hasCurrentGripm = fs26.existsSync(path28.join(targetDir, ".gripm"));
       } catch {
       }
       sendJson(res, 200, {
@@ -6572,7 +6571,7 @@ async function handleProjectsRoutes(req, res, pathname, _url, searchParams, acti
       return true;
     } catch (browseErr) {
       const safeDir = getSafeInitialBrowseDir();
-      const parent = path27.dirname(safeDir);
+      const parent = path28.dirname(safeDir);
       const parentPath = parent !== safeDir && isAllowedBrowsePath(parent) ? parent : null;
       sendJson(res, 200, {
         ok: true,
@@ -6603,9 +6602,9 @@ async function handleProjectsRoutes(req, res, pathname, _url, searchParams, acti
       return true;
     }
     const currentBacklog = readProjectBacklog2(project);
-    const tasksDir = path27.join(project.repoPath, "backlog/tasks");
-    if (!fs25.existsSync(tasksDir)) {
-      fs25.mkdirSync(tasksDir, { recursive: true });
+    const tasksDir = path28.join(project.repoPath, "backlog/tasks");
+    if (!fs26.existsSync(tasksDir)) {
+      fs26.mkdirSync(tasksDir, { recursive: true });
     }
     let converted = 0;
     for (const item of currentBacklog.items) {
@@ -6631,10 +6630,10 @@ async function handleProjectsRoutes(req, res, pathname, _url, searchParams, acti
       return true;
     }
     const currentBacklog = readProjectBacklog2(project);
-    const jsonPath = path27.join(project.repoPath, ".gripm/backlog.json");
-    const gripmDir = path27.dirname(jsonPath);
-    if (!fs25.existsSync(gripmDir)) {
-      fs25.mkdirSync(gripmDir, { recursive: true });
+    const jsonPath = path28.join(project.repoPath, ".gripm/backlog.json");
+    const gripmDir = path28.dirname(jsonPath);
+    if (!fs26.existsSync(gripmDir)) {
+      fs26.mkdirSync(gripmDir, { recursive: true });
     }
     atomicWriteFileSync2(jsonPath, JSON.stringify(currentBacklog, null, 2), "utf8");
     project.storageType = "json";
@@ -6709,7 +6708,7 @@ async function handleProjectsRoutes(req, res, pathname, _url, searchParams, acti
         sendJson(res, 403, { ok: false, error: "Forbidden: docsPath is outside allowed roots" });
         return true;
       }
-      if (!docsDir || !fs25.existsSync(docsDir)) {
+      if (!docsDir || !fs26.existsSync(docsDir)) {
         sendJson(res, 400, {
           ok: false,
           error: `El proyecto "${targetProject.name}" no tiene una carpeta de documentaci\xF3n vinculada (/docs) v\xE1lida o existente.`
@@ -6725,9 +6724,9 @@ async function handleProjectsRoutes(req, res, pathname, _url, searchParams, acti
           updatedCount++;
         }
         if (boardData.releases && boardData.releases.length > 0 && targetProject.repoPath) {
-          const releasesPath = path27.join(targetProject.repoPath, targetProject.backlogDir || "backlog", "releases.json");
+          const releasesPath = path28.join(targetProject.repoPath, targetProject.backlogDir || "backlog", "releases.json");
           try {
-            if (!fs25.existsSync(path27.dirname(releasesPath))) fs25.mkdirSync(path27.dirname(releasesPath), { recursive: true });
+            if (!fs26.existsSync(path28.dirname(releasesPath))) fs26.mkdirSync(path28.dirname(releasesPath), { recursive: true });
             atomicWriteFileSync2(releasesPath, JSON.stringify(boardData.releases, null, 2), "utf8");
           } catch (relErr) {
             console.warn("[gripm] Error saving releases during import:", relErr.message);
@@ -6780,8 +6779,8 @@ var init_projectsRoutes = __esm({
 });
 
 // server/routes/cyclesRoutes.ts
-import fs26 from "node:fs";
-import path28 from "node:path";
+import fs27 from "node:fs";
+import path29 from "node:path";
 async function handleCyclesRoutes(req, res, pathname, searchParams, registry) {
   if (req.method === "POST" && pathname === "/api/releases") {
     const body = await getBody(req, res);
@@ -6817,7 +6816,7 @@ async function handleCyclesRoutes(req, res, pathname, searchParams, registry) {
       targetDate: body.targetDate !== void 0 ? body.targetDate : existingRel ? existingRel.targetDate : void 0,
       scopeNotes: body.scopeNotes !== void 0 ? body.scopeNotes : existingRel ? existingRel.scopeNotes : void 0
     };
-    const itemCodeSet = new Set((release.itemCodes || []).map((c6) => c6.toUpperCase()));
+    const itemCodeSet = new Set((release.itemCodes || []).map((c7) => c7.toUpperCase()));
     const relVCLean = (release.version || "").replace(/^v/i, "");
     backlog.items = backlog.items.map((it) => {
       const codeUpper = (it.code || it.id || "").toUpperCase();
@@ -6906,9 +6905,9 @@ async function handleCyclesRoutes(req, res, pathname, searchParams, registry) {
       const parsed = parseReleaseNotesMd(project.repoPath, project.codePrefix, backlog.items);
       if (parsed.length > 0) {
         backlog.releases = parsed;
-        const releasesPath = path28.join(project.repoPath, project.backlogDir || "backlog", "releases.json");
+        const releasesPath = path29.join(project.repoPath, project.backlogDir || "backlog", "releases.json");
         try {
-          if (!fs26.existsSync(path28.dirname(releasesPath))) fs26.mkdirSync(path28.dirname(releasesPath), { recursive: true });
+          if (!fs27.existsSync(path29.dirname(releasesPath))) fs27.mkdirSync(path29.dirname(releasesPath), { recursive: true });
           atomicWriteFileSync2(releasesPath, JSON.stringify(backlog.releases, null, 2), "utf8");
         } catch (err) {
           console.warn(`[gripm API] Error saving synced releases:`, err.message);
@@ -7032,13 +7031,13 @@ async function handleCyclesRoutes(req, res, pathname, searchParams, registry) {
     }
     if (body.retro) {
       try {
-        const retrosDir = path28.join(project.repoPath || "", project.backlogDir || "backlog", "retros");
-        if (!fs26.existsSync(retrosDir)) {
-          fs26.mkdirSync(retrosDir, { recursive: true });
+        const retrosDir = path29.join(project.repoPath || "", project.backlogDir || "backlog", "retros");
+        if (!fs27.existsSync(retrosDir)) {
+          fs27.mkdirSync(retrosDir, { recursive: true });
         }
         const todayStr = (/* @__PURE__ */ new Date()).toISOString().split("T")[0];
         const sprintKey = String(updatedSprint.id || newName).toLowerCase().replace(/[^a-z0-9_-]/g, "-");
-        const retroFile = path28.join(retrosDir, `${sprintKey}-retro.md`);
+        const retroFile = path29.join(retrosDir, `${sprintKey}-retro.md`);
         const r = body.retro;
         const md = `# Retrospectiva - ${newName}
 
@@ -7077,15 +7076,15 @@ ${Array.isArray(r.actions) && r.actions.length > 0 ? r.actions.map((act) => `- [
       sendJson(res, 400, { error: "Project not found" });
       return true;
     }
-    const retrosDir = path28.join(project.repoPath || "", project.backlogDir || "backlog", "retros");
-    if (!fs26.existsSync(retrosDir)) {
+    const retrosDir = path29.join(project.repoPath || "", project.backlogDir || "backlog", "retros");
+    if (!fs27.existsSync(retrosDir)) {
       sendJson(res, 200, { retros: [] });
       return true;
     }
-    const files = fs26.readdirSync(retrosDir).filter((f) => f.endsWith(".md"));
+    const files = fs27.readdirSync(retrosDir).filter((f) => f.endsWith(".md"));
     const retros = files.map((f) => {
-      const full = path28.join(retrosDir, f);
-      const raw = fs26.readFileSync(full, "utf8");
+      const full = path29.join(retrosDir, f);
+      const raw = fs27.readFileSync(full, "utf8");
       const titleMatch = raw.match(/^#\s+(.+)$/m);
       const dateMatch = raw.match(/\*\*Fecha:\*\*\s*([^\n]+)/);
       return {
@@ -7148,8 +7147,8 @@ var init_cyclesRoutes = __esm({
 });
 
 // server/routes/api.ts
-import fs27 from "node:fs";
-import path29 from "node:path";
+import fs28 from "node:fs";
+import path30 from "node:path";
 async function handleApiRequest(req, res) {
   const url = req.url || "";
   const urlObj = new URL(url, "http://localhost");
@@ -7158,8 +7157,8 @@ async function handleApiRequest(req, res) {
   try {
     const registry = getRegistry();
     const targetRepoEnv = process.env.GRIPM_TARGET_REPO;
-    const targetRepo = targetRepoEnv ? path29.resolve(targetRepoEnv) : path29.resolve(process.cwd());
-    const targetProject = registry.projects.find((p) => p.repoPath && path29.resolve(p.repoPath) === targetRepo);
+    const targetRepo = targetRepoEnv ? path30.resolve(targetRepoEnv) : path30.resolve(process.cwd());
+    const targetProject = registry.projects.find((p) => p.repoPath && path30.resolve(p.repoPath) === targetRepo);
     const projectConfig = targetProject || registry.projects[0] ? readProjectConfig(targetProject || registry.projects[0]) : null;
     const envMode = process.env.GRIPM_MODE;
     const configuredMode = envMode || projectConfig?.mode;
@@ -7422,7 +7421,7 @@ var init_api = __esm({
     init_cyclesRoutes();
     appVersion = "1.0.0";
     try {
-      const pkg = JSON.parse(fs27.readFileSync(path29.resolve(PKG_ROOT4, "package.json"), "utf8"));
+      const pkg = JSON.parse(fs28.readFileSync(path30.resolve(PKG_ROOT4, "package.json"), "utf8"));
       if (pkg.version) appVersion = pkg.version;
     } catch {
     }
@@ -7509,8 +7508,8 @@ var init_plugin = __esm({
 // scripts/gripm-runner.js
 init_registryConfig();
 init_updateChecker();
-import fs28 from "node:fs";
-import path30 from "node:path";
+import fs29 from "node:fs";
+import path31 from "node:path";
 import os3 from "node:os";
 import { fileURLToPath as fileURLToPath10 } from "node:url";
 import { execFile } from "node:child_process";
@@ -7539,109 +7538,105 @@ function findPackageRoot(startDir) {
   return path3.resolve(startDir, "../..");
 }
 var PKG_ROOT = findPackageRoot(__dirname2);
-var PRESETS = {
-  minimal: {
-    id: "minimal",
-    nameEn: "Minimalist AI-First",
-    nameEs: "Minimalista AI-First",
-    descriptionEn: "Pure Kanban, no timeboxes or ceremonies, agent skill & clean backlog",
-    descriptionEs: "Kanban puro, sin timeboxes ni ceremonias, skill de agente y backlog limpio",
-    methodology: "kanban",
-    defaultView: "kanban",
-    mode: "single",
-    modules: {
-      sprint: false,
-      release: true,
-      timeline: false,
-      metrics: false,
-      calendar: false
-    },
-    enabledTabs: {
-      kanban: true,
-      sprint: false,
-      release: true,
-      timeline: false,
-      metrics: false
-    },
-    kanban: {
-      showIdeasByDefault: false,
-      showDoneHistoryByDefault: false,
-      wipLimits: {
-        "col-doing": 0,
-        "col-review": 0,
-        "col-ready": 0
-      }
-    },
-    estimation: {
-      enabled: false,
-      method: "fibonacci"
-    },
-    assets: {
-      skill: true,
-      agentsMd: false,
-      packageJson: true,
-      gitignore: true
+var SOLO_PRESET = {
+  id: "solo",
+  nameEn: "Solo / Minimal",
+  nameEs: "Solo / Minimal",
+  descriptionEn: "Kanban + MCP + mechanical gates (all add-ons toggleable anytime in Settings)",
+  descriptionEs: "Kanban + MCP + gates mec\xE1nicos (todos los add-ons activables en Settings)",
+  methodology: "kanban",
+  defaultView: "kanban",
+  mode: "single",
+  modules: {
+    sprint: false,
+    release: false,
+    timeline: false,
+    metrics: false,
+    calendar: false
+  },
+  enabledTabs: {
+    kanban: true,
+    sprint: false,
+    release: false,
+    timeline: false,
+    metrics: false
+  },
+  kanban: {
+    showIdeasByDefault: false,
+    showDoneHistoryByDefault: false,
+    wipLimits: {
+      "col-doing": 0,
+      "col-review": 0,
+      "col-ready": 0
     }
   },
-  full: {
-    id: "full",
-    nameEn: "Batteries Included",
-    nameEs: "Baterias Incluidas",
-    descriptionEn: "Full Scrum with Sprints, Releases, Timeline, Metrics and AGENTS.md",
-    descriptionEs: "Scrum completo con Sprints, Releases, Timeline, Metricas y AGENTS.md",
-    methodology: "scrum",
-    defaultView: "kanban",
-    mode: "single",
-    modules: {
-      sprint: true,
-      release: true,
-      timeline: true,
-      metrics: true,
-      calendar: true
-    },
-    enabledTabs: {
-      kanban: true,
-      sprint: true,
-      release: true,
-      timeline: true,
-      metrics: true
-    },
-    kanban: {
-      showIdeasByDefault: true,
-      showDoneHistoryByDefault: false,
-      wipLimits: {
-        "col-doing": 0,
-        "col-review": 0,
-        "col-ready": 0
-      }
-    },
-    estimation: {
-      enabled: true,
-      method: "fibonacci"
-    },
-    assets: {
-      skill: true,
-      agentsMd: true,
-      packageJson: true,
-      gitignore: true
-    }
+  estimation: {
+    enabled: false,
+    method: "fibonacci"
+  },
+  assets: {
+    skill: true,
+    agentsMd: false,
+    packageJson: true,
+    gitignore: true
   }
 };
-var COCKPIT_MODULES = [
-  { key: "release", nameEn: "Releases (Version management & changelog)", nameEs: "Releases (Gestion de versiones y changelog)", defaultOn: true },
-  { key: "sprint", nameEn: "Sprints (Timeboxes & active iterations)", nameEs: "Sprints (Timeboxes e iteraciones activas)", defaultOn: false },
-  { key: "timeline", nameEn: "Timeline / Roadmap (Schedule & milestone view)", nameEs: "Timeline / Roadmap (Planificacion temporal)", defaultOn: false },
-  { key: "metrics", nameEn: "Metrics / Analytics (Velocity & throughput)", nameEs: "Metricas / Analitica (Velocidad y flujo)", defaultOn: false },
-  { key: "calendar", nameEn: "Calendar Export (.ics integration)", nameEs: "Exportacion de Calendario (.ics)", defaultOn: false },
-  { key: "estimation", nameEn: "Estimation (Fibonacci story points)", nameEs: "Estimacion (Puntos de historia Fibonacci)", defaultOn: false },
-  { key: "ideas", nameEn: "Ideas / Discovery column in Kanban", nameEs: "Columna de Ideas / Descubrimiento en Kanban", defaultOn: false }
-];
-var REPO_ASSETS = [
-  { key: "skill", nameEn: "Agent skill (.agents/skills/gripm/SKILL.md)", nameEs: "Skill de agente (.agents/skills/gripm/SKILL.md)", defaultOn: true },
-  { key: "agentsMd", nameEn: "AGENTS.md guide (AI contribution rules)", nameEs: "Guia AGENTS.md (Reglas de contribucion para agentes)", defaultOn: true },
-  { key: "packageJson", nameEn: 'package.json start scripts ("board", "mcp")', nameEs: 'Scripts de inicio en package.json ("board", "mcp")', defaultOn: true },
-  { key: "gitignore", nameEn: ".gitignore rules for local cache & temporary files", nameEs: "Reglas en .gitignore para cache local y temporales", defaultOn: true }
-];
+var HYBRID_PRESET = {
+  id: "hybrid",
+  nameEn: "Hybrid Team / Agile",
+  nameEs: "Hybrid Team / Agile",
+  descriptionEn: "Adds Sprints/Cycles, Releases, Changelog, Timeline, Metrics & AGENTS.md governance",
+  descriptionEs: "Suma Sprints/Cycles, Releases, Changelog, Timeline, M\xE9tricas y gobernanza AGENTS.md",
+  methodology: "scrum",
+  defaultView: "kanban",
+  mode: "single",
+  modules: {
+    sprint: true,
+    release: true,
+    timeline: true,
+    metrics: true,
+    calendar: true
+  },
+  enabledTabs: {
+    kanban: true,
+    sprint: true,
+    release: true,
+    timeline: true,
+    metrics: true
+  },
+  kanban: {
+    showIdeasByDefault: true,
+    showDoneHistoryByDefault: false,
+    wipLimits: {
+      "col-doing": 0,
+      "col-review": 0,
+      "col-ready": 0
+    }
+  },
+  estimation: {
+    enabled: true,
+    method: "fibonacci"
+  },
+  assets: {
+    skill: true,
+    agentsMd: true,
+    packageJson: true,
+    gitignore: true
+  }
+};
+function normalizePresetId(raw) {
+  const val = String(raw || "").trim().toLowerCase();
+  if (val === "hybrid" || val === "full" || val === "team" || val === "agile") return "hybrid";
+  if (val === "solo" || val === "minimal") return "solo";
+  return null;
+}
+var PRESETS = {
+  solo: SOLO_PRESET,
+  hybrid: HYBRID_PRESET,
+  // Backward-compatible aliases (DEV-398)
+  minimal: SOLO_PRESET,
+  full: HYBRID_PRESET
+};
 function renderManifest(plan, isEn = true) {
   const on = "[ON] ";
   const off = "[OFF]";
@@ -7751,97 +7746,6 @@ function getAgentsMdTemplate(projectName, language = "en") {
 }
 
 // scripts/init/prompts.js
-function parseMultiSelectInput(input, totalCount, defaultIndices = []) {
-  if (input === void 0 || input === null || input.trim() === "") {
-    return [...defaultIndices];
-  }
-  const normalized = input.trim().toLowerCase();
-  if (normalized === "all" || normalized === "todos" || normalized === "*") {
-    return Array.from({ length: totalCount }, (_, i) => i);
-  }
-  if (normalized === "none" || normalized === "ninguno" || normalized === "0") {
-    return [];
-  }
-  const tokens = input.split(/[, \t]+/).filter(Boolean);
-  const selected = /* @__PURE__ */ new Set();
-  for (const token of tokens) {
-    const num = parseInt(token, 10);
-    if (!Number.isNaN(num)) {
-      const idx = num - 1;
-      if (idx >= 0 && idx < totalCount) {
-        selected.add(idx);
-      }
-    }
-  }
-  return Array.from(selected).sort((a, b) => a - b);
-}
-async function promptMultiSelect(rl, title, items, defaultIndices, isEn = true) {
-  console.log(`
-  ${title}`);
-  const defaultSet = new Set(defaultIndices);
-  items.forEach((item, index) => {
-    const isChecked = defaultSet.has(index);
-    const mark = isChecked ? "[x]" : "[ ]";
-    const label = isEn ? item.nameEn || item.name : item.nameEs || item.name || item.nameEn;
-    console.log(`     ${index + 1}. ${mark} ${label}`);
-  });
-  const promptText = isEn ? "     Select items (e.g. 1,3,5 | all | none | Enter for default): " : "     Selecciona items (ej. 1,3,5 | all | none | Enter para default): ";
-  const answer = await rl.question(promptText);
-  const selectedIndices = parseMultiSelectInput(answer, items.length, defaultIndices);
-  return selectedIndices.map((idx) => items[idx]);
-}
-async function promptChoice(rl, title, choices, defaultValue, isEn = true) {
-  const defaultIndex = Math.max(0, choices.findIndex((choice) => choice.value === defaultValue));
-  console.log(`
-  ${title}`);
-  choices.forEach((choice, index) => {
-    const marker = index === defaultIndex ? isEn ? " [Default]" : " [Predeterminado]" : "";
-    console.log(`     ${index + 1}. ${choice.label}${marker}`);
-  });
-  const answer = await rl.question(
-    isEn ? `     Select option [${defaultIndex + 1}]: ` : `     Selecciona opci\xF3n [${defaultIndex + 1}]: `
-  );
-  const selectedIndex = Number.parseInt(answer.trim(), 10) - 1;
-  return choices[selectedIndex]?.value || choices[defaultIndex].value;
-}
-async function promptPlaybookOptions(rl, choices, defaults = {}, isEn = true) {
-  const listOptions = ["harnesses", "skills", "rules", "scripts", "docs"];
-  const selected = {};
-  for (const key of listOptions) {
-    const listTitle = isEn ? `Playbook ${key}:` : `${key === "harnesses" ? "Harnesses" : key} de Playbook:`;
-    const options = choices[key].map((choice) => ({
-      ...choice,
-      key: choice.value,
-      name: choice.label,
-      nameEn: choice.label,
-      nameEs: choice.label
-    }));
-    const values = defaults[key] ?? choices[key].map((choice) => choice.value);
-    const selectedItems = await promptMultiSelect(
-      rl,
-      listTitle,
-      options,
-      options.flatMap((option, index) => values.includes(option.value) ? [index] : []),
-      isEn
-    );
-    selected[key] = selectedItems.map((item) => item.value);
-  }
-  selected.preset = await promptChoice(
-    rl,
-    isEn ? "Playbook rigor:" : "Rigor de Playbook:",
-    choices.presets,
-    defaults.preset || "pragmatic",
-    isEn
-  );
-  selected.automation = await promptChoice(
-    rl,
-    isEn ? "Playbook automation:" : "Automatizaci\xF3n de Playbook:",
-    choices.automation,
-    defaults.automation || "automated",
-    isEn
-  );
-  return selected;
-}
 async function promptLanguage(rl) {
   const answer = await rl.question(
     "  1. Language / Idioma:\n     [1] English (en) [Default]\n     [2] Espa\xF1ol (es)\n     Select option / Selecciona opci\xF3n [1]: "
@@ -7879,43 +7783,25 @@ async function promptIdentity(rl, defaultName, defaultPrefix, isEn = true) {
   const projectId = projectName.toLowerCase().replace(/^@[^/]+\//, "").replace(/[^a-z0-9_-]/g, "-");
   return { projectName, projectId, codePrefix };
 }
-async function promptSpeed(rl, isEn = true) {
-  const promptText = isEn ? "\n  4. Configuration Speed:\n     [1] Quick Mode (Presets: Minimalist AI-First or Batteries Included) [Default]\n     [2] Component-by-Component (Full granular control)\n     Select option [1]: " : "\n  4. Velocidad de Configuraci\xF3n:\n     [1] Modo R\xE1pido (Presets: Minimalista AI-First o Bater\xEDas Incluidas) [Default]\n     [2] Componente por Componente (Control granular total)\n     Selecciona opci\xF3n [1]: ";
-  const answer = await rl.question(promptText);
-  return answer.trim() === "2" ? "granular" : "quick";
-}
-async function promptPreset(rl, isEn = true, recommendedPreset = "minimal") {
-  const isFullRecommended = recommendedPreset === "full";
-  const defaultOption = isFullRecommended ? "2" : "1";
-  const recBadge1 = !isFullRecommended ? isEn ? " [Recommended]" : " [Recomendado]" : "";
-  const recBadge2 = isFullRecommended ? isEn ? " [Recommended]" : " [Recomendado]" : "";
+async function promptPreset(rl, isEn = true, recommendedPreset = "solo") {
+  const isHybridRecommended = recommendedPreset === "hybrid" || recommendedPreset === "full";
+  const defaultOption = isHybridRecommended ? "2" : "1";
+  const recBadge1 = !isHybridRecommended ? isEn ? " [Recommended]" : " [Recomendado]" : "";
+  const recBadge2 = isHybridRecommended ? isEn ? " [Recommended]" : " [Recomendado]" : "";
   const promptText = isEn ? `
-  4.1 Select Preset:
-      [1] Minimalist AI-First (Pure Kanban, no timeboxes, skill & clean backlog)${recBadge1}
-      [2] Batteries Included (Full Scrum with Sprints, Releases, Timeline & Metrics)${recBadge2}
-      Select option [${defaultOption}]: ` : `
-  4.1 Seleccionar Preset:
-      [1] Minimalista AI-First (Kanban puro, sin timeboxes, skill y backlog limpio)${recBadge1}
-      [2] Bater\xEDas Incluidas (Scrum completo con Sprints, Releases, Timeline y M\xE9tricas)${recBadge2}
-      Selecciona opci\xF3n [${defaultOption}]: `;
+  4. Select Preset (all modules can be toggled anytime in Settings):
+     [1] Solo / Minimal (Kanban + MCP + mechanical gates)${recBadge1}
+     [2] Hybrid Team / Agile (Adds Sprints/Cycles, Releases, Changelog, Timeline & AGENTS.md)${recBadge2}
+     Select option [${defaultOption}]: ` : `
+  4. Seleccionar Preset (todos los m\xF3dulos se ajustan en cualquier momento en Settings):
+     [1] Solo / Minimal (Kanban + MCP + gates mec\xE1nicos)${recBadge1}
+     [2] Hybrid Team / Agile (Suma Sprints/Cycles, Releases, Changelog, Timeline y AGENTS.md)${recBadge2}
+     Selecciona opci\xF3n [${defaultOption}]: `;
   const answer = await rl.question(promptText);
-  const trimmed = answer.trim();
-  if (trimmed === "1") return "minimal";
-  if (trimmed === "2") return "full";
-  return defaultOption === "2" ? "full" : "minimal";
-}
-async function promptMethodology(rl, isEn = true) {
-  const promptText = isEn ? "\n  4.1 Methodology:\n      [1] Pure Kanban (Continuous flow, no sprint timeboxes) [Default]\n      [2] Scrum (Timeboxes and active sprints)\n      [3] Scrumban (Mixed flow with sprint planning & continuous board)\n      Select option [1]: " : "\n  4.1 Metodolog\xEDa:\n      [1] Kanban puro (Flujo continuo, sin timeboxes de sprint) [Default]\n      [2] Scrum (Timeboxes y sprints activos)\n      [3] Scrumban (Flujo mixto con planificaci\xF3n de sprint y tablero continuo)\n      Selecciona opci\xF3n [1]: ";
-  const answer = await rl.question(promptText);
-  const trimmed = answer.trim();
-  if (trimmed === "2") return "scrum";
-  if (trimmed === "3") return "scrumban";
-  return "kanban";
-}
-async function promptMode(rl, isEn = true) {
-  const promptText = isEn ? "\n  4.2 Instantiation Mode:\n      [1] Single-Project (Recommended: isolated, self-contained board) [Default]\n      [2] Multi-Project (Register in global Hub to view alongside other repositories)\n      Select option [1]: " : "\n  4.2 Modo de Instanciaci\xF3n:\n      [1] Mono-Proyecto (Recomendado: tablero aislado y autocontenido) [Default]\n      [2] Multi-Proyecto (Registrar en el Hub global para verlo junto a otros repositorios)\n      Selecciona opci\xF3n [1]: ";
-  const answer = await rl.question(promptText);
-  return answer.trim() === "2" ? "multi" : "single";
+  const trimmed = answer.trim().toLowerCase();
+  if (trimmed === "1" || trimmed === "solo" || trimmed === "minimal") return "solo";
+  if (trimmed === "2" || trimmed === "hybrid" || trimmed === "full") return "hybrid";
+  return defaultOption === "2" ? "hybrid" : "solo";
 }
 async function promptConfirm(rl, question, defaultYes = true) {
   const suffix = defaultYes ? " (Y/n) [Y]: " : " (y/N) [N]: ";
@@ -7926,14 +7812,14 @@ async function promptConfirm(rl, question, defaultYes = true) {
   return trimmed === "y" || trimmed === "yes" || trimmed === "s" || trimmed === "si" || trimmed === "s\xED";
 }
 function printDiagnosticSnapshot(report, { hasTypeScript, recommendedProfile, isEn }) {
-  const isColorSupported6 = !process.env.NO_COLOR && (Boolean(process.stdout.isTTY) || Boolean(process.env.FORCE_COLOR));
-  const c6 = {
-    bold: (s) => isColorSupported6 ? `\x1B[1m${s}\x1B[0m` : s,
-    dim: (s) => isColorSupported6 ? `\x1B[2m${s}\x1B[0m` : s,
-    green: (s) => isColorSupported6 ? `\x1B[32m${s}\x1B[0m` : s,
-    cyan: (s) => isColorSupported6 ? `\x1B[36m${s}\x1B[0m` : s,
-    yellow: (s) => isColorSupported6 ? `\x1B[33m${s}\x1B[0m` : s,
-    red: (s) => isColorSupported6 ? `\x1B[31m${s}\x1B[0m` : s
+  const isColorSupported7 = !process.env.NO_COLOR && (Boolean(process.stdout.isTTY) || Boolean(process.env.FORCE_COLOR));
+  const c7 = {
+    bold: (s) => isColorSupported7 ? `\x1B[1m${s}\x1B[0m` : s,
+    dim: (s) => isColorSupported7 ? `\x1B[2m${s}\x1B[0m` : s,
+    green: (s) => isColorSupported7 ? `\x1B[32m${s}\x1B[0m` : s,
+    cyan: (s) => isColorSupported7 ? `\x1B[36m${s}\x1B[0m` : s,
+    yellow: (s) => isColorSupported7 ? `\x1B[33m${s}\x1B[0m` : s,
+    red: (s) => isColorSupported7 ? `\x1B[31m${s}\x1B[0m` : s
   };
   const stripAnsi2 = (str) => String(str).replace(/\x1b\[[0-9;]*m/g, "");
   const makeLine = (label, val = "", width = 68) => {
@@ -7944,7 +7830,7 @@ function printDiagnosticSnapshot(report, { hasTypeScript, recommendedProfile, is
     return `  \u2502 ${label}${" ".repeat(sp)}${val} \u2502`;
   };
   const score = report?.score ?? 100;
-  const scoreColor = score >= 80 ? c6.green : score >= 50 ? c6.yellow : c6.red;
+  const scoreColor = score >= 80 ? c7.green : score >= 50 ? c7.yellow : c7.red;
   const filesCount = report?.summary?.totalFilesScanned ?? 0;
   const tsText = hasTypeScript ? isEn ? "Detected" : "Detectado" : isEn ? "None" : "No detectado";
   const testFw = report?.tests?.framework ? `${report.tests.framework} (${report.tests.verifyCommand || "npm test"})` : report?.tests?.hasTests ? isEn ? "Detected" : "Detectado" : isEn ? "None" : "No detectado";
@@ -7952,8 +7838,8 @@ function printDiagnosticSnapshot(report, { hasTypeScript, recommendedProfile, is
   const criticalLoc = report?.loc?.violations?.filter((v) => v.status === "error" || v.lines >= 1e3)?.length ?? 0;
   const suppressions = report?.summary?.suppressionsCount ?? 0;
   const todosCount = report?.summary?.todosCount ?? 0;
-  const recText = recommendedProfile === "full" ? isEn ? "Batteries-Included (Scrum / Sprints)" : "Bater\xEDas Incluidas (Scrum / Sprints)" : isEn ? "Minimalist AI-First (Kanban)" : "Minimalista AI-First (Kanban)";
-  console.log(`  ${c6.bold(isEn ? "Codebase Health & Diagnostic Snapshot:" : "Radiograf\xEDa Inicial y Diagn\xF3stico del Repositorio:")}`);
+  const recText = recommendedProfile === "hybrid" || recommendedProfile === "full" ? isEn ? "Hybrid Team / Agile (Sprints + Releases)" : "Hybrid Team / Agile (Sprints + Releases)" : isEn ? "Solo / Minimal (Kanban + MCP)" : "Solo / Minimal (Kanban + MCP)";
+  console.log(`  ${c7.bold(isEn ? "Codebase Health & Diagnostic Snapshot:" : "Radiograf\xEDa Inicial y Diagn\xF3stico del Repositorio:")}`);
   console.log("  \u250C\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2510");
   console.log(makeLine(isEn ? "Health Score:" : "Salud de C\xF3digo:", scoreColor(`${score}/100`)));
   console.log(makeLine(isEn ? "Files Scanned:" : "Archivos Escaneados:", `${filesCount} ${isEn ? "files" : "archivos"}`));
@@ -7962,7 +7848,7 @@ function printDiagnosticSnapshot(report, { hasTypeScript, recommendedProfile, is
   console.log(makeLine(isEn ? "LOC Issues:" : "L\xEDmites LOC:", `${locIssues} (${criticalLoc} ${isEn ? "critical >= 1000" : "cr\xEDticos >= 1000"})`));
   console.log(makeLine(isEn ? "Suppressions:" : "Supresiones Calidad:", String(suppressions)));
   console.log(makeLine(isEn ? "TODO / Debt:" : "Deuda Oculta:", `${todosCount} ${isEn ? "markers" : "marcadores"}`));
-  console.log(makeLine(isEn ? "Recommended Profile:" : "Perfil Recomendado:", c6.cyan(recText)));
+  console.log(makeLine(isEn ? "Recommended Profile:" : "Perfil Recomendado:", c7.cyan(recText)));
   console.log("  \u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n");
 }
 
@@ -8493,7 +8379,7 @@ async function runInitWizard(targetRepo = process.cwd(), options = {}) {
   }
   const hasTests = Boolean(auditReport?.tests?.hasTests || auditReport?.tests?.detected);
   const detectedVerifyCommand = auditReport?.tests?.verifyCommand || (hasTests ? "npm test" : null);
-  const recommendedProfile = hasTypeScript && hasTests ? "full" : "minimal";
+  const recommendedProfile = hasTypeScript && hasTests ? "hybrid" : "solo";
   let projectName = options.name || detectedIdentity.name;
   let projectId = options.id || detectedIdentity.id;
   let codePrefix = options.codePrefix || detectedIdentity.codePrefix;
@@ -8511,9 +8397,9 @@ async function runInitWizard(targetRepo = process.cwd(), options = {}) {
   }
   let installBoard = options.board !== void 0 ? Boolean(options.board) : options.noBoard ? false : true;
   let installPlaybook = options.playbook !== void 0 ? Boolean(options.playbook) : options.withPlaybook ? true : options.noPlaybook ? false : false;
-  let profile = options.profile || (options.minimal ? "minimal" : options.full ? "full" : null);
-  let speedMode = options.speedMode || (profile ? "quick" : null);
-  const basePreset = PRESETS[profile || "minimal"] || PRESETS.minimal;
+  let profile = normalizePresetId(options.preset || options.profile) || (options.solo || options.minimal ? "solo" : options.hybrid || options.full ? "hybrid" : null);
+  let speedMode = options.speedMode || "quick";
+  const basePreset = PRESETS[profile || "solo"] || PRESETS.solo;
   let mode = options.mode || (options.hub || options.multi ? "multi" : options.single ? "single" : basePreset.mode);
   let methodology = options.methodology || basePreset.methodology;
   let modules = { ...basePreset.modules, ...options.modules || {} };
@@ -8526,7 +8412,7 @@ async function runInitWizard(targetRepo = process.cwd(), options = {}) {
   let estimation = options.estimation || { ...basePreset.estimation };
   let kanban = options.kanban || { ...basePreset.kanban };
   let installSkill = options.skill !== void 0 ? options.skill : basePreset.assets.skill;
-  let installAgentsMd = options.agentsMd !== void 0 ? options.agentsMd : profile === "minimal" ? false : true;
+  let installAgentsMd = options.agentsMd !== void 0 ? options.agentsMd : profile === "solo" ? false : basePreset.assets.agentsMd;
   let updatePkgJson = options.packageJson !== void 0 ? options.packageJson : basePreset.assets.packageJson;
   let updateGitignore = options.gitignore !== void 0 ? options.gitignore : basePreset.assets.gitignore;
   let shouldImportTodos = false;
@@ -8574,111 +8460,49 @@ async function runInitWizard(targetRepo = process.cwd(), options = {}) {
         shouldImportTodos = await promptConfirm(rl, todoPrompt, true);
       }
       if (installBoard) {
-        speedMode = await promptSpeed(rl, isEn);
-        if (speedMode === "quick") {
-          profile = await promptPreset(rl, isEn, recommendedProfile);
-          const chosenPreset = PRESETS[profile] || PRESETS.minimal;
-          methodology = chosenPreset.methodology;
-          mode = chosenPreset.mode;
-          modules = { ...chosenPreset.modules };
-          enabledTabs = { ...chosenPreset.enabledTabs };
-          estimation = { ...chosenPreset.estimation };
-          kanban = { ...chosenPreset.kanban };
-          installSkill = chosenPreset.assets.skill;
-          installAgentsMd = chosenPreset.assets.agentsMd;
-          updatePkgJson = chosenPreset.assets.packageJson;
-          updateGitignore = chosenPreset.assets.gitignore;
-          console.log("\n" + renderManifest({
-            methodology,
+        speedMode = "quick";
+        profile = await promptPreset(rl, isEn, recommendedProfile);
+        const chosenPreset = PRESETS[profile] || PRESETS.solo;
+        methodology = chosenPreset.methodology;
+        mode = chosenPreset.mode;
+        modules = { ...chosenPreset.modules };
+        enabledTabs = { ...chosenPreset.enabledTabs };
+        estimation = { ...chosenPreset.estimation };
+        kanban = { ...chosenPreset.kanban };
+        installSkill = chosenPreset.assets.skill;
+        installAgentsMd = chosenPreset.assets.agentsMd;
+        updatePkgJson = chosenPreset.assets.packageJson;
+        updateGitignore = chosenPreset.assets.gitignore;
+        console.log("\n" + renderManifest({
+          methodology,
+          mode,
+          modules,
+          estimation,
+          kanban,
+          assets: {
+            skill: installSkill,
+            agentsMd: installAgentsMd && !installPlaybook,
+            packageJson: updatePkgJson,
+            gitignore: updateGitignore
+          },
+          playbook: installPlaybook
+        }, isEn));
+        const confirmed = await promptConfirm(
+          rl,
+          isEn ? "Proceed with this configuration?" : "\xBFProceder con esta configuraci\xF3n?",
+          true
+        );
+        if (!confirmed) {
+          console.log(isEn ? "\n  \u2139\uFE0F  Initialization cancelled." : "\n  \u2139\uFE0F  Inicializaci\xF3n cancelada.");
+          return {
+            projectName,
+            projectId,
+            codePrefix,
             mode,
-            modules,
-            estimation,
-            kanban,
-            assets: {
-              skill: installSkill,
-              agentsMd: installAgentsMd && !installPlaybook,
-              packageJson: updatePkgJson,
-              gitignore: updateGitignore
-            },
-            playbook: installPlaybook
-          }, isEn));
-          const confirmed = await promptConfirm(
-            rl,
-            isEn ? "Proceed with this configuration?" : "\xBFProceder con esta configuraci\xF3n?",
-            true
-          );
-          if (!confirmed) {
-            console.log(isEn ? "  \u2139\uFE0F  Switching to Component-by-Component mode...\n" : "  \u2139\uFE0F  Cambiando a modo Componente por Componente...\n");
-            speedMode = "granular";
-          }
-        }
-        if (speedMode === "granular") {
-          profile = "custom";
-          mode = await promptMode(rl, isEn);
-          methodology = await promptMethodology(rl, isEn);
-          const defaultModuleIndices = [0];
-          if (methodology === "scrum" || methodology === "scrumban") {
-            defaultModuleIndices.push(1);
-          }
-          const selectedModules = await promptMultiSelect(
-            rl,
-            isEn ? "4.3 Cockpit Modules:" : "4.3 M\xF3dulos del Cockpit:",
-            COCKPIT_MODULES,
-            defaultModuleIndices,
-            isEn
-          );
-          const selectedKeys = new Set(selectedModules.map((m) => m.key));
-          modules = {
-            release: selectedKeys.has("release"),
-            sprint: selectedKeys.has("sprint"),
-            timeline: selectedKeys.has("timeline"),
-            metrics: selectedKeys.has("metrics"),
-            calendar: selectedKeys.has("calendar")
+            language,
+            profile: "none",
+            cancelled: true
           };
-          enabledTabs = {
-            kanban: true,
-            release: modules.release,
-            sprint: modules.sprint,
-            timeline: modules.timeline,
-            metrics: modules.metrics
-          };
-          estimation = {
-            enabled: selectedKeys.has("estimation"),
-            method: "fibonacci"
-          };
-          kanban = {
-            showIdeasByDefault: selectedKeys.has("ideas"),
-            showDoneHistoryByDefault: false,
-            wipLimits: {
-              "col-doing": 0,
-              "col-review": 0,
-              "col-ready": 0
-            }
-          };
-          const defaultAssetIndices = [0, 2, 3];
-          if (!installPlaybook) {
-            defaultAssetIndices.push(1);
-          }
-          const selectedAssets = await promptMultiSelect(
-            rl,
-            isEn ? "4.4 Repository Assets:" : "4.4 Artefactos en el Repositorio:",
-            REPO_ASSETS,
-            defaultAssetIndices,
-            isEn
-          );
-          const assetKeys = new Set(selectedAssets.map((a) => a.key));
-          installSkill = assetKeys.has("skill");
-          installAgentsMd = assetKeys.has("agentsMd");
-          updatePkgJson = assetKeys.has("packageJson");
-          updateGitignore = assetKeys.has("gitignore");
-          if (installPlaybook) {
-            playbookOptions = await promptPlaybookOptions(
-              rl,
-              PLAYBOOK_INIT_CHOICES,
-              playbookOptions,
-              isEn
-            );
-          }
         }
       }
     } finally {
@@ -8689,9 +8513,9 @@ async function runInitWizard(targetRepo = process.cwd(), options = {}) {
       shouldImportTodos = true;
     }
     if (!profile) {
-      profile = recommendedProfile || "minimal";
+      profile = recommendedProfile || "solo";
       speedMode = options.speedMode || "quick";
-      const chosenPreset = PRESETS[profile] || PRESETS.minimal;
+      const chosenPreset = PRESETS[profile] || PRESETS.solo;
       methodology = options.methodology || chosenPreset.methodology;
       mode = options.mode || (options.hub || options.multi ? "multi" : options.single ? "single" : chosenPreset.mode);
       modules = { ...chosenPreset.modules, ...options.modules || {} };
@@ -8699,7 +8523,7 @@ async function runInitWizard(targetRepo = process.cwd(), options = {}) {
       estimation = options.estimation || { ...chosenPreset.estimation };
       kanban = options.kanban || { ...chosenPreset.kanban };
       if (options.skill === void 0) installSkill = chosenPreset.assets.skill;
-      if (options.agentsMd === void 0) installAgentsMd = options.minimal ? chosenPreset.assets.agentsMd : true;
+      if (options.agentsMd === void 0) installAgentsMd = chosenPreset.assets.agentsMd;
       if (options.packageJson === void 0) updatePkgJson = chosenPreset.assets.packageJson;
       if (options.gitignore === void 0) updateGitignore = chosenPreset.assets.gitignore;
     }
@@ -10158,16 +9982,6 @@ async function runAddCommand(rawArgs) {
     process.exitCode = 1;
     return;
   }
-  if (project.storageType === "markdown" && project.repoPath) {
-    const backlogMdPath = path22.join(project.repoPath, "BACKLOG.md");
-    if (fs21.existsSync(backlogMdPath)) {
-      try {
-        BacklogService.exportBacklogMd(project);
-      } catch (err) {
-        console.warn(`  ${c4.yellow("\u25B2")} Aviso: No se pudo auto-sincronizar BACKLOG.md: ${err.message}`);
-      }
-    }
-  }
   if (opts.json) {
     console.log(JSON.stringify({
       ok: true,
@@ -10200,21 +10014,194 @@ async function runAddCommand(rawArgs) {
   console.log("");
 }
 
+// scripts/cliExport.ts
+init_backlogMdParser();
+init_backlogService();
+init_atomicWrite();
+import fs22 from "node:fs";
+import path23 from "node:path";
+import { execSync as execSync2, execFileSync as execFileSync2, spawnSync as spawnSync2 } from "node:child_process";
+var isColorSupported5 = !("NO_COLOR" in process.env) && (process.env.FORCE_COLOR === "1" || process.stdout?.isTTY && process.env.TERM !== "dumb");
+var c5 = {
+  bold: (s) => isColorSupported5 ? `\x1B[1m${s}\x1B[22m` : s,
+  dim: (s) => isColorSupported5 ? `\x1B[2m${s}\x1B[22m` : s,
+  green: (s) => isColorSupported5 ? `\x1B[32m${s}\x1B[39m` : s,
+  yellow: (s) => isColorSupported5 ? `\x1B[33m${s}\x1B[39m` : s,
+  red: (s) => isColorSupported5 ? `\x1B[31m${s}\x1B[39m` : s
+};
+function printExportHelp() {
+  console.log(`
+  gripm export - Genera el reporte consolidado BACKLOG.md bajo demanda
+
+  Uso:
+    gripm export [opciones]
+
+  Descripci\xF3n:
+    Exporta las tareas del backlog (Markdown o JSON) a un \xFAnico archivo Markdown
+    consolidado (por defecto BACKLOG.md en la ra\xEDz del repositorio).
+
+  Opciones:
+    --repo, -r <ruta>              Repositorio de destino (por defecto: directorio actual)
+    --out, -o <ruta>               Archivo de salida (por defecto: <repo>/BACKLOG.md)
+    --check                        Verifica si el archivo de salida coincide con las tareas sin escribir
+    --staged                       Lee las tareas desde el \xEDndice staged de Git
+    --help, -h                     Muestra esta ayuda
+`);
+}
+function parseExportArgs(rawArgs) {
+  const args2 = rawArgs[0] === "export" ? rawArgs.slice(1) : [...rawArgs];
+  const opts = {
+    check: false,
+    staged: false,
+    help: false
+  };
+  for (let i = 0; i < args2.length; i++) {
+    const arg = args2[i];
+    if (arg === "--help" || arg === "-h") {
+      opts.help = true;
+    } else if (arg === "--check") {
+      opts.check = true;
+    } else if (arg === "--staged") {
+      opts.staged = true;
+    } else if (arg === "--repo" || arg === "-r") {
+      opts.repo = args2[++i];
+    } else if (arg === "--out" || arg === "-o") {
+      opts.out = args2[++i];
+    }
+  }
+  return opts;
+}
+function loadStagedMarkdownTasks(repoPath) {
+  const out = execSync2("git ls-files -s -z backlog/tasks/", {
+    cwd: repoPath,
+    encoding: "utf8",
+    stdio: ["pipe", "pipe", "pipe"]
+  });
+  const entries = [];
+  for (const chunk of out.split("\0")) {
+    if (!chunk.endsWith(".md")) continue;
+    const tabIdx = chunk.indexOf("	");
+    if (tabIdx === -1) continue;
+    const meta = chunk.slice(0, tabIdx).trim().split(/\s+/);
+    const relPath = chunk.slice(tabIdx + 1);
+    entries.push({ sha: meta[1], file: path23.basename(relPath) });
+  }
+  entries.sort((a, b) => a.file.localeCompare(b.file, void 0, { numeric: true }));
+  if (entries.length === 0) return [];
+  const res = spawnSync2("git", ["cat-file", "--batch"], {
+    cwd: repoPath,
+    input: entries.map((e) => e.sha).join("\n") + "\n",
+    maxBuffer: 50 * 1024 * 1024
+  });
+  const buf = res.stdout;
+  let offset = 0;
+  const items = [];
+  for (let i = 0; i < entries.length; i++) {
+    const nlIdx = buf.indexOf(10, offset);
+    if (nlIdx === -1) break;
+    const header = buf.slice(offset, nlIdx).toString("utf8");
+    const size = parseInt(header.split(" ")[2], 10);
+    const contentStart = nlIdx + 1;
+    const contentEnd = contentStart + size;
+    const raw = buf.slice(contentStart, contentEnd).toString("utf8");
+    offset = contentEnd + 1;
+    const entry = entries[i];
+    const fallbackId = entry.file.split(" - ")[0] || entry.file.replace(/\.md$/, "");
+    const task = parseBacklogMd(raw, fallbackId);
+    items.push({
+      ...task,
+      id: task.id || fallbackId,
+      code: task.id || fallbackId
+    });
+  }
+  return items;
+}
+async function runExportCommand(rawArgs) {
+  const opts = parseExportArgs(rawArgs);
+  if (opts.help) {
+    printExportHelp();
+    return;
+  }
+  const targetRepo = opts.repo ? path23.resolve(opts.repo) : process.cwd();
+  if (!fs22.existsSync(targetRepo)) {
+    console.error(`
+  ${c5.red("\u2716")} Error: El directorio especificado no existe: "${targetRepo}".
+`);
+    process.exitCode = 1;
+    return;
+  }
+  const project = resolveProjectForCli(targetRepo);
+  if (!project) {
+    console.error(`
+  ${c5.red("\u2716")} Error: No se encontr\xF3 un proyecto de gripm inicializado en "${targetRepo}".`);
+    console.error(`    Ejecuta 'gripm --init' en este directorio para inicializarlo.
+`);
+    process.exitCode = 1;
+    return;
+  }
+  const tasks = opts.staged && project.storageType === "markdown" ? loadStagedMarkdownTasks(targetRepo) : BacklogService.listTasks(project, { includeDeleted: false });
+  const md = generateMonolithicBacklogMd(
+    project.name,
+    tasks.map((t) => ({
+      id: t.code || t.id,
+      title: t.title,
+      status: t.status,
+      type: t.type,
+      priority: t.priority,
+      milestone: t.milestone || t.targetSprint,
+      description: t.description || "",
+      acceptanceCriteria: t.acceptanceCriteria || []
+    }))
+  );
+  const exportPath = opts.out ? path23.resolve(targetRepo, opts.out) : path23.join(targetRepo, "BACKLOG.md");
+  if (opts.check) {
+    let existing = "";
+    if (opts.staged) {
+      try {
+        existing = execFileSync2("git", ["show", ":BACKLOG.md"], {
+          cwd: targetRepo,
+          encoding: "utf8",
+          stdio: ["pipe", "pipe", "pipe"]
+        });
+      } catch {
+        console.error(`  ${c5.red("\u2716")} BACKLOG.md no est\xE1 presente en el \xEDndice de Git (stage).`);
+        process.exitCode = 1;
+        return;
+      }
+    } else {
+      existing = fs22.existsSync(exportPath) ? fs22.readFileSync(exportPath, "utf8") : "";
+    }
+    const normalizeLf = (s) => s.replace(/\r\n/g, "\n").trim();
+    const stripDateHeader = (s) => s.replace(/^> Consolidado generado el \d{4}-\d{2}-\d{2} por gripm( ⚡)?\n?/m, "");
+    if (stripDateHeader(normalizeLf(existing)) !== stripDateHeader(normalizeLf(md))) {
+      console.error(`  ${c5.red("\u2716")} ${path23.basename(exportPath)} no coincide con el estado actual de las tareas.`);
+      console.error(`    ${c5.yellow("\u25B2")} Ejecuta "gripm export" para regenerarlo.
+`);
+      process.exitCode = 1;
+      return;
+    }
+    console.log(`  ${c5.green("\u2714")} ${path23.basename(exportPath)} sincronizado (modo solo lectura).`);
+    return;
+  }
+  atomicWriteFileSync2(exportPath, md, "utf8");
+  console.log(`  ${c5.green("\u2714")} Backlog consolidado exportado a: ${exportPath} (${tasks.length} tareas)`);
+}
+
 // scripts/gripm-runner.js
 init_audit_engine();
 var __filename11 = fileURLToPath10(import.meta.url);
-var __dirname9 = path30.dirname(__filename11);
-var PKG_ROOT5 = path30.resolve(__dirname9, "..");
-var pkgJson = JSON.parse(fs28.readFileSync(path30.join(PKG_ROOT5, "package.json"), "utf8"));
+var __dirname9 = path31.dirname(__filename11);
+var PKG_ROOT5 = path31.resolve(__dirname9, "..");
+var pkgJson = JSON.parse(fs29.readFileSync(path31.join(PKG_ROOT5, "package.json"), "utf8"));
 var currentVersion = pkgJson.version || "1.0.0";
 var args = process.argv.slice(2);
-var isColorSupported5 = !process.env.NO_COLOR && (Boolean(process.stdout.isTTY) || Boolean(process.env.FORCE_COLOR));
-var c5 = {
-  bold: (s) => isColorSupported5 ? `\x1B[1m${s}\x1B[0m` : s,
-  dim: (s) => isColorSupported5 ? `\x1B[2m${s}\x1B[0m` : s,
-  green: (s) => isColorSupported5 ? `\x1B[32m${s}\x1B[0m` : s,
-  cyan: (s) => isColorSupported5 ? `\x1B[36m${s}\x1B[0m` : s,
-  yellow: (s) => isColorSupported5 ? `\x1B[33m${s}\x1B[0m` : s
+var isColorSupported6 = !process.env.NO_COLOR && (Boolean(process.stdout.isTTY) || Boolean(process.env.FORCE_COLOR));
+var c6 = {
+  bold: (s) => isColorSupported6 ? `\x1B[1m${s}\x1B[0m` : s,
+  dim: (s) => isColorSupported6 ? `\x1B[2m${s}\x1B[0m` : s,
+  green: (s) => isColorSupported6 ? `\x1B[32m${s}\x1B[0m` : s,
+  cyan: (s) => isColorSupported6 ? `\x1B[36m${s}\x1B[0m` : s,
+  yellow: (s) => isColorSupported6 ? `\x1B[33m${s}\x1B[0m` : s
 };
 function openBrowser(url) {
   if (process.platform === "darwin") {
@@ -10269,6 +10256,7 @@ function printMainHelp() {
 
   Comandos:
     gripm add "<t\xEDtulo>" [opciones] Captura r\xE1pida de tareas sin abrir el navegador
+    gripm export [opciones]        Genera BACKLOG.md consolidado bajo demanda (--out, --check)
     gripm audit [opciones]         Auditor\xEDa est\xE1tica de salud, l\xEDmites LOC y calidad del c\xF3digo
     gripm mcp                      Inicia el servidor MCP sobre stdio para agentes de IA
     gripm playbook sync            Sincroniza materiales de Gripm Playbook en el proyecto actual
@@ -10285,9 +10273,10 @@ function printMainHelp() {
 
   Opciones de Inicializaci\xF3n y Gesti\xF3n:
     --init                         Configura Gripm Board en el proyecto actual
-    --minimal                      Inicializaci\xF3n ultraligera AI-First (Kanban puro, sin ceremonias)
-    --full                         Inicializaci\xF3n con bater\xEDas incluidas (Scrum, Sprints, gobernanza)
-    --language, --lang <es|en>     Idioma del proyecto para scaffolding y plantillas (por defecto: es)
+    --solo, --minimal              Preset Solo / Minimal (Kanban + MCP + gates mec\xE1nicos)
+    --hybrid, --full               Preset Hybrid Team / Agile (Sprints, Releases, Changelog, AGENTS.md)
+    --preset <solo|hybrid>         Selecciona preset expl\xEDcitamente (aliases: minimal, full)
+    --language, --lang <es|en>     Idioma del proyecto para scaffolding y plantillas (por defecto: en)
     --with-playbook, --playbook    Instala tambi\xE9n Gripm Playbook (@gripm/playbook) con roles de agentes
     --no-playbook                  Omite la instalaci\xF3n de Gripm Playbook (deja el repositorio limpio)
     --playbook-harness <id>        Harness de Playbook; repetible
@@ -10417,6 +10406,9 @@ async function main() {
     "--playbook-preset",
     "--playbook-automation",
     "--format",
+    "--out",
+    "-o",
+    "--preset",
     "--max",
     "--max-lines",
     "--warn",
@@ -10434,7 +10426,7 @@ async function main() {
     }
   }
   const command = nonFlagArgs[0];
-  if (command && !["mcp", "playbook", "help", "import", "add", "audit"].includes(command)) {
+  if (command && !["mcp", "playbook", "help", "import", "add", "audit", "export"].includes(command)) {
     console.error(`Comando desconocido: "${command}". Ejecuta "gripm --help" para ver los comandos disponibles.`);
     process.exitCode = 1;
     return;
@@ -10447,6 +10439,10 @@ async function main() {
     }
     if (sub === "add") {
       printAddHelp();
+      process.exit(0);
+    }
+    if (sub === "export") {
+      printExportHelp();
       process.exit(0);
     }
     if (sub === "mcp") {
@@ -10481,6 +10477,14 @@ async function main() {
     await runAddCommand(args);
     return;
   }
+  if (command === "export") {
+    if (hasHelpFlag(args)) {
+      printExportHelp();
+      process.exit(0);
+    }
+    await runExportCommand(args);
+    return;
+  }
   if (command === "mcp") {
     if (hasHelpFlag(args)) {
       printMcpHelp();
@@ -10490,7 +10494,7 @@ async function main() {
       console.log(currentVersion);
       process.exit(0);
     }
-    const mcpBinary = path30.join(PKG_ROOT5, "bin", "gripm-mcp.js");
+    const mcpBinary = path31.join(PKG_ROOT5, "bin", "gripm-mcp.js");
     const { pathToFileURL } = await import("node:url");
     await import(pathToFileURL(mcpBinary).href);
     return;
@@ -10508,7 +10512,7 @@ async function main() {
       process.exitCode = 1;
       return;
     }
-    const syncScript = path30.join(PKG_ROOT5, "scripts", "sync-playbook.mjs");
+    const syncScript = path31.join(PKG_ROOT5, "scripts", "sync-playbook.mjs");
     const branchIdx = args.findIndex((a) => a === "--branch" || a === "-b");
     const branch = branchIdx !== -1 ? args[branchIdx + 1] : void 0;
     const remoteIdx = args.findIndex((a) => a === "--remote");
@@ -10520,14 +10524,14 @@ async function main() {
     let targetRepo2 = process.cwd();
     const repoIdx2 = args.findIndex((a) => a === "--repo" || a === "-r");
     if (repoIdx2 !== -1 && args[repoIdx2 + 1]) {
-      targetRepo2 = path30.resolve(args[repoIdx2 + 1]);
+      targetRepo2 = path31.resolve(args[repoIdx2 + 1]);
     }
-    if (fs28.existsSync(syncScript)) {
+    if (fs29.existsSync(syncScript)) {
       const { pathToFileURL } = await import("node:url");
       const { runPlaybookSync } = await import(pathToFileURL(syncScript).href);
       await runPlaybookSync(targetRepo2, { branch, remote, source, dryRun, force });
     } else {
-      const { execFileSync: execFileSync2 } = await import("node:child_process");
+      const { execFileSync: execFileSync3 } = await import("node:child_process");
       const syncArgs = ["-y", "@gripm/playbook", "sync", "--repo", targetRepo2];
       if (branch) syncArgs.push("--branch", branch);
       if (remote) syncArgs.push("--remote", remote);
@@ -10535,7 +10539,7 @@ async function main() {
       if (dryRun) syncArgs.push("--dry-run");
       if (force) syncArgs.push("--force");
       const isWin = process.platform === "win32";
-      execFileSync2(isWin ? "npx.cmd" : "npx", syncArgs, { stdio: "inherit", shell: isWin });
+      execFileSync3(isWin ? "npx.cmd" : "npx", syncArgs, { stdio: "inherit", shell: isWin });
     }
     return;
   }
@@ -10552,34 +10556,34 @@ async function main() {
       process.exitCode = 1;
       return;
     }
-    const absoluteFilePath = path30.resolve(filePath);
-    if (!fs28.existsSync(absoluteFilePath)) {
+    const absoluteFilePath = path31.resolve(filePath);
+    if (!fs29.existsSync(absoluteFilePath)) {
       console.error(`Error: El archivo "${filePath}" no existe.`);
       process.exitCode = 1;
       return;
     }
     const repoIdx2 = args.findIndex((a) => a === "--repo" || a === "-r");
-    const targetRepo2 = repoIdx2 !== -1 && args[repoIdx2 + 1] ? path30.resolve(args[repoIdx2 + 1]) : process.cwd();
+    const targetRepo2 = repoIdx2 !== -1 && args[repoIdx2 + 1] ? path31.resolve(args[repoIdx2 + 1]) : process.cwd();
     const dryRun = args.includes("--dry-run");
     const prefixIdx = args.findIndex((a) => a === "--prefix");
     const customPrefix = prefixIdx !== -1 ? args[prefixIdx + 1]?.toUpperCase() : void 0;
-    const fileContent = fs28.readFileSync(absoluteFilePath, "utf8");
+    const fileContent = fs29.readFileSync(absoluteFilePath, "utf8");
     const result = parseUniversalExport(fileContent);
     if (result.items.length === 0) {
       console.log(`
-  ${c5.yellow("\u25B2")}  No se detectaron tareas para importar en ${path30.basename(filePath)} (${result.label}).`);
+  ${c6.yellow("\u25B2")}  No se detectaron tareas para importar en ${path31.basename(filePath)} (${result.label}).`);
       return;
     }
     console.log(`
-  ${c5.cyan("\u2139")}  ${c5.bold(result.label)}`);
-    const tasksDir2 = path30.join(targetRepo2, "backlog/tasks");
-    if (!dryRun && !fs28.existsSync(tasksDir2)) {
-      fs28.mkdirSync(tasksDir2, { recursive: true });
+  ${c6.cyan("\u2139")}  ${c6.bold(result.label)}`);
+    const tasksDir2 = path31.join(targetRepo2, "backlog/tasks");
+    if (!dryRun && !fs29.existsSync(tasksDir2)) {
+      fs29.mkdirSync(tasksDir2, { recursive: true });
     }
     let prefix = customPrefix;
     let maxNum = 0;
-    if (fs28.existsSync(tasksDir2)) {
-      const taskFiles = fs28.readdirSync(tasksDir2).filter((f) => f.endsWith(".md"));
+    if (fs29.existsSync(tasksDir2)) {
+      const taskFiles = fs29.readdirSync(tasksDir2).filter((f) => f.endsWith(".md"));
       const prefixCounts = {};
       for (const f of taskFiles) {
         const m = f.match(/^([A-Za-z0-9_-]+)-(\d+)/);
@@ -10606,9 +10610,9 @@ async function main() {
       const identity = resolveProjectIdentity(targetRepo2);
       prefix = identity.codePrefix || "TASK";
     }
-    console.log(`  ${c5.dim("Prefijo de tareas:")} ${c5.bold(prefix)} (pr\xF3ximo correlativo: ${prefix}-${String(maxNum + 1).padStart(3, "0")})`);
+    console.log(`  ${c6.dim("Prefijo de tareas:")} ${c6.bold(prefix)} (pr\xF3ximo correlativo: ${prefix}-${String(maxNum + 1).padStart(3, "0")})`);
     if (dryRun) {
-      console.log(`  ${c5.yellow("Modo simulaci\xF3n (--dry-run):")} Ning\xFAn archivo ser\xE1 modificado.
+      console.log(`  ${c6.yellow("Modo simulaci\xF3n (--dry-run):")} Ning\xFAn archivo ser\xE1 modificado.
 `);
     }
     let importedCount = 0;
@@ -10621,17 +10625,17 @@ async function main() {
       if (dryRun) {
         console.log(`  [SIMULADO] ${taskId} \xB7 ${item.title} (${item.status}, ${item.priority})`);
       } else {
-        fs28.writeFileSync(path30.join(tasksDir2, filename), taskContent, "utf8");
+        fs29.writeFileSync(path31.join(tasksDir2, filename), taskContent, "utf8");
       }
       importedCount++;
     }
     if (dryRun) {
       console.log(`
-  ${c5.green("\u2714")}  Simulaci\xF3n completada: ${importedCount} tareas listas para importar.`);
+  ${c6.green("\u2714")}  Simulaci\xF3n completada: ${importedCount} tareas listas para importar.`);
     } else {
       console.log(`
-  ${c5.green("\u2714")}  ${importedCount} tareas importadas con \xE9xito en backlog/tasks/`);
-      console.log(`  ${c5.dim('Ejecuta "npm run backlog:sync" para consolidar BACKLOG.md.')}`);
+  ${c6.green("\u2714")}  ${importedCount} tareas importadas con \xE9xito en backlog/tasks/`);
+      console.log(`  ${c6.dim('Ejecuta "gripm export" si necesitas generar un BACKLOG.md consolidado.')}`);
     }
     return;
   }
@@ -10658,16 +10662,16 @@ async function main() {
     const token = process.env.GRIPM_TOKEN || crypto2.randomBytes(16).toString("hex");
     process.env.GRIPM_TOKEN = token;
     console.warn(`
-  ${c5.yellow("\u25B2")}  ${c5.yellow("Advertencia de seguridad: Enlazando a 0.0.0.0 (red local).")}`);
-    console.log(`  ${c5.dim("\u279C")}  ${c5.dim("Token de acceso:")}  ${token}`);
-    console.log(`  ${c5.dim("\u279C")}  ${c5.dim("Acceso local:")}    ${c5.cyan("http://localhost:4100/")}`);
-    console.log(`  ${c5.dim("\u279C")}  ${c5.dim("Acceso en LAN:")}    ${c5.cyan(`http://<IP-LAN>:4100/?token=${token}`)}
+  ${c6.yellow("\u25B2")}  ${c6.yellow("Advertencia de seguridad: Enlazando a 0.0.0.0 (red local).")}`);
+    console.log(`  ${c6.dim("\u279C")}  ${c6.dim("Token de acceso:")}  ${token}`);
+    console.log(`  ${c6.dim("\u279C")}  ${c6.dim("Acceso local:")}    ${c6.cyan("http://localhost:4100/")}`);
+    console.log(`  ${c6.dim("\u279C")}  ${c6.dim("Acceso en LAN:")}    ${c6.cyan(`http://<IP-LAN>:4100/?token=${token}`)}
 `);
   }
   let targetRepo = process.cwd();
   const repoIdx = args.findIndex((a) => a === "--repo" || a === "-r");
   if (repoIdx !== -1 && args[repoIdx + 1]) {
-    targetRepo = path30.resolve(args[repoIdx + 1]);
+    targetRepo = path31.resolve(args[repoIdx + 1]);
   }
   const shouldOpen = !args.includes("--no-open");
   const isHub = args.includes("--hub") || args.includes("--multi");
@@ -10687,8 +10691,10 @@ async function main() {
     const isSingleInit = args.includes("--single");
     const langIdx = args.findIndex((a) => a === "--language" || a === "--lang");
     const cliLang = langIdx !== -1 && args[langIdx + 1] ? args[langIdx + 1].toLowerCase() : void 0;
-    const isMinimal = args.includes("--minimal");
-    const isFull = args.includes("--full");
+    const isSolo = args.includes("--solo") || args.includes("--minimal");
+    const isHybrid = args.includes("--hybrid") || args.includes("--full");
+    const presetIdx = args.findIndex((a) => a === "--preset");
+    const cliPreset = presetIdx !== -1 && args[presetIdx + 1] ? args[presetIdx + 1].toLowerCase() : void 0;
     const isWithPlaybook = args.includes("--with-playbook") || args.includes("--playbook");
     const isNoPlaybook = args.includes("--no-playbook");
     const isNoBoard = args.includes("--no-board");
@@ -10705,9 +10711,12 @@ async function main() {
     const cliInstMode = rawMode === "single" || rawMode === "multi" ? rawMode : void 0;
     const initResult = await runInitWizard(targetRepo, {
       yes: isYes,
-      minimal: isMinimal,
-      full: isFull,
-      profile: isMinimal ? "minimal" : isFull ? "full" : void 0,
+      solo: isSolo,
+      hybrid: isHybrid,
+      minimal: isSolo,
+      full: isHybrid,
+      preset: cliPreset,
+      profile: cliPreset || (isSolo ? "solo" : isHybrid ? "hybrid" : void 0),
       mode: isHubInit ? "multi" : isSingleInit ? "single" : cliInstMode,
       speedMode: cliSpeedMode,
       language: cliLang,
@@ -10738,17 +10747,17 @@ async function main() {
     });
     process.exit(result && result.integrityWarning ? 2 : 0);
   }
-  const tasksDir = path30.join(targetRepo, "backlog/tasks");
-  const gripmJson = path30.join(targetRepo, ".gripm/backlog.json");
+  const tasksDir = path31.join(targetRepo, "backlog/tasks");
+  const gripmJson = path31.join(targetRepo, ".gripm/backlog.json");
   let storageType = "markdown";
-  if (fs28.existsSync(tasksDir)) {
+  if (fs29.existsSync(tasksDir)) {
     storageType = "markdown";
-  } else if (fs28.existsSync(gripmJson)) {
+  } else if (fs29.existsSync(gripmJson)) {
     storageType = "json";
   } else {
     storageType = "markdown";
   }
-  const isHomeDirectory = path30.resolve(targetRepo).toLowerCase() === path30.resolve(os3.homedir()).toLowerCase();
+  const isHomeDirectory = path31.resolve(targetRepo).toLowerCase() === path31.resolve(os3.homedir()).toLowerCase();
   const isExplicitProject = args.includes("--repo") || args.includes("-r") || args.includes("--init");
   if (!isHomeDirectory || isExplicitProject) {
     try {
@@ -10757,7 +10766,7 @@ async function main() {
       const projectName = identity.name;
       const projectId = identity.id;
       const codePrefix = identity.codePrefix;
-      const existingIdx = registry.projects.findIndex((p) => p.id === projectId || p.repoPath && path30.resolve(p.repoPath) === targetRepo);
+      const existingIdx = registry.projects.findIndex((p) => p.id === projectId || p.repoPath && path31.resolve(p.repoPath) === targetRepo);
       const projectMeta = {
         id: projectId,
         name: projectName,
@@ -10785,13 +10794,13 @@ async function main() {
   const resolvedPort = await findAvailablePort(port, host);
   if (resolvedPort !== port) {
     console.log(`
-  ${c5.yellow("\u25B2")}  Puerto ${port} ocupado en el sistema. Utilizando puerto disponible ${resolvedPort}...`);
+  ${c6.yellow("\u25B2")}  Puerto ${port} ocupado en el sistema. Utilizando puerto disponible ${resolvedPort}...`);
   }
   if (isDev) {
     const { createServer } = await import("vite");
     server = await createServer({
       root: PKG_ROOT5,
-      configFile: path30.resolve(PKG_ROOT5, "vite.config.ts"),
+      configFile: path31.resolve(PKG_ROOT5, "vite.config.ts"),
       server: {
         port: resolvedPort,
         host,
@@ -10807,15 +10816,15 @@ async function main() {
   } else {
     let serveFile2 = function(filePath, req, res) {
       try {
-        const stat = fs28.statSync(filePath);
+        const stat = fs29.statSync(filePath);
         if (stat.isDirectory()) {
-          const indexInDir = path30.join(filePath, "index.html");
-          if (fs28.existsSync(indexInDir) && fs28.statSync(indexInDir).isFile()) {
+          const indexInDir = path31.join(filePath, "index.html");
+          if (fs29.existsSync(indexInDir) && fs29.statSync(indexInDir).isFile()) {
             return serveFile2(indexInDir, req, res);
           }
           return false;
         }
-        const ext = path30.extname(filePath).toLowerCase();
+        const ext = path31.extname(filePath).toLowerCase();
         const contentType = MIME_TYPES[ext] || "application/octet-stream";
         res.setHeader("Content-Type", contentType);
         res.setHeader("Content-Length", stat.size);
@@ -10832,7 +10841,7 @@ async function main() {
           return true;
         }
         res.statusCode = 200;
-        const stream = fs28.createReadStream(filePath);
+        const stream = fs29.createReadStream(filePath);
         stream.on("error", () => {
           if (!res.headersSent) {
             res.statusCode = 500;
@@ -10854,22 +10863,22 @@ async function main() {
         res.end("Bad Request");
         return;
       }
-      const safePath = path30.normalize(path30.join(distDir, pathname));
+      const safePath = path31.normalize(path31.join(distDir, pathname));
       if (!safePath.startsWith(distDir)) {
         res.statusCode = 403;
         res.end("Forbidden");
         return;
       }
-      if (fs28.existsSync(safePath) && safePath !== distDir) {
+      if (fs29.existsSync(safePath) && safePath !== distDir) {
         if (serveFile2(safePath, req, res)) return;
       }
-      const safePublicPath = path30.normalize(path30.join(publicDir, pathname));
-      if (safePublicPath.startsWith(publicDir) && fs28.existsSync(safePublicPath) && safePublicPath !== publicDir) {
+      const safePublicPath = path31.normalize(path31.join(publicDir, pathname));
+      if (safePublicPath.startsWith(publicDir) && fs29.existsSync(safePublicPath) && safePublicPath !== publicDir) {
         if (serveFile2(safePublicPath, req, res)) return;
       }
-      const indexPath = path30.join(distDir, "index.html");
+      const indexPath = path31.join(distDir, "index.html");
       if (pathname === "/" || pathname === "") {
-        if (fs28.existsSync(indexPath)) {
+        if (fs29.existsSync(indexPath)) {
           if (serveFile2(indexPath, req, res)) return;
         }
         res.statusCode = 503;
@@ -10877,8 +10886,8 @@ async function main() {
         res.end("<h1>dist/index.html no encontrado</h1><p>Ejecuta <code>npm run build</code> antes de iniciar gripm en produccion.</p>");
         return;
       }
-      const hasExtension = path30.extname(pathname).length > 0;
-      if (!hasExtension && fs28.existsSync(indexPath)) {
+      const hasExtension = path31.extname(pathname).length > 0;
+      if (!hasExtension && fs29.existsSync(indexPath)) {
         if (serveFile2(indexPath, req, res)) return;
       }
       res.statusCode = 404;
@@ -10890,9 +10899,9 @@ async function main() {
     let apiMiddleware = null;
     let closeWatchers2 = null;
     try {
-      const serverBundle = path30.join(PKG_ROOT5, "bin", "server.js");
+      const serverBundle = path31.join(PKG_ROOT5, "bin", "server.js");
       let gripmApi2;
-      if (fs28.existsSync(serverBundle)) {
+      if (fs29.existsSync(serverBundle)) {
         const { pathToFileURL } = await import("node:url");
         const mod = await import(pathToFileURL(serverBundle).href);
         gripmApi2 = mod.gripmApi;
@@ -10911,8 +10920,8 @@ async function main() {
       });
     } catch {
     }
-    const distDir = path30.resolve(PKG_ROOT5, "dist");
-    const publicDir = path30.resolve(PKG_ROOT5, "public");
+    const distDir = path31.resolve(PKG_ROOT5, "dist");
+    const publicDir = path31.resolve(PKG_ROOT5, "public");
     const MIME_TYPES = {
       ".html": "text/html; charset=utf-8",
       ".js": "application/javascript; charset=utf-8",
@@ -10960,11 +10969,11 @@ async function main() {
     url = `http://${displayHost}:${actualPort}`;
   }
   console.log(`
-  ${c5.bold("gripm")} ${c5.dim(`v${currentVersion}`)}  ${c5.green("listo")}
+  ${c6.bold("gripm")} ${c6.dim(`v${currentVersion}`)}  ${c6.green("listo")}
 
-  ${c5.green("\u279C")}  ${c5.bold("Tablero:")}     ${c5.cyan(url)}
-  ${c5.dim("\u279C")}  ${c5.dim("Proyecto:")}    ${targetRepo}
-  ${c5.dim("\u279C")}  ${c5.dim("Modo:")}        ${storageType.toUpperCase()} ${c5.dim("(tiempo real)")}
+  ${c6.green("\u279C")}  ${c6.bold("Tablero:")}     ${c6.cyan(url)}
+  ${c6.dim("\u279C")}  ${c6.dim("Proyecto:")}    ${targetRepo}
+  ${c6.dim("\u279C")}  ${c6.dim("Modo:")}        ${storageType.toUpperCase()} ${c6.dim("(tiempo real)")}
 `);
   const cachedUpdate = getCachedUpdateInfo(currentVersion);
   if (cachedUpdate && cachedUpdate.hasUpdate) {

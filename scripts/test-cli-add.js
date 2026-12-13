@@ -109,8 +109,8 @@ console.log('--- Test 4: Validación de formato de fecha inválida ---');
   }
 }
 
-// --- Test 5: Creación en storage Markdown y coherencia con backlog:check (AC #1 y #2) ---
-console.log('--- Test 5: Creación en Markdown y auto-sincronización con BACKLOG.md (AC #1 y #2) ---');
+// --- Test 5: Creación en storage Markdown, coherencia sin BACKLOG.md obligatorio y gripm export bajo demanda (DEV-397) ---
+console.log('--- Test 5: Creación en Markdown sin auto-mutación de BACKLOG.md y export bajo demanda ---');
 {
   const tempDir = createTempDir('gripm-md-test-');
   try {
@@ -122,7 +122,6 @@ console.log('--- Test 5: Creación en Markdown y auto-sincronización con BACKLO
       codePrefix: 'MD',
       language: 'en'
     }), 'utf8');
-    fs.writeFileSync(path.join(tempDir, 'BACKLOG.md'), '# Backlog: markdown-project\n', 'utf8');
 
     const res = runGripm(['add', 'Implementar autenticación token', '--priority', 'high', '--repo', tempDir]);
     assert.strictEqual(res.status, 0, `gripm add falló con status ${res.status}: ${res.stderr}`);
@@ -141,17 +140,25 @@ console.log('--- Test 5: Creación en Markdown y auto-sincronización con BACKLO
     assert.ok(content.includes('status: draft'), 'Estado inicial debe ser draft');
     assert.ok(content.includes('priority: high'), 'Prioridad debe ser high');
 
-    // Verificar que BACKLOG.md se actualizó automáticamente
-    const backlogMd = fs.readFileSync(path.join(tempDir, 'BACKLOG.md'), 'utf8');
-    assert.ok(backlogMd.includes('[MD-001]'), 'BACKLOG.md debe incluir la tarea creada');
+    // DEV-397: gripm add NO debe crear ni mutar BACKLOG.md automáticamente
+    assert.strictEqual(fs.existsSync(path.join(tempDir, 'BACKLOG.md')), false, 'gripm add no debe generar BACKLOG.md automáticamente');
 
-    // Verificar que verify-backlog-sync.js pasa con código 0 sin tocar nada (AC #2)
+    // Verificar que verify-backlog-sync.js pasa con código 0 sin exigir BACKLOG.md
     const verifyScript = path.join(ROOT_DIR, 'scripts/verify-backlog-sync.js');
     const checkRes = spawnSync(process.execPath, [verifyScript], { cwd: tempDir, encoding: 'utf8' });
     assert.strictEqual(checkRes.status, 0, `verify-backlog-sync.js falló: ${checkRes.stderr}\n${checkRes.stdout}`);
     assert.ok(checkRes.stdout.includes('100% sincronizado'), 'Backlog debe reportar 100% sincronizado');
 
-    console.log('✅ Test 5 aprobado: Tarea Markdown creada y BACKLOG.md 100% sincronizado sin intervenciones.\n');
+    // Verificar que gripm export genera BACKLOG.md bajo demanda y --check lo valida
+    const exportRes = runGripm(['export', '--repo', tempDir]);
+    assert.strictEqual(exportRes.status, 0, `gripm export falló: ${exportRes.stderr}\n${exportRes.stdout}`);
+    const backlogMd = fs.readFileSync(path.join(tempDir, 'BACKLOG.md'), 'utf8');
+    assert.ok(backlogMd.includes('[MD-001]'), 'BACKLOG.md exportado bajo demanda debe incluir MD-001');
+
+    const exportCheckRes = runGripm(['export', '--check', '--repo', tempDir]);
+    assert.strictEqual(exportCheckRes.status, 0, `gripm export --check falló: ${exportCheckRes.stderr}\n${exportCheckRes.stdout}`);
+
+    console.log('✅ Test 5 aprobado: Tarea Markdown creada sin ruido en BACKLOG.md y gripm export verificado bajo demanda.\n');
   } finally {
     fs.rmSync(tempDir, { recursive: true, force: true });
   }

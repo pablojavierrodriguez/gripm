@@ -68,16 +68,12 @@ fs.mkdirSync(path.join(pluginRoot, 'bin'), { recursive: true });
 fs.mkdirSync(path.join(pluginRoot, 'assets'), { recursive: true });
 fs.mkdirSync(path.join(pluginRoot, 'skills/gripm'), { recursive: true });
 fs.mkdirSync(path.join(pluginRoot, '.agents/skills/gripm'), { recursive: true });
-fs.mkdirSync(path.join(pluginRoot, 'scripts/hooks'), { recursive: true });
 fs.mkdirSync(path.join(targetRepo, 'backlog/tasks'), { recursive: true });
 fs.mkdirSync(isolatedHome, { recursive: true });
 
 fs.copyFileSync(path.join(REPO_ROOT, 'package.json'), path.join(pluginRoot, 'package.json'));
 fs.copyFileSync(path.join(REPO_ROOT, 'plugin.json'), path.join(pluginRoot, 'plugin.json'));
 fs.copyFileSync(path.join(REPO_ROOT, 'mcp_config.json'), path.join(pluginRoot, 'mcp_config.json'));
-fs.copyFileSync(path.join(REPO_ROOT, 'hooks.json'), path.join(pluginRoot, 'hooks.json'));
-fs.copyFileSync(path.join(REPO_ROOT, 'scripts/hooks/session-start.mjs'), path.join(pluginRoot, 'scripts/hooks/session-start.mjs'));
-fs.copyFileSync(path.join(REPO_ROOT, 'scripts/hooks/pre-tool-use.mjs'), path.join(pluginRoot, 'scripts/hooks/pre-tool-use.mjs'));
 fs.copyFileSync(path.join(REPO_ROOT, 'assets/logo.svg'), path.join(pluginRoot, 'assets/logo.svg'));
 fs.copyFileSync(path.join(REPO_ROOT, 'skills/gripm/SKILL.md'), path.join(pluginRoot, 'skills/gripm/SKILL.md'));
 fs.copyFileSync(path.join(REPO_ROOT, '.agents/skills/gripm/SKILL.md'), path.join(pluginRoot, '.agents/skills/gripm/SKILL.md'));
@@ -94,6 +90,15 @@ assert.ok(
   `Expected validatePluginBundle to reject stray rules/AGENTS.md, got: ${strayErrors.join('; ')}`
 );
 fs.rmSync(path.join(pluginRoot, 'rules'), { recursive: true, force: true });
+
+// Verify stray passive hooks.json is actively rejected by validatePluginBundle (DEV-400)
+fs.writeFileSync(path.join(pluginRoot, 'hooks.json'), '{}\n', 'utf8');
+const strayHookErrors = validatePluginBundle(pluginRoot);
+assert.ok(
+  strayHookErrors.some((e) => e.includes('hooks.json must not exist')),
+  `Expected validatePluginBundle to reject stray hooks.json, got: ${strayHookErrors.join('; ')}`
+);
+fs.rmSync(path.join(pluginRoot, 'hooks.json'), { force: true });
 
 fs.writeFileSync(
   path.join(targetRepo, 'backlog/tasks/PLG-001 - Clean Room Plugin Task.md'),

@@ -5,11 +5,10 @@
 # No escribe en el índice de git ni incluye archivos no stageados.
 #
 # VALIDACIÓN CONDICIONAL: solo evalúa el backlog si el commit incluye cambios
-# en BACKLOG.md o en backlog/tasks/*. Si el commit es de solo código, documentación
-# o refactor, pasa directamente sin fricción.
+# en backlog/tasks/*, backlog/releases.json o backlog/sprints.json. Si el commit
+# es de solo código, documentación o refactor, pasa directamente sin fricción.
 #
-# Si BACKLOG.md queda desfasado, el propio commit lo mostrará como modificado
-# y vos decidís si lo incluís. No hace falta --no-verify.
+# BACKLOG.md es un export bajo demanda (`gripm export`) y nunca bloquea commits.
 
 echo "🛡️  [gripm Pre-Commit] Verificando coherencia del Backlog con el código..."
 

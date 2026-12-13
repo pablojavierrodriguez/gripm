@@ -5468,7 +5468,6 @@ async function handleAuditRoutes(req, res, pathname, activeProject, registry) {
         existingLocRefs.add(fileLocKey);
       }
       if (taskIds.length > 0) {
-        BacklogService.syncBacklog(project, { autoFix: false });
         broadcastSse("backlog_changed", {
           projectId: project.id,
           action: "todos_imported",

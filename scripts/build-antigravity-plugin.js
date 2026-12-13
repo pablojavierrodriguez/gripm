@@ -30,11 +30,11 @@ export function renderPluginManifest(pkgVersion) {
     displayName: 'Gripm',
     version: pkgVersion,
     description:
-      'Local-first Agile & Product Management cockpit with Markdown backlog, MCP server, and mechanical quality gates.',
+      'The Verified Delivery Cockpit for Tech Leads & AI Builders: local-first Git backlog, MCP server, embedded board, and mechanical quality gates.',
     logo: 'assets/logo.svg',
     suggestedPrompts: [
       'List all open tasks in this repository Gripm backlog',
-      'Show project health stats and current sprint progress',
+      'Show project health stats and current delivery status',
       'Create a new backlog task with structured acceptance criteria',
     ],
     author: { name: 'gripm Contributors', url: 'https://github.com/pablojavierrodriguez/gripm' },
@@ -47,24 +47,6 @@ export function renderMcpConfig() {
   return {
     mcpServers: {
       board: { command: 'node', args: ['${PLUGIN_ROOT}/bin/gripm-mcp.js'] },
-    },
-  };
-}
-
-export function renderHooksConfig() {
-  return {
-    'gripm-board-session': {
-      enabled: false,
-      SessionStart: [{ type: 'command', command: 'node ./scripts/hooks/session-start.mjs', timeout: 5 }],
-    },
-    'gripm-board-status-guard': {
-      enabled: false,
-      PreToolUse: [
-        {
-          matcher: '.*gripm_update_task|.*gripm_bulk_update_tasks',
-          hooks: [{ type: 'command', command: 'node ./scripts/hooks/pre-tool-use.mjs', timeout: 5 }],
-        },
-      ],
     },
   };
 }
@@ -87,6 +69,12 @@ function removeLegacyPluginRules(root) {
   const rulesDir = path.join(root, 'rules');
   if (fs.existsSync(rulesDir) && fs.readdirSync(rulesDir).length === 0) {
     fs.rmdirSync(rulesDir);
+    removed = true;
+  }
+  // DEV-400: Remove passive hooks.json if present (guardrails live in MCP server & CLI gates)
+  const legacyHooksPath = path.join(root, 'hooks.json');
+  if (fs.existsSync(legacyHooksPath)) {
+    fs.rmSync(legacyHooksPath, { force: true });
     removed = true;
   }
   return removed;
@@ -116,7 +104,6 @@ export function buildPluginBundle(root = REPO_ROOT) {
     removeLegacyPluginRules(root),
     writeIfChanged(path.join(root, 'plugin.json'), JSON.stringify(renderPluginManifest(pkg.version), null, 2) + '\n'),
     writeIfChanged(path.join(root, 'mcp_config.json'), JSON.stringify(renderMcpConfig(), null, 2) + '\n'),
-    writeIfChanged(path.join(root, 'hooks.json'), JSON.stringify(renderHooksConfig(), null, 2) + '\n'),
     writeIfChanged(path.join(root, 'skills/gripm/SKILL.md'), fs.readFileSync(sourceSkillPath, 'utf8')),
   ].filter(Boolean).length;
   return { changed, version: pkg.version };
@@ -200,25 +187,9 @@ export function validatePluginBundle(root = REPO_ROOT) {
   }
 
   if (!fs.existsSync(path.join(root, 'bin/gripm-mcp.js'))) errors.push('bin/gripm-mcp.js is missing');
-  if (fs.existsSync(path.join(root, 'hooks/hooks.json'))) errors.push('hooks/hooks.json must not exist; use root hooks.json');
-  const hooksCfg = readJsonSafe(path.join(root, 'hooks.json'), 'hooks.json', errors);
-  if (hooksCfg) {
-    for (const group of ['gripm-board-session', 'gripm-board-status-guard']) {
-      if (!hooksCfg[group] || hooksCfg[group].enabled !== false) errors.push(`hooks.json "${group}" must have enabled: false`);
-    }
-    const ss = hooksCfg['gripm-board-session']?.SessionStart;
-    const ptu = hooksCfg['gripm-board-status-guard']?.PreToolUse;
-    const handlers = [
-      ...(Array.isArray(ss) ? ss : (errors.push('hooks.json SessionStart must be an array'), [])),
-      ...(Array.isArray(ptu) ? ptu.flatMap((g) => (g?.matcher && Array.isArray(g.hooks) ? g.hooks : (errors.push('hooks.json PreToolUse must use { matcher, hooks }'), []))) : (errors.push('hooks.json PreToolUse must be an array'), [])),
-    ];
-    for (const h of handlers) {
-      const m = String(h?.command || '').match(/(\.\/scripts\/hooks\/[\w.-]+)/);
-      const target = m ? path.join(root, m[1]) : null;
-      if (!target || !fs.existsSync(target)) errors.push(`hooks.json handler missing on disk: ${h?.command}`);
-      else if (EM_OR_EN_DASH_RE.test(fs.readFileSync(target, 'utf8'))) errors.push(`${m[1]} contains em/en-dash`);
-    }
-    walkStrings(hooksCfg, (s) => { if (EM_OR_EN_DASH_RE.test(s)) errors.push(`hooks.json contains em/en-dash in "${s}"`); });
+  if (fs.existsSync(path.join(root, 'hooks/hooks.json'))) errors.push('hooks/hooks.json must not exist (DEV-400)');
+  if (fs.existsSync(path.join(root, 'hooks.json'))) {
+    errors.push('hooks.json must not exist; passive hooks were pruned in favor of MCP server and CLI gates (DEV-400)');
   }
   return errors;
 }

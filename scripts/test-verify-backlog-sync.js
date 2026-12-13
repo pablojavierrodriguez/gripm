@@ -45,8 +45,6 @@ function createSandbox(tasks = {}, sprints = []) {
   for (const [filename, content] of Object.entries(tasks)) {
     fs.writeFileSync(path.join(dir, 'backlog', 'tasks', filename), content, 'utf8');
   }
-  // Generate valid BACKLOG.md so final export --check verifies clean backlog generation too.
-  runVerify(dir, ['--fix']);
   return dir;
 }
 

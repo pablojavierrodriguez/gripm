@@ -523,8 +523,12 @@ class MockRequest extends EventEmitter {
     assert.strictEqual(payloadValid.ok, true);
     assert(payloadValid.savedPath && fs.existsSync(payloadValid.savedPath), 'POST debe guardar BACKLOG.md en disco');
   } finally {
-    if (originalBacklogContent !== null && backlogPath) {
-      fs.writeFileSync(backlogPath, originalBacklogContent, 'utf8');
+    if (backlogPath) {
+      if (originalBacklogContent !== null) {
+        fs.writeFileSync(backlogPath, originalBacklogContent, 'utf8');
+      } else if (fs.existsSync(backlogPath)) {
+        fs.unlinkSync(backlogPath);
+      }
     }
   }
 
@@ -845,11 +849,9 @@ Initial setup task.
     assert.ok(taskContent.includes("src/app.ts"), 'Descripción debe incluir archivo de origen');
     assert.ok(taskContent.includes("const buf = Buffer.alloc(10);"), 'Descripción debe incluir snippet de código');
 
-    // AC #5: Regeneración automática de BACKLOG.md
+    // DEV-397: import-todos NO debe generar BACKLOG.md automáticamente (on-demand via gripm export / POST /api/export)
     const backlogMdPath = path.join(tmpRepo, 'BACKLOG.md');
-    assert.ok(fs.existsSync(backlogMdPath), 'BACKLOG.md debe haber sido generado automáticamente');
-    const backlogContent = fs.readFileSync(backlogMdPath, 'utf8');
-    assert.ok(backlogContent.includes('DEV-002'), 'BACKLOG.md debe contener la tarea DEV-002');
+    assert.strictEqual(fs.existsSync(backlogMdPath), false, 'BACKLOG.md no debe generarse automáticamente al importar TODOs');
 
     // 4. POST /api/audit/import-todos with { all: true }
     const importAllRes = await callApi('POST', '/api/audit/import-todos', {

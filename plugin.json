@@ -2,11 +2,11 @@
   "name": "gripm",
   "displayName": "Gripm",
   "version": "1.12.0",
-  "description": "Local-first Agile & Product Management cockpit with Markdown backlog, MCP server, and mechanical quality gates.",
+  "description": "The Verified Delivery Cockpit for Tech Leads & AI Builders: local-first Git backlog, MCP server, embedded board, and mechanical quality gates.",
   "logo": "assets/logo.svg",
   "suggestedPrompts": [
     "List all open tasks in this repository Gripm backlog",
-    "Show project health stats and current sprint progress",
+    "Show project health stats and current delivery status",
     "Create a new backlog task with structured acceptance criteria"
   ],
   "author": {

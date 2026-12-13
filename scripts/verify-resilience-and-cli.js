@@ -43,7 +43,10 @@ try {
   console.log('✅ Creado archivo anómalo:', ANOMALOUS_FILENAME);
   // 2. Verificar que gripm-cli la lista correctamente reconociendo el ID de frontmatter
   const cliPath = path.resolve(ROOT, 'scripts/gripm-cli.ts');
-  const cliOutput = execSync(`node --experimental-strip-types "${cliPath}" list --open --search "huérfana"`, {
+  const tsFlags = process.features?.typescript
+    ? '--experimental-strip-types'
+    : process.execArgv.filter((flag, idx, arr) => flag === '--loader' || arr[idx - 1] === '--loader').join(' ');
+  const cliOutput = execSync(`node ${tsFlags} "${cliPath}" list --open --search "huérfana"`, {
     cwd: tmpRepo,
     encoding: 'utf8'
   });
@@ -54,7 +57,7 @@ try {
   console.log('✅ DEV-019: CLI reconoció la tarea huérfana por frontmatter YAML');
 
   // 3. Verificar gripm-cli con --json
-  const jsonOutput = execSync(`node --experimental-strip-types "${cliPath}" list --open --search "DEV-999" --json`, {
+  const jsonOutput = execSync(`node ${tsFlags} "${cliPath}" list --open --search "DEV-999" --json`, {
     cwd: tmpRepo,
     encoding: 'utf8'
   });

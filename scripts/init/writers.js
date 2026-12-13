@@ -331,26 +331,10 @@ ${todo.snippet || todo.text}
     importedCount++;
   }
 
-  // Sincronizar BACKLOG.md consolidado si existen utilidades
-  try {
-    const cliBin = path.join(PKG_ROOT, 'bin', 'gripm-cli.js');
-    const cliTs = path.join(PKG_ROOT, 'scripts', 'gripm-cli.ts');
-    const syncScript = path.join(PKG_ROOT, 'scripts', 'verify-backlog-sync.js');
-
-    if (fs.existsSync(cliBin)) {
-      execFileSync(process.execPath, [cliBin, 'export'], { cwd: targetRepo, stdio: 'pipe' });
-    } else if (fs.existsSync(cliTs)) {
-      execFileSync(process.execPath, ['--experimental-strip-types', cliTs, 'export'], { cwd: targetRepo, stdio: 'pipe' });
-    }
-
-    if (fs.existsSync(syncScript)) {
-      execFileSync(process.execPath, [syncScript, '--fix'], { cwd: targetRepo, stdio: 'pipe' });
-    }
-  } catch {}
-
+  // DEV-397: BACKLOG.md se genera bajo demanda con `gripm export` (sin auto-generación en init).
   console.log(isEn
-    ? `  ✅ ${importedCount} TODOs imported as draft tasks in backlog/tasks/ and synced with BACKLOG.md`
-    : `  ✅ ${importedCount} TODOs importados como tareas borrador en backlog/tasks/ y sincronizados en BACKLOG.md`
+    ? `  ✅ ${importedCount} TODOs imported as draft tasks in backlog/tasks/`
+    : `  ✅ ${importedCount} TODOs importados como tareas borrador en backlog/tasks/`
   );
 
   return { importedCount, createdFiles };

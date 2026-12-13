@@ -71,12 +71,12 @@ try {
   const pkgRoot = path.join(extractedDir, 'package');
   const cliBinary = path.join(pkgRoot, 'bin/gripm.js');
 
-  // 4. AC #4 & #5: Probar gripm --init -y (default inglés) en un repo consumidor limpio
+  // 4. AC #4 & #5: Probar gripm --init --hybrid -y (default inglés) en un repo consumidor limpio
   const consumerRepoEn = path.join(tmp, 'consumer-repo-en');
   fs.mkdirSync(consumerRepoEn, { recursive: true });
   fs.writeFileSync(path.join(consumerRepoEn, 'package.json'), JSON.stringify({ name: 'consumer-app' }), 'utf8');
 
-  execSync(`node "${cliBinary}" --init -y`, {
+  execSync(`node "${cliBinary}" --init --hybrid -y`, {
     cwd: consumerRepoEn,
     encoding: 'utf8',
     stdio: 'pipe'
@@ -90,7 +90,7 @@ try {
   assert.ok(skillEnSize >= 1000, `SKILL.md debe pesar >= 1000 bytes, tamaño real: ${skillEnSize}`);
 
   const installedAgentsEn = path.join(consumerRepoEn, 'AGENTS.md');
-  assert.ok(fs.existsSync(installedAgentsEn), 'AGENTS.md debe ser generado en el consumidor');
+  assert.ok(fs.existsSync(installedAgentsEn), 'AGENTS.md debe ser generado en el consumidor con --hybrid');
   const agentsEnSize = fs.statSync(installedAgentsEn).size;
   assert.ok(agentsEnSize >= 1000, `AGENTS.md debe pesar >= 1000 bytes, tamaño real: ${agentsEnSize}`);
 
@@ -102,12 +102,20 @@ try {
   const installedPlaybookTeam = path.join(consumerRepoEn, '.agents/TEAM_PLAYBOOK.md');
   assert.ok(!fs.existsSync(installedPlaybookTeam), 'El consumidor por defecto debe quedar limpio sin Gripm Playbook (DEV-250)');
 
-  // 5. AC #6: Probar gripm --init -y --language es en otro repo consumidor
+  // DEV-398: Verificar preset Solo / Minimal (--solo -y) sin AGENTS.md
+  const consumerRepoSolo = path.join(tmp, 'consumer-repo-solo');
+  fs.mkdirSync(consumerRepoSolo, { recursive: true });
+  fs.writeFileSync(path.join(consumerRepoSolo, 'package.json'), JSON.stringify({ name: 'consumer-solo' }), 'utf8');
+  execSync(`node "${cliBinary}" --init --solo -y`, { cwd: consumerRepoSolo, encoding: 'utf8', stdio: 'pipe' });
+  assert.ok(fs.existsSync(path.join(consumerRepoSolo, '.agents/skills/gripm/SKILL.md')), 'SKILL.md debe instalarse en Solo / Minimal');
+  assert.ok(!fs.existsSync(path.join(consumerRepoSolo, 'AGENTS.md')), 'Solo / Minimal no debe generar AGENTS.md por defecto');
+
+  // 5. AC #6: Probar gripm --init --hybrid -y --language es en otro repo consumidor
   const consumerRepoEs = path.join(tmp, 'consumer-repo-es');
   fs.mkdirSync(consumerRepoEs, { recursive: true });
   fs.writeFileSync(path.join(consumerRepoEs, 'package.json'), JSON.stringify({ name: 'consumer-app-es' }), 'utf8');
 
-  execSync(`node "${cliBinary}" --init -y --language es`, {
+  execSync(`node "${cliBinary}" --init --hybrid -y --language es`, {
     cwd: consumerRepoEs,
     encoding: 'utf8',
     stdio: 'pipe'

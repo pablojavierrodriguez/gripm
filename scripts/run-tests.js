@@ -58,7 +58,6 @@ const STEPS = [
   ['mcp-app', 'scripts/test-mcp-app.js'],
   ['mcp-workspace-resolver', 'scripts/test-mcp-workspace-resolver.js'],
   ['antigravity-plugin', 'scripts/test-antigravity-plugin.js'],
-  ['antigravity-hooks', 'scripts/test-antigravity-hooks.js'],
   ['resilience-cli', 'scripts/verify-resilience-and-cli.js'],
   ['audit-ux-baseline', 'scripts/verify-audit-ux-baseline.js'],
   ['status-contrast', 'scripts/verify-status-contrast.js'],
@@ -103,8 +102,7 @@ const env = {
   GIT_PAGER: 'cat',
 };
 
-const [nodeMajor, nodeMinor] = process.versions.node.split('.').map(Number);
-const supportsStripTypes = nodeMajor > 22 || (nodeMajor === 22 && nodeMinor >= 6);
+const supportsStripTypes = Boolean(process.features?.typescript);
 
 let node20LoaderUrl = null;
 if (!supportsStripTypes) {
@@ -117,8 +115,17 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import esbuild from ${JSON.stringify(pathToFileURL(esbuildMain).href)};
 
 export function load(url, context, nextLoad) {
-  if (url.endsWith('.ts') || url.endsWith('.tsx')) {
-    const filePath = fileURLToPath(url);
+  const cleanUrl = url.split('?')[0];
+  if (cleanUrl.endsWith('.json')) {
+    const filePath = fileURLToPath(cleanUrl);
+    return {
+      format: 'json',
+      shortCircuit: true,
+      source: fs.readFileSync(filePath, 'utf8')
+    };
+  }
+  if (cleanUrl.endsWith('.ts') || cleanUrl.endsWith('.tsx')) {
+    const filePath = fileURLToPath(cleanUrl);
     const raw = fs.readFileSync(filePath, 'utf8');
     const { code } = esbuild.transformSync(raw, {
       loader: 'ts',

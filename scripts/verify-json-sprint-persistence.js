@@ -209,7 +209,10 @@ const project = JSON.parse(process.argv[2]);
 const backlog = readProjectBacklog(project);
 process.stdout.write(JSON.stringify((backlog.sprints || []).map((s) => s.id)));
 `, 'utf8');
-    const coldRead = execFileSync(process.execPath, ['--experimental-strip-types', probePath, JSON.stringify({
+    const tsFlags = process.features?.typescript
+      ? ['--experimental-strip-types']
+      : process.execArgv.filter((flag, idx, arr) => flag === '--loader' || arr[idx - 1] === '--loader');
+    const coldRead = execFileSync(process.execPath, [...tsFlags, probePath, JSON.stringify({
       ...regRes.body?.projects?.find(p => p.id === 'test-fixture-json-sprint'),
       storageType: 'json',
       repoPath: apiRepo

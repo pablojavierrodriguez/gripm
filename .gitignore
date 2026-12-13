@@ -42,3 +42,6 @@ data/*
 .package.json.prepack.bak
 release-title.txt
 release-notes.txt
+
+# On-demand consolidated backlog export (DEV-397)
+BACKLOG.md

@@ -1,7 +1,7 @@
 {
   "name": "@gripm/board",
   "version": "1.12.0",
-  "description": "Agile engineering & Product Management cockpit for AI pair programming: Markdown-backed backlog, MCP server and CLI for developers and autonomous agents.",
+  "description": "The Verified Delivery Cockpit for Tech Leads & AI Builders: local-first Git backlog, embedded MCP App, mechanical quality gates, and CLI.",
   "keywords": [
     "gripm",
     "agile",
@@ -76,7 +76,7 @@
     "test:backlog": "node --experimental-strip-types scripts/verify-integration.js",
     "verify:dist": "node scripts/verify-dist.js",
     "mcp": "node bin/gripm-mcp.js",
-    "tasks": "node --experimental-strip-types scripts/gripm-cli.ts list --open",
+    "tasks": "node bin/gripm-cli.js list --open",
     "backlog:check": "node scripts/verify-backlog-sync.js",
     "check-loc": "node node_modules/@gripm/playbook/scripts/check-loc.mjs",
     "gate:review": "node node_modules/@gripm/playbook/scripts/gate-review-items.mjs",
