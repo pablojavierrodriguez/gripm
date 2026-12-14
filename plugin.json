@@ -1,7 +1,7 @@
 {
   "name": "gripm",
   "displayName": "Gripm",
-  "version": "1.12.0",
+  "version": "1.13.0",
   "description": "The Verified Delivery Cockpit for Tech Leads & AI Builders: local-first Git backlog, MCP server, embedded board, and mechanical quality gates.",
   "logo": "assets/logo.svg",
   "suggestedPrompts": [
