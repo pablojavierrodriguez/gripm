@@ -5623,9 +5623,11 @@ function spawnCommandBounded(executable, args, cwd, timeoutMs) {
     let truncated = false;
     let timedOut = false;
     let settled = false;
+    const isWinCmd = process.platform === "win32" && /\.(cmd|bat)$/i.test(executable);
     const child = spawn(executable, args, {
       cwd,
-      shell: false,
+      shell: isWinCmd,
+      windowsHide: true,
       stdio: ["ignore", "pipe", "pipe"],
       env: {
         ...process.env,
