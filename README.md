@@ -134,7 +134,7 @@ The MCP server enforces delivery integrity before allowing transitions to `ready
 - **Deterministic Status Vocabulary:** Restricts task progression to valid delivery states (`draft`, `doing`, `review`, `ready`, `done`).
 
 <details>
-<summary><strong>View all 12 MCP Tools</strong></summary>
+<summary><strong>View all 21 Model-Visible MCP Tools</strong></summary>
 
 | Tool | Description | Key Arguments |
 | :--- | :--- | :--- |
@@ -145,8 +145,17 @@ The MCP server enforces delivery integrity before allowing transitions to `ready
 | `gripm_create_task` | Creates a new task in native Markdown or JSON format. | `title`, `description`, `type`, `priority`, `acceptanceCriteria` |
 | `gripm_update_task` | Updates status, toggles acceptance criteria, or updates plans. | `taskId`, `status`, `toggleAcIndex`, `implementationPlan`, `verifyCommand` |
 | `gripm_bulk_update_tasks` | Atomic batch update across multiple tasks (by prefix or ID list). | `projectId`, `taskIds`, `filterPrefix`, `updates` |
+| `gripm_get_task_evidence` | Collects verifiable review evidence for a task (diff summary, quality gates, `claimed_by`, worktree). | `taskId`, `repoPath` |
+| `gripm_review_task` | Executes structured review decisions: Approve (`review` -> `ready`) or Request Changes (`review` -> `doing`). | `taskId`, `decision`, `comment`, `repoPath` |
+| `gripm_run_ac_check` | Executes a declarative, allowlisted executable Acceptance Criterion check safely. | `taskId`, `acIndex`, `repoPath` |
+| `gripm_get_product_context` | Surfaces living product context (`DOMAIN.md`, business invariants, and ADRs). | `repoPath` |
+| `gripm_import_github_issue` | Imports a GitHub Issue into the local-first backlog via `gh` CLI. | `issue`, `repo`, `repoPath` |
+| `gripm_format_pr_evidence` | Formats task review evidence into a Markdown summary ready for a Pull Request. | `taskId`, `repoPath` |
+| `gripm_publish_pr_evidence` | Publishes structured task review evidence as a comment on a GitHub Pull Request. | `taskId`, `pr`, `repo`, `repoPath` |
+| `gripm_get_repo_health` | Runs deterministic repository health, LOC budget, suppression, and debt diagnostics. | `repoPath` |
+| `gripm_open_board` | Opens the embedded interactive Kanban board inside MCP Apps (`aux_pane`). | `repoPath` |
 | `gripm_list_releases` | Queries published releases, changelog notes, and linked items. | `projectId`, `version` |
-| `gripm_export_backlog` | Generates or refreshes the consolidated `BACKLOG.md` report. | `projectId` |
+| `gripm_export_backlog` | Generates or refreshes the consolidated `BACKLOG.md` report on demand. | `projectId` |
 | `gripm_sync_backlog` | Audits and reconciles completed tasks with acceptance criteria. | `projectId`, `autoFix` |
 | `gripm_create_retro` | Saves a structured sprint retrospective in `backlog/retros/`. | `projectId`, `sprintId`, `sprintName`, `whatWentWell`, `whatWentWrong` |
 | `gripm_list_retros` | Lists historical sprint retrospectives. | `projectId` |
@@ -166,6 +175,12 @@ The MCP server enforces delivery integrity before allowing transitions to `ready
 ---
 
 ## Core Capabilities
+
+### Verified Delivery & Review Workflow
+- **Verifiable Review Evidence & Structured Actions:** Review cards surface diff summaries, quality gate results, `claimed_by`, and worktree context with 1-click **Approve** (`review` -> `ready`) and **Request Changes** (`review` -> `doing`) in both the web cockpit and the embedded MCP App.
+- **Executable Acceptance Criteria (v1):** Attach safe, declarative, allowlisted check references directly to acceptance criteria and run them from the board or over MCP.
+- **Living Product Context (`DOMAIN.md`, Invariants & ADRs):** Keep business vocabulary, invariants, and architectural decisions visible to humans and agents alike.
+- **Lightweight GitHub Bridge:** Import GitHub Issues into `backlog/tasks/` and publish structured review evidence onto Pull Requests.
 
 ### Dual Storage Engine (Markdown or JSON)
 Choose how to persist your project without external databases:

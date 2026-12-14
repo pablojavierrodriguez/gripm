@@ -134,7 +134,7 @@ El servidor MCP actúa como guardián de calidad antes de autorizar transiciones
 - **Vocabulario Determinista de Estados:** Restringe la evolución de las tareas a estados válidos de entrega (`draft`, `doing`, `review`, `ready`, `done`).
 
 <details>
-<summary><strong>Ver las 12 herramientas del servidor MCP</strong></summary>
+<summary><strong>Ver las 21 herramientas visibles del servidor MCP</strong></summary>
 
 | Herramienta | Propósito | Parámetros Clave |
 | :--- | :--- | :--- |
@@ -145,9 +145,18 @@ El servidor MCP actúa como guardián de calidad antes de autorizar transiciones
 | `gripm_create_task` | Crea una tarea en formato Markdown o JSON. | `title`, `description`, `type`, `priority`, `acceptanceCriteria` |
 | `gripm_update_task` | Actualiza estado, tilda criterios de aceptación secuencialmente o define planes. | `taskId`, `status`, `toggleAcIndex`, `implementationPlan`, `verifyCommand` |
 | `gripm_bulk_update_tasks` | Actualización atómica por lotes (por prefijo o lista de IDs). | `projectId`, `taskIds`, `filterPrefix`, `updates` |
+| `gripm_get_task_evidence` | Recolecta evidencia verificable por tarjeta (diff, quality gates, `claimed_by` y worktree). | `taskId`, `repoPath` |
+| `gripm_review_task` | Ejecuta decisiones estructuradas de revisión: Aprobar (`review` -> `ready`) o Pedir cambios (`review` -> `doing`). | `taskId`, `decision`, `comment`, `repoPath` |
+| `gripm_run_ac_check` | Ejecuta de forma segura un Criterio de Aceptación declarativo permitido. | `taskId`, `acIndex`, `repoPath` |
+| `gripm_get_product_context` | Expone contexto vivo del producto (`DOMAIN.md`, invariantes de negocio y ADRs). | `repoPath` |
+| `gripm_import_github_issue` | Importa un Issue de GitHub al backlog local-first mediante `gh` CLI. | `issue`, `repo`, `repoPath` |
+| `gripm_format_pr_evidence` | Formatea la evidencia verificable de una tarea en Markdown listo para Pull Request. | `taskId`, `repoPath` |
+| `gripm_publish_pr_evidence` | Publica la evidencia de revisión como comentario en un Pull Request de GitHub. | `taskId`, `pr`, `repo`, `repoPath` |
+| `gripm_get_repo_health` | Ejecuta el diagnóstico determinista de salud del repositorio, LOC, supresiones y deuda. | `repoPath` |
+| `gripm_open_board` | Abre el tablero Kanban interactivo embebido dentro de MCP Apps (`aux_pane`). | `repoPath` |
 | `gripm_list_releases` | Consulta versiones publicadas, notas de changelog e ítems asociados. | `projectId`, `version` |
-| `gripm_export_backlog` | Genera o actualiza el informe consolidado `BACKLOG.md`. | `projectId` |
-| `gripm_sync_backlog` | Reconcilia tareas completadas con criterios de aceptación y regenera el informe. | `projectId`, `autoFix` |
+| `gripm_export_backlog` | Genera o actualiza el informe consolidado `BACKLOG.md` bajo demanda. | `projectId` |
+| `gripm_sync_backlog` | Reconcilia tareas completadas con criterios de aceptación y valida integridad. | `projectId`, `autoFix` |
 | `gripm_create_retro` | Guarda una retrospectiva estructurada de iteración en `backlog/retros/`. | `projectId`, `sprintId`, `sprintName`, `whatWentWell`, `whatWentWrong` |
 | `gripm_list_retros` | Lista retrospectivas históricas de sprints. | `projectId` |
 
@@ -166,6 +175,12 @@ El servidor MCP actúa como guardián de calidad antes de autorizar transiciones
 ---
 
 ## Capacidades Principales
+
+### Entrega Verificable y Flujo de Revisión
+- **Evidencia Verificable y Acciones Estructuradas:** Las tarjetas en `review` muestran resumen de diff, resultados de gates, `claimed_by` y worktree con acciones en 1 clic de **Aprobar** (`review` -> `ready`) y **Pedir cambios** (`review` -> `doing`) tanto en el cockpit web como en la MCP App embebida.
+- **Criterios de Aceptación Ejecutables (v1):** Asocia comprobaciones declarativas permitidas y seguras directamente a los criterios de aceptación y ejecútalas desde el tablero o por MCP.
+- **Contexto Vivo del Producto (`DOMAIN.md`, Invariantes y ADRs):** Mantiene el glosario de dominio, invariantes de negocio y decisiones de arquitectura visibles para humanos y agentes.
+- **Puente Liviano con GitHub:** Importa Issues de GitHub a `backlog/tasks/` y publica evidencia estructurada de revisión en Pull Requests.
 
 ### Motor Dual de Almacenamiento (Markdown o JSON)
 Elige cómo guardar tu proyecto sin necesidad de bases de datos externas:

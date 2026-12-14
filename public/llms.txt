@@ -22,7 +22,7 @@
 - `gripm add "<title>"` - Create a new Markdown task in `backlog/tasks/`
 - `gripm import --file <path>` - Offline importer for Jira (JSON/CSV), Linear (CSV), and generic CSV exports
 
-## MCP Tools (14 Model-Visible Tools)
+## MCP Tools (21 Model-Visible Tools)
 
 - `gripm_list_projects` - Discover active Gripm projects and storage backends
 - `gripm_list_tasks` - Filter backlog tasks by status, sprint, release, priority, or `repoPath`
@@ -31,6 +31,13 @@
 - `gripm_create_task` - Create a new task with structured acceptance criteria and metadata
 - `gripm_update_task` - Update status (`draft`, `doing`, `review`, `ready`, `done`), acceptance criteria, or fields
 - `gripm_bulk_update_tasks` - Apply atomic updates across multiple task IDs
+- `gripm_get_task_evidence` - Collect verifiable review evidence for a task (diff summary, quality gates, `claimed_by`, worktree)
+- `gripm_review_task` - Execute structured review decisions: Approve (`review` -> `ready`) or Request Changes (`review` -> `doing`)
+- `gripm_run_ac_check` - Run a declarative, allowlisted executable acceptance criterion check safely
+- `gripm_get_product_context` - Surface living product context (`DOMAIN.md`, business invariants, and ADRs)
+- `gripm_import_github_issue` - Import a GitHub Issue into the local-first backlog
+- `gripm_format_pr_evidence` - Format task review evidence as a Markdown summary for Pull Requests
+- `gripm_publish_pr_evidence` - Publish structured task review evidence onto a GitHub Pull Request
 - `gripm_export_backlog` - Export consolidated backlog data on demand
 - `gripm_list_releases` - Query planned and released versions in `backlog/releases.json`
 - `gripm_sync_backlog` - Reconcile backlog task metadata and acceptance criteria
