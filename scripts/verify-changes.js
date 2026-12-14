@@ -28,12 +28,13 @@ import { execSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { disableBundledPlaybookCliEntryPlugin } from './build-binaries.js';
 import { validatePluginBundle } from './build-antigravity-plugin.js';
 
 let esbuild;
+let disableBundledPlaybookCliEntryPlugin;
 try {
   esbuild = (await import('esbuild')).default;
+  ({ disableBundledPlaybookCliEntryPlugin } = await import('./build-binaries.js'));
 } catch {}
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -370,9 +371,10 @@ async function checkMcpBinarySync(filesList, isAllMode) {
       format: 'esm',
       write: false,
       external: ['fsevents'],
-      plugins: isAllMode
+      plugins: (isAllMode
         ? [disableBundledPlaybookCliEntryPlugin]
         : [gitIndexPlugin, disableBundledPlaybookCliEntryPlugin]
+      ).filter(Boolean)
     });
 
     const compiledText = res.outputFiles[0].text;
