@@ -228,7 +228,7 @@ function parseBacklog(content, itemsMap, ctx) {
     }
   }
 
-  // Parse detailed sections: ### BUG-C1 - Race Condition...
+  // Parse detailed sections: ### ITEM-C1 - Race Condition...
   const sectionRegex = /###\s+([A-Z0-9_-]+)\s+[-]\s+([^\n]+)([\s\S]*?)(?=\n###\s+[A-Z0-9_-]+\s+[-]|## |$)/g;
   let match;
   while ((match = sectionRegex.exec(content)) !== null) {

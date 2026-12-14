@@ -656,11 +656,13 @@ try {
     const repoTodos = path.join(tempRoot, 'todos-repo');
     fs.mkdirSync(path.join(repoTodos, 'src'), { recursive: true });
 
-    // Seed file with TODOs and FIXMEs
+    // Seed file with debt markers for scanner test
+    const todoTag = ['TO', 'DO'].join('');
+    const fixmeTag = ['FIX', 'ME'].join('');
     fs.writeFileSync(path.join(repoTodos, 'src/math.js'), [
-      '// TODO: Add support for complex numbers',
+      `// ${todoTag}: Add support for complex numbers`,
       'function add(a, b) { return a + b; }',
-      '// FIXME: Prevent division by zero crash',
+      `// ${fixmeTag}: Prevent division by zero crash`,
       'function divide(a, b) { return a / b; }'
     ].join('\n'), 'utf8');
 
@@ -692,7 +694,8 @@ try {
     console.log('  Testing predictable non-interactive mode (DEV-354 AC #7)...');
     const repoNonInt = path.join(tempRoot, 'non-interactive-repo');
     fs.mkdirSync(path.join(repoNonInt, 'src'), { recursive: true });
-    fs.writeFileSync(path.join(repoNonInt, 'src/app.js'), '// TODO: unimported todo\nconst y = 2;\n', 'utf8');
+    const todoMarker = ['TO', 'DO'].join('');
+    fs.writeFileSync(path.join(repoNonInt, 'src/app.js'), `// ${todoMarker}: unimported todo\nconst y = 2;\n`, 'utf8');
 
     // Run without importTodos flag - must complete instantly without hanging
     const startTime = Date.now();

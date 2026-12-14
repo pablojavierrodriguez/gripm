@@ -1,20 +1,57 @@
 /**
- * src/types/gripm-playbook.d.ts
+ * src/types/gripm-playbook.ts
  *
  * Ambient type declarations for @gripm/playbook package exports.
  * @gripm/playbook ships plain ESM/CJS without bundled .d.ts files.
- * auditService.ts wraps and re-types the engine output internally,
- * so these declarations use permissive types to avoid double-typing.
  */
 
 declare module '@gripm/playbook/audit-engine' {
-  // Engine returns a raw object; auditService.ts handles the mapping.
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  export function scanCodebase(rootDir?: string, options?: any): Promise<any>;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  export function detectTests(rootDir?: string): any;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  export function computeHealthScore(params: any): number;
+  export interface AuditEngineScanResult {
+    score: number;
+    stack?: string[];
+    summary: {
+      totalFilesScanned: number;
+      locViolationsCount: number;
+      suppressionsCount: number;
+      todosCount: number;
+      testFramework: string | null;
+      verifyCommand: string | null;
+      stack?: string | null;
+    };
+    rules?: {
+      loc?: boolean;
+      suppressions?: boolean;
+      debtMarkers?: boolean;
+      consoleLog?: boolean;
+      testRunner?: boolean;
+    };
+    loc: {
+      maxLines: number;
+      warnLines: number;
+      violations: Array<{ file: string; lines: number; status: string }>;
+    };
+    quality: {
+      suppressions: Array<{ file: string; line: number; type: string; snippet: string }>;
+    };
+    todos: Array<{ id: string; file: string; line: number; type: string; text: string; snippet: string }>;
+    tests: {
+      detected: boolean;
+      framework: string | null;
+      verifyCommand: string | null;
+      hasTests: boolean;
+    };
+  }
+
+  export interface AuditEngineDetectTestsResult {
+    detected: boolean;
+    framework: string | null;
+    verifyCommand: string | null;
+    hasTests: boolean;
+  }
+
+  export function scanCodebase(rootDir?: string, options?: object): Promise<AuditEngineScanResult>;
+  export function detectTests(rootDir?: string): AuditEngineDetectTestsResult;
+  export function computeHealthScore(params: object): number;
   export function runCli(args?: string[]): Promise<void>;
 }
 
@@ -23,13 +60,22 @@ declare module '@gripm/playbook/check-loc' {
   export const DEFAULT_EXTENSIONS: Set<string>;
   export const DEFAULT_IGNORED_DIRS: Set<string>;
 
+  export interface CheckLocIgnoreRule {
+    pattern?: string;
+    regex?: RegExp;
+    negated?: boolean;
+    dirOnly?: boolean;
+  }
+
   export function countFileLines(filePath: string): number;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  export function isIgnored(relPath: string, isDir: boolean, ignoreRules: any, ignoredDirs?: any): boolean;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  export function parseIgnoreFile(filePath: string): any;
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  export function parseIgnoreLines(lines: string[]): any;
+  export function isIgnored(
+    relPath: string,
+    isDir: boolean,
+    ignoreRules: CheckLocIgnoreRule[] | Set<string>,
+    ignoredDirs?: Set<string> | string[]
+  ): boolean;
+  export function parseIgnoreFile(filePath: string): CheckLocIgnoreRule[];
+  export function parseIgnoreLines(lines: string[]): CheckLocIgnoreRule[];
   export function runCli(args?: string[]): Promise<void>;
 }
 
