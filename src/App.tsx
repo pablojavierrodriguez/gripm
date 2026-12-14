@@ -601,6 +601,17 @@ export function App() {
         onSaveItem={handleSaveItem}
         onDeleteItem={handleDeleteItem}
         onUnlinkChildTask={handleUnlinkChildTask}
+        onItemReviewed={(updatedItem, decision) => {
+          setEditingItem(updatedItem);
+          loadData(true);
+          const code = updatedItem.code || updatedItem.id;
+          showToast(
+            decision === 'approve'
+              ? t('review.toastApproved', { code })
+              : t('review.toastChangesRequested', { code }),
+            decision === 'approve' ? 'success' : 'info'
+          );
+        }}
         selectedProjectId={selectedProjectId}
         config={config}
         allItems={boardData?.items || []}

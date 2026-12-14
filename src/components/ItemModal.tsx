@@ -25,6 +25,8 @@ import { ItemDescriptionPanel } from './item-modal/ItemDescriptionPanel';
 import { AcceptanceCriteriaPanel } from './item-modal/AcceptanceCriteriaPanel';
 import { ItemRelationsPanel } from './item-modal/ItemRelationsPanel';
 import { ItemSidebarMetadata } from './item-modal/ItemSidebarMetadata';
+import { ReviewEvidencePanel } from './item-modal/ReviewEvidencePanel';
+import { ReviewActionBar } from './item-modal/ReviewActionBar';
 
 export interface ItemModalProps {
   isOpen: boolean;
@@ -41,6 +43,7 @@ export interface ItemModalProps {
   onSave: (itemData: Partial<BacklogItem> & { expectedMtime?: number; force?: boolean }) => Promise<void>;
   onDelete?: (id: string) => Promise<void>;
   onUnlinkChild?: (childId: string) => Promise<void>;
+  onItemReviewed?: (updatedItem: BacklogItem, decision: 'approve' | 'request_changes') => void;
   activeProjectId?: string;
   config?: GripmConfig;
   allItems?: BacklogItem[];
@@ -61,6 +64,7 @@ export const ItemModal: FC<ItemModalProps> = ({
   onSave,
   onDelete,
   onUnlinkChild,
+  onItemReviewed,
   activeProjectId,
   config,
   allItems = [],
@@ -247,6 +251,8 @@ export const ItemModal: FC<ItemModalProps> = ({
               />
 
               <AcceptanceCriteriaPanel
+                taskId={isEditing && item ? (item.code || item.id) : undefined}
+                projectId={form.projectId || activeProjectId}
                 acceptanceCriteriaList={form.acceptanceCriteriaList}
                 setAcceptanceCriteriaList={form.setAcceptanceCriteriaList}
                 acExpanded={form.acExpanded}
@@ -256,9 +262,33 @@ export const ItemModal: FC<ItemModalProps> = ({
                 criterionExample={form.criterionExample}
                 handleAddCriterion={form.handleAddCriterion}
                 handleUpdateCriterionText={form.handleUpdateCriterionText}
+                handleUpdateCriterionCheck={form.handleUpdateCriterionCheck}
                 handleToggleCriterion={form.handleToggleCriterion}
                 handleRemoveCriterion={form.handleRemoveCriterion}
               />
+
+              {isEditing && item && (
+                <>
+                  <ReviewActionBar
+                    taskId={item.code || item.id}
+                    projectId={form.projectId || activeProjectId}
+                    status={form.status}
+                    expectedMtime={item.mtime}
+                    acceptanceCriteria={form.acceptanceCriteriaList}
+                    reviewFeedback={item.reviewFeedback}
+                    onReviewSubmitted={(updatedItem, decision) => {
+                      form.setStatus(updatedItem.status);
+                      onItemReviewed?.(updatedItem, decision);
+                    }}
+                  />
+                  <ReviewEvidencePanel
+                    taskId={item.code || item.id}
+                    projectId={form.projectId || activeProjectId}
+                    status={form.status}
+                    claimedBy={item.claimedBy}
+                  />
+                </>
+              )}
 
               <ItemRelationsPanel
                 relationsExpanded={form.relationsExpanded}

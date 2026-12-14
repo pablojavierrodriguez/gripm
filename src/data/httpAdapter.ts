@@ -479,6 +479,64 @@ export const httpAdapter: GripmApi = {
     }
     return res.json();
   },
+
+  // --- Evidencia verificable por tarjeta (DEV-401) -------------------------
+  async fetchTaskEvidence(taskId: string, projectId?: string) {
+    const query = projectId && projectId !== 'all' ? `?projectId=${encodeURIComponent(projectId)}` : '';
+    const res = await fetch(`${API_BASE}/tasks/${encodeURIComponent(taskId)}/evidence${query}`);
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      throw new Error(data.error || `Error fetching task evidence: ${res.statusText}`);
+    }
+    const json = await res.json();
+    return json.evidence;
+  },
+
+  async runTaskEvidenceGate(taskId: string, payload) {
+    const res = await fetch(`${API_BASE}/tasks/${encodeURIComponent(taskId)}/evidence/run`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      throw new Error(data.error || `Error running evidence gate: ${res.statusText}`);
+    }
+    return res.json();
+  },
+
+  // --- Criterios de Aceptación ejecutables (DEV-403) -----------------------
+  async runAcCheck(taskId: string, acIndex: number, payload = {}) {
+    const res = await fetch(`${API_BASE}/tasks/${encodeURIComponent(taskId)}/ac/${acIndex}/run`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      throw new Error(data.error || `Error running AC check: ${res.statusText}`);
+    }
+    return res.json();
+  },
+
+  // --- Revisión estructurada por tarjeta (DEV-402) -------------------------
+  async reviewTask(taskId: string, payload) {
+    const res = await fetch(`${API_BASE}/tasks/${encodeURIComponent(taskId)}/review`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      const err: Error & { gatekeeperBlocked?: boolean; status?: number } = new Error(
+        data.error || `Error submitting task review: ${res.statusText}`
+      );
+      err.status = res.status;
+      if (data.gatekeeperBlocked) err.gatekeeperBlocked = true;
+      throw err;
+    }
+    return res.json();
+  },
 };
 
 export type { BoardEvent };

@@ -21,6 +21,10 @@ import {
   readMcpResource
 } from './mcpAppHandlers.ts';
 import {
+  handleMcpEvidenceToolCall,
+  isMcpEvidenceTool
+} from './mcpEvidenceHandlers.ts';
+import {
   McpRoot,
   ProjectMeta,
   RegistryData,
@@ -172,6 +176,10 @@ async function handleToolCall(rawName: string, args: any): Promise<any> {
 
   if (isMcpAppTool(name)) {
     return handleMcpAppToolCall(name, args, registry);
+  }
+
+  if (isMcpEvidenceTool(name)) {
+    return handleMcpEvidenceToolCall(name, args, registry);
   }
 
   if (name === 'gripm_list_projects') {

@@ -38,8 +38,8 @@ var init_cli_router = __esm({
 });
 
 // scripts/mcp-server.ts
-import fs18 from "node:fs";
-import path19 from "node:path";
+import fs20 from "node:fs";
+import path22 from "node:path";
 import readline from "node:readline";
 import { fileURLToPath as fileURLToPath4 } from "node:url";
 
@@ -432,6 +432,41 @@ import fs12 from "node:fs";
 import path13 from "node:path";
 
 // scripts/backlogMdSections.ts
+var AC_CHECK_TAG_RE = /\[check:\s*(script|rule|gate|test):([^\]]+)\]/i;
+function parseAcCheckFromText(rawText) {
+  if (!rawText) return { text: "" };
+  const match = rawText.match(AC_CHECK_TAG_RE);
+  if (!match) {
+    return { text: rawText.trim() };
+  }
+  const kind = match[1].toLowerCase();
+  const target = match[2].trim();
+  const raw = match[0];
+  if (!target) {
+    return { text: rawText.trim() };
+  }
+  const before = rawText.slice(0, match.index ?? 0);
+  const after = rawText.slice((match.index ?? 0) + raw.length);
+  const cleanText = `${before} ${after}`.replace(/\s{2,}/g, " ").trim();
+  return {
+    text: cleanText,
+    check: { kind, target, raw }
+  };
+}
+function formatAcCheckTag(check) {
+  if (!check || !check.kind || !check.target || !check.target.trim()) {
+    return "";
+  }
+  const canonical = `[check: ${check.kind}:${check.target.trim()}]`;
+  const raw = typeof check.raw === "string" ? check.raw.trim() : "";
+  if (raw && AC_CHECK_TAG_RE.test(raw)) {
+    const parsed = raw.match(AC_CHECK_TAG_RE);
+    if (parsed && parsed[1].toLowerCase() === check.kind && parsed[2].trim() === check.target.trim()) {
+      return raw;
+    }
+  }
+  return canonical;
+}
 function normalizeStatus(raw) {
   if (!raw) return "draft";
   const clean = raw.trim().toLowerCase().replace(/[\s_-]+/g, "");
@@ -729,6 +764,68 @@ function parseInlineList(raw) {
   if (lastItem) items.push(lastItem);
   return items;
 }
+var REVIEW_FEEDBACK_LINE_RE = /^-\s+\[([^\]]+)\]\s+\*\*(APPROVED|CHANGES_REQUESTED)\*\*(?:\s+\(reviewer:\s*([^)]+)\))?(?:\s+\[ACs:\s*([^\]]+)\])?(?::\s*(.*))?$/;
+function formatReviewFeedbackEntry(entry) {
+  const ts = String(entry.timestamp || (/* @__PURE__ */ new Date()).toISOString()).replace(/[\r\n\]]+/g, "").trim();
+  const badge = entry.decision === "approve" ? "APPROVED" : "CHANGES_REQUESTED";
+  const parts = [`- [${ts}] **${badge}**`];
+  if (entry.reviewer && entry.reviewer.trim()) {
+    const cleanReviewer = escapeSectionMarkers(
+      entry.reviewer.replace(/[\r\n()]+/g, " ").replace(/\s+/g, " ").trim()
+    );
+    if (cleanReviewer) {
+      parts.push(`(reviewer: ${cleanReviewer})`);
+    }
+  }
+  if (Array.isArray(entry.failedAcIndices) && entry.failedAcIndices.length > 0) {
+    const normalized = Array.from(
+      new Set(
+        entry.failedAcIndices.map((n) => Number(n)).filter((n) => Number.isInteger(n) && n >= 1)
+      )
+    ).sort((a, b) => a - b);
+    if (normalized.length > 0) {
+      parts.push(`[ACs: ${normalized.map((n) => `#${n}`).join(", ")}]`);
+    }
+  }
+  const cleanComment = typeof entry.comment === "string" ? escapeSectionMarkers(entry.comment.replace(/\r?\n+/g, " ").trim()) : "";
+  return cleanComment ? `${parts.join(" ")}: ${cleanComment}` : parts.join(" ");
+}
+function parseReviewFeedbackText(text) {
+  if (!text) return [];
+  const fenceRanges = getCodeFenceRanges(text);
+  const lineRegex = /([^\r\n]*)(\r?\n|$)/g;
+  const entries = [];
+  let match;
+  while ((match = lineRegex.exec(text)) !== null) {
+    const line = match[1];
+    const lineStart = match.index;
+    if (match[0].length === 0 && lineStart >= text.length) break;
+    if (isOffsetInFence(lineStart, fenceRanges)) continue;
+    const trimmed = line.trim();
+    if (!trimmed) continue;
+    const lineMatch = trimmed.match(REVIEW_FEEDBACK_LINE_RE);
+    if (!lineMatch) continue;
+    const timestamp = lineMatch[1].trim();
+    const decision = lineMatch[2] === "APPROVED" ? "approve" : "request_changes";
+    const reviewer = lineMatch[3] ? unescapeSectionMarkers(lineMatch[3].trim()) : void 0;
+    const rawAcs = lineMatch[4];
+    const failedAcIndices = rawAcs ? Array.from(
+      new Set(
+        rawAcs.split(",").map((token) => parseInt(token.replace(/[^0-9]/g, ""), 10)).filter((n) => Number.isInteger(n) && n >= 1)
+      )
+    ).sort((a, b) => a - b) : void 0;
+    const comment = lineMatch[5] !== void 0 ? unescapeSectionMarkers(lineMatch[5].trim()) : "";
+    const entry = {
+      timestamp,
+      decision,
+      comment,
+      ...reviewer ? { reviewer } : {},
+      ...failedAcIndices && failedAcIndices.length > 0 ? { failedAcIndices } : {}
+    };
+    entries.push(entry);
+  }
+  return entries;
+}
 
 // scripts/backlogMdSerializer.ts
 function serializeBacklogMd(task) {
@@ -897,7 +994,10 @@ function serializeBacklogMd(task) {
     task.acceptanceCriteria.forEach((ac, i) => {
       const idx = ac.index || i + 1;
       const mark = ac.checked ? "x" : " ";
-      bodySections.push(`- [${mark}] #${idx} ${escapeSectionMarkers(ac.text)}`);
+      const cleanText = escapeSectionMarkers(ac.text);
+      const checkTag = formatAcCheckTag(ac.check);
+      const lineBody = checkTag && !cleanText.includes(checkTag) ? `${cleanText} ${checkTag}`.trim() : cleanText;
+      bodySections.push(`- [${mark}] #${idx} ${lineBody}`);
     });
   }
   bodySections.push("<!-- AC:END -->\n");
@@ -918,6 +1018,14 @@ function serializeBacklogMd(task) {
     bodySections.push("<!-- SECTION:FINAL_SUMMARY:BEGIN -->");
     bodySections.push(escapeSectionMarkers(task.finalSummary));
     bodySections.push("<!-- SECTION:FINAL_SUMMARY:END -->\n");
+  }
+  if (Array.isArray(task.reviewFeedback) && task.reviewFeedback.length > 0) {
+    bodySections.push("## Review Feedback\n");
+    bodySections.push("<!-- SECTION:REVIEW_FEEDBACK:BEGIN -->");
+    for (const entry of task.reviewFeedback) {
+      bodySections.push(formatReviewFeedbackEntry(entry));
+    }
+    bodySections.push("<!-- SECTION:REVIEW_FEEDBACK:END -->\n");
   }
   return `${frontmatterLines.join("\n")}
 ${bodySections.join("\n")}`;
@@ -982,7 +1090,9 @@ ${item.description}
       if (item.acceptanceCriteria && item.acceptanceCriteria.length > 0) {
         lines.push("**Criterios de Aceptaci\xF3n:**");
         item.acceptanceCriteria.forEach((ac) => {
-          lines.push(`- [${ac.checked ? "x" : " "}] #${ac.index} ${ac.text}`);
+          const checkTag = formatAcCheckTag(ac.check);
+          const lineBody = checkTag && !ac.text.includes(checkTag) ? `${ac.text} ${checkTag}`.trim() : ac.text;
+          lines.push(`- [${ac.checked ? "x" : " "}] #${ac.index} ${lineBody}`);
         });
         lines.push("");
       }
@@ -1206,6 +1316,13 @@ function parseBacklogMd(content, defaultId = "") {
           case "assignee":
             result.assignees = [cleanVal];
             break;
+          case "claimed_by":
+          case "claimedby":
+            result.claimedBy = cleanVal;
+            if (result.rawExtraFrontmatter) {
+              result.rawExtraFrontmatter.claimed_by = cleanVal;
+            }
+            break;
           case "isdeleted":
             result.isDeleted = cleanVal.toLowerCase() === "true";
             if (result.rawExtraFrontmatter) {
@@ -1288,8 +1405,9 @@ function parseBacklogMd(content, defaultId = "") {
         if (itemMatch) {
           const checked = itemMatch[1].toLowerCase() === "x";
           const num = itemMatch[2] ? parseInt(itemMatch[2], 10) : autoIndex++;
-          const text = unescapeSectionMarkers(itemMatch[3].trim());
-          parsedAC.push({ index: num, text, checked });
+          const unescaped = unescapeSectionMarkers(itemMatch[3].trim());
+          const { text, check } = parseAcCheckFromText(unescaped);
+          parsedAC.push(check ? { index: num, text, checked, check } : { index: num, text, checked });
         }
       }
     }
@@ -1315,6 +1433,15 @@ function parseBacklogMd(content, defaultId = "") {
     result.finalSummary = unescapeSectionMarkers(summaryMarker.trim());
   } else if (summaryBlock) {
     result.finalSummary = unescapeSectionMarkers(summaryBlock.trim());
+  }
+  const reviewBlock = extractSectionBlock(bodyContent, "Review Feedback");
+  const reviewMarker = extractMarkerContent(reviewBlock || bodyContent, "SECTION:REVIEW_FEEDBACK:BEGIN", "SECTION:REVIEW_FEEDBACK:END");
+  const reviewText = reviewMarker !== null ? reviewMarker : reviewBlock;
+  if (reviewText) {
+    const parsedFeedback = parseReviewFeedbackText(reviewText);
+    if (parsedFeedback.length > 0) {
+      result.reviewFeedback = parsedFeedback;
+    }
   }
   return result;
 }
@@ -2846,6 +2973,8 @@ function mapMarkdownTaskToCanonical(task, project, filename, fileStat) {
     implementationNotes: task.implementationNotes || task.fix || void 0,
     finalSummary: task.finalSummary || rawFm.finalsummary || rawFm.finalSummary || void 0,
     assignees: task.assignees || [],
+    claimedBy: task.claimedBy || rawFm.claimed_by || rawFm.claimedBy || void 0,
+    reviewFeedback: task.reviewFeedback || [],
     labels: task.labels || [],
     estimate: task.estimate !== void 0 ? task.estimate : rawFm.estimate,
     startDate: task.startDate || rawFm.start_date || rawFm.startDate || void 0,
@@ -3114,6 +3243,7 @@ function saveTask(project, item) {
       implementationPlan: item.implementationPlan !== void 0 ? item.implementationPlan : existingTask.implementationPlan || "",
       implementationNotes: item.fix || item.implementationNotes || existingTask.implementationNotes,
       finalSummary: item.finalSummary || existingTask.finalSummary,
+      reviewFeedback: item.reviewFeedback !== void 0 ? item.reviewFeedback : existingTask.reviewFeedback,
       estimate: item.estimate !== void 0 ? item.estimate === "" ? void 0 : item.estimate : existingTask.estimate,
       startDate: item.startDate !== void 0 ? item.startDate : existingTask.startDate,
       dueDate: item.dueDate !== void 0 ? item.dueDate : existingTask.dueDate,
@@ -3468,6 +3598,10 @@ function updateTask(project, taskId, updates, options) {
       }
     }
     current2.updatedDate = today;
+    if (updates?.appendReviewFeedback && typeof updates.appendReviewFeedback === "object") {
+      const existingFeedback = Array.isArray(current2.reviewFeedback) ? current2.reviewFeedback : [];
+      current2.reviewFeedback = [...existingFeedback, updates.appendReviewFeedback];
+    }
     if (norm.checkAllAcs !== void 0 && current2.acceptanceCriteria) {
       current2.acceptanceCriteria = current2.acceptanceCriteria.map((ac) => ({
         ...ac,
@@ -3586,6 +3720,10 @@ function updateTask(project, taskId, updates, options) {
     current.estimate = norm.estimate === null ? void 0 : norm.estimate;
   }
   current.updatedAt = now;
+  if (updates?.appendReviewFeedback && typeof updates.appendReviewFeedback === "object") {
+    const existingFeedback = Array.isArray(current.reviewFeedback) ? current.reviewFeedback : [];
+    current.reviewFeedback = [...existingFeedback, updates.appendReviewFeedback];
+  }
   if (isNowDone && !wasDone) {
     current.completedAt = now;
   } else if (!isNowDone) {
@@ -4877,6 +5015,93 @@ var CANONICAL_TOOLS = [
     }
   },
   {
+    name: "gripm_get_task_evidence",
+    description: "Returns verifiable evidence for a task: claimed_by identity, active git branch/worktree, diff summary and bounded snippet, plus cached gate runs from .gripm/evidence/<TASK-ID>.json.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        taskId: {
+          type: "string",
+          description: 'Task ID or code (e.g. "DEV-401").'
+        },
+        repoPath: REPO_PATH_PROP,
+        projectId: {
+          type: "string",
+          description: "Project ID (optional, defaults to active project)."
+        }
+      },
+      required: ["taskId"]
+    }
+  },
+  {
+    name: "gripm_review_task",
+    description: "Submits an explicit review decision for a task in review status: approve (transitions review -> ready, never done) or request_changes (requires comment, transitions review -> doing), appending structured feedback to ## Review Feedback.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        taskId: {
+          type: "string",
+          description: 'Task ID or code (e.g. "DEV-402"). Must currently be in review status.'
+        },
+        decision: {
+          type: "string",
+          enum: ["approve", "request_changes"],
+          description: 'Review decision: "approve" moves review -> ready; "request_changes" moves review -> doing.'
+        },
+        comment: {
+          type: "string",
+          description: "Structured review feedback comment. Required for request_changes, optional for approve."
+        },
+        reviewer: {
+          type: "string",
+          description: 'Optional reviewer identifier or role (e.g. "Tech Lead", "PO").'
+        },
+        failedAcIndices: {
+          type: "array",
+          items: { type: "number" },
+          description: "Optional 1-indexed AC numbers that require rework."
+        },
+        force: {
+          type: "boolean",
+          description: "Optional Gatekeeper override when approving with unchecked ACs."
+        },
+        repoPath: REPO_PATH_PROP,
+        projectId: {
+          type: "string",
+          description: "Project ID (optional, defaults to active project)."
+        }
+      },
+      required: ["taskId", "decision"]
+    }
+  },
+  {
+    name: "gripm_run_ac_check",
+    description: "Explicitly runs a declarative executable check attached to an Acceptance Criterion (SEC-01 allowlisted: script, rule, gate, test) and persists the result in .gripm/evidence/<TASK-ID>.json. Never mutates the AC checkbox unless autoCheck is true and exitCode === 0.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        taskId: {
+          type: "string",
+          description: 'Task ID or code (e.g. "DEV-403").'
+        },
+        acIndex: {
+          type: "number",
+          description: "1-indexed Acceptance Criterion number to execute."
+        },
+        autoCheck: {
+          type: "boolean",
+          description: "If true, marks the AC as checked (- [x]) ONLY when the check passes with exitCode === 0. Defaults to false."
+        },
+        repoPath: REPO_PATH_PROP,
+        projectId: {
+          type: "string",
+          description: "Project ID (optional, defaults to active project)."
+        }
+      },
+      required: ["taskId", "acIndex"]
+    }
+  },
+  {
     name: "gripm_open_board",
     title: "Gripm Board",
     description: "Opens the embedded Gripm Mini-Board UI in the Antigravity side pane or sidebar. Accepts empty {} arguments.",
@@ -4972,44 +5197,653 @@ var CANONICAL_TOOLS = [
         visibility: ["app"]
       }
     }
+  },
+  {
+    name: "gripm_app_get_evidence",
+    description: "App-only tool to fetch compact verifiable evidence (git diff stats, claimed_by, latest gates) for the embedded Gripm Mini-Board.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        taskId: { type: "string", description: "Task ID or code." },
+        repoPath: REPO_PATH_PROP,
+        projectId: { type: "string", description: "Optional Project ID." }
+      },
+      required: ["taskId"]
+    },
+    _meta: {
+      ui: {
+        visibility: ["app"]
+      }
+    }
+  },
+  {
+    name: "gripm_app_review_task",
+    description: "App-only tool to submit Approve (review -> ready) or Request Changes (review -> doing) with structured feedback from the embedded Gripm Mini-Board.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        taskId: { type: "string", description: "Task ID or code." },
+        decision: {
+          type: "string",
+          enum: ["approve", "request_changes"],
+          description: "Review decision."
+        },
+        comment: { type: "string", description: "Review feedback comment (required for request_changes)." },
+        reviewer: { type: "string", description: "Optional reviewer name or role." },
+        failedAcIndices: {
+          type: "array",
+          items: { type: "number" },
+          description: "Optional 1-indexed AC numbers requiring rework."
+        },
+        force: { type: "boolean", description: "Optional Gatekeeper override." },
+        repoPath: REPO_PATH_PROP,
+        projectId: { type: "string", description: "Optional Project ID." }
+      },
+      required: ["taskId", "decision"]
+    },
+    _meta: {
+      ui: {
+        visibility: ["app"]
+      }
+    }
   }
 ];
 
 // scripts/mcpAppHandlers.ts
+import fs18 from "node:fs";
+import path19 from "node:path";
+
+// server/services/evidenceService.ts
+import fs15 from "node:fs";
+import path16 from "node:path";
+import { execFileSync, spawn } from "node:child_process";
+var ALLOWED_EVIDENCE_GATES = [
+  "verifyCommand",
+  "gate-qa",
+  "audit-ux",
+  "check-loc"
+];
+var SAFE_TASK_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
+var MAX_DIFF_BYTES = 24 * 1024;
+var MAX_DIFF_LINES = 400;
+var MAX_RAW_OUTPUT_BYTES = 16 * 1024;
+var VERIFY_CMD_TIMEOUT_MS = 15e3;
+var PLAYBOOK_GATE_TIMEOUT_MS = 25e3;
+var GIT_CMD_TIMEOUT_MS = 5e3;
+var EvidenceValidationError = class extends Error {
+  statusCode = 400;
+  constructor(message) {
+    super(message);
+    this.name = "EvidenceValidationError";
+  }
+};
+function isEvidenceGateName(value) {
+  return typeof value === "string" && ALLOWED_EVIDENCE_GATES.includes(value);
+}
+function assertSafeTaskId(taskId) {
+  if (typeof taskId !== "string" || !SAFE_TASK_ID_PATTERN.test(taskId.trim())) {
+    throw new EvidenceValidationError(
+      `Invalid taskId '${String(taskId)}'. Only alphanumeric characters, hyphens, and underscores are allowed.`
+    );
+  }
+  return taskId.trim();
+}
+function resolveEvidenceFilePath(repoPath, taskId) {
+  const safeId = assertSafeTaskId(taskId);
+  const evidenceDir = path16.resolve(repoPath, ".gripm", "evidence");
+  const targetPath = path16.resolve(evidenceDir, `${safeId}.json`);
+  const rel = path16.relative(evidenceDir, targetPath);
+  if (rel.startsWith("..") || path16.isAbsolute(rel)) {
+    throw new EvidenceValidationError("Resolved evidence path escapes .gripm/evidence directory.");
+  }
+  return targetPath;
+}
+function readCachedEvidence(repoPath, taskId) {
+  const filePath = resolveEvidenceFilePath(repoPath, taskId);
+  if (!fs15.existsSync(filePath)) return null;
+  try {
+    const raw = fs15.readFileSync(filePath, "utf8");
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object" || typeof parsed.gates !== "object" || !parsed.gates) {
+      return null;
+    }
+    const acChecks = parsed.acChecks && typeof parsed.acChecks === "object" && !Array.isArray(parsed.acChecks) ? parsed.acChecks : void 0;
+    return {
+      version: 1,
+      taskId: assertSafeTaskId(taskId),
+      updatedAt: typeof parsed.updatedAt === "string" ? parsed.updatedAt : (/* @__PURE__ */ new Date()).toISOString(),
+      gates: parsed.gates,
+      ...acChecks ? { acChecks } : {}
+    };
+  } catch {
+    return null;
+  }
+}
+function writeCachedEvidence(repoPath, taskId, gates, acChecks) {
+  const safeId = assertSafeTaskId(taskId);
+  const filePath = resolveEvidenceFilePath(repoPath, safeId);
+  const payload = {
+    version: 1,
+    taskId: safeId,
+    updatedAt: (/* @__PURE__ */ new Date()).toISOString(),
+    gates,
+    ...acChecks && Object.keys(acChecks).length > 0 ? { acChecks } : {}
+  };
+  atomicWriteFileSync2(filePath, JSON.stringify(payload, null, 2) + "\n", "utf8");
+  return payload;
+}
+function runGit(repoPath, args) {
+  try {
+    return execFileSync("git", args, {
+      cwd: repoPath,
+      encoding: "utf8",
+      timeout: GIT_CMD_TIMEOUT_MS,
+      maxBuffer: 4 * 1024 * 1024,
+      stdio: ["ignore", "pipe", "pipe"],
+      env: {
+        ...process.env,
+        GIT_TERMINAL_PROMPT: "0",
+        GIT_ASKPASS: "echo",
+        GIT_PAGER: "cat"
+      }
+    });
+  } catch {
+    return null;
+  }
+}
+function parseWorktreeList(raw, currentTopLevel) {
+  if (!raw) return [];
+  const blocks = raw.trim().split(/\r?\n\r?\n/);
+  const normalizedCurrent = currentTopLevel ? path16.resolve(currentTopLevel) : null;
+  const list = [];
+  for (const block of blocks) {
+    const lines = block.split(/\r?\n/);
+    let wtPath = null;
+    let head = null;
+    let branch = null;
+    for (const line of lines) {
+      if (line.startsWith("worktree ")) {
+        wtPath = line.slice("worktree ".length).trim();
+      } else if (line.startsWith("HEAD ")) {
+        head = line.slice("HEAD ".length).trim().slice(0, 12);
+      } else if (line.startsWith("branch ")) {
+        branch = line.slice("branch ".length).trim().replace(/^refs\/heads\//, "");
+      }
+    }
+    if (wtPath) {
+      list.push({
+        path: wtPath,
+        branch,
+        head,
+        isCurrent: normalizedCurrent !== null && path16.resolve(wtPath) === normalizedCurrent
+      });
+    }
+  }
+  return list;
+}
+function parseNumstatIntoMap(raw, map) {
+  if (!raw) return;
+  for (const line of raw.split(/\r?\n/)) {
+    if (!line.trim()) continue;
+    const parts = line.split("	");
+    if (parts.length < 3) continue;
+    const ins = parts[0] === "-" ? 0 : Number.parseInt(parts[0], 10) || 0;
+    const del = parts[1] === "-" ? 0 : Number.parseInt(parts[1], 10) || 0;
+    const filePath = parts.slice(2).join("	").trim();
+    if (!filePath) continue;
+    const existing = map.get(filePath);
+    if (existing) {
+      existing.insertions += ins;
+      existing.deletions += del;
+    } else {
+      map.set(filePath, {
+        path: filePath,
+        status: "modified",
+        insertions: ins,
+        deletions: del
+      });
+    }
+  }
+}
+function mapPorcelainStatus(xy) {
+  if (xy === "??") return "untracked";
+  if (xy.includes("R")) return "renamed";
+  if (xy.includes("D")) return "deleted";
+  if (xy.includes("A")) return "added";
+  return "modified";
+}
+function capDiffSnippet(rawDiff) {
+  if (!rawDiff) return { snippet: "", truncated: false };
+  let truncated = false;
+  let text = rawDiff;
+  const lines = text.split(/\r?\n/);
+  if (lines.length > MAX_DIFF_LINES) {
+    text = lines.slice(0, MAX_DIFF_LINES).join("\n");
+    truncated = true;
+  }
+  if (Buffer.byteLength(text, "utf8") > MAX_DIFF_BYTES) {
+    text = Buffer.from(text, "utf8").subarray(0, MAX_DIFF_BYTES).toString("utf8");
+    truncated = true;
+  }
+  return { snippet: text, truncated };
+}
+function collectGitEvidence(repoPath) {
+  const empty = {
+    available: false,
+    branch: null,
+    worktreePath: null,
+    isLinkedWorktree: false,
+    worktrees: [],
+    files: [],
+    totalFiles: 0,
+    insertions: 0,
+    deletions: 0,
+    diffSnippet: "",
+    truncated: false
+  };
+  if (!repoPath || !fs15.existsSync(repoPath)) return empty;
+  const inside = runGit(repoPath, ["rev-parse", "--is-inside-work-tree"]);
+  if (!inside || inside.trim() !== "true") return empty;
+  const topLevelRaw = runGit(repoPath, ["rev-parse", "--show-toplevel"]);
+  const worktreePath = topLevelRaw ? topLevelRaw.trim() : path16.resolve(repoPath);
+  let branch = runGit(repoPath, ["rev-parse", "--abbrev-ref", "HEAD"])?.trim() || null;
+  if (!branch) {
+    const sym = runGit(repoPath, ["symbolic-ref", "--short", "HEAD"])?.trim();
+    if (sym) branch = sym;
+  }
+  const worktrees = parseWorktreeList(runGit(repoPath, ["worktree", "list", "--porcelain"]), worktreePath);
+  const gitDotPath = path16.join(worktreePath, ".git");
+  let isLinkedWorktree = false;
+  try {
+    isLinkedWorktree = fs15.existsSync(gitDotPath) && fs15.statSync(gitDotPath).isFile();
+  } catch {
+  }
+  const fileMap = /* @__PURE__ */ new Map();
+  parseNumstatIntoMap(runGit(repoPath, ["diff", "--cached", "--numstat"]), fileMap);
+  parseNumstatIntoMap(runGit(repoPath, ["diff", "--numstat"]), fileMap);
+  const porcelain = runGit(repoPath, ["status", "--porcelain"]);
+  if (porcelain) {
+    for (const line of porcelain.split(/\r?\n/)) {
+      if (line.length < 4) continue;
+      const xy = line.slice(0, 2);
+      const rawFile = line.slice(3).trim();
+      const arrowIdx = rawFile.indexOf(" -> ");
+      const filePath = arrowIdx !== -1 ? rawFile.slice(arrowIdx + 4) : rawFile;
+      const status = mapPorcelainStatus(xy);
+      const existing = fileMap.get(filePath);
+      if (existing) {
+        existing.status = status;
+      } else {
+        fileMap.set(filePath, {
+          path: filePath,
+          status,
+          insertions: 0,
+          deletions: 0
+        });
+      }
+    }
+  }
+  const files = Array.from(fileMap.values()).sort((a, b) => a.path.localeCompare(b.path));
+  let insertions = 0;
+  let deletions = 0;
+  for (const f of files) {
+    insertions += f.insertions;
+    deletions += f.deletions;
+  }
+  const stagedDiff = runGit(repoPath, ["diff", "--cached", "--no-color"]) || "";
+  const unstagedDiff = runGit(repoPath, ["diff", "--no-color"]) || "";
+  const combinedDiff = [stagedDiff.trim(), unstagedDiff.trim()].filter(Boolean).join("\n");
+  const { snippet, truncated } = capDiffSnippet(combinedDiff);
+  return {
+    available: true,
+    branch,
+    worktreePath,
+    isLinkedWorktree,
+    worktrees,
+    files,
+    totalFiles: files.length,
+    insertions,
+    deletions,
+    diffSnippet: snippet,
+    truncated
+  };
+}
+function getTaskEvidence(repoPath, taskId, claimedBy = null) {
+  const safeId = assertSafeTaskId(taskId);
+  const resolvedRepo = path16.resolve(repoPath);
+  const cached = readCachedEvidence(resolvedRepo, safeId);
+  const git = collectGitEvidence(resolvedRepo);
+  return {
+    taskId: safeId,
+    repoPath: resolvedRepo,
+    claimedBy: claimedBy || null,
+    git,
+    gates: cached?.gates || {},
+    ...cached?.acChecks ? { acChecks: cached.acChecks } : {},
+    cacheUpdatedAt: cached?.updatedAt || null,
+    collectedAt: (/* @__PURE__ */ new Date()).toISOString()
+  };
+}
+function resolvePlaybookScript(repoPath, scriptName, disablePkgFallback = false) {
+  const localCandidate = path16.join(repoPath, "node_modules", "@gripm", "playbook", "scripts", scriptName);
+  if (fs15.existsSync(localCandidate)) return localCandidate;
+  if (!disablePkgFallback) {
+    const pkgCandidate = path16.join(PKG_ROOT, "node_modules", "@gripm", "playbook", "scripts", scriptName);
+    if (fs15.existsSync(pkgCandidate)) return pkgCandidate;
+  }
+  return null;
+}
+function spawnCommandBounded(executable, args, cwd, timeoutMs) {
+  return new Promise((resolve) => {
+    let stdout = "";
+    let stderr = "";
+    let truncated = false;
+    let timedOut = false;
+    let settled = false;
+    const child = spawn(executable, args, {
+      cwd,
+      shell: false,
+      stdio: ["ignore", "pipe", "pipe"],
+      env: {
+        ...process.env,
+        CI: "true",
+        NO_COLOR: "1",
+        GIT_TERMINAL_PROMPT: "0"
+      }
+    });
+    const appendBounded = (current, chunk) => {
+      const next = current + chunk.toString("utf8");
+      if (Buffer.byteLength(next, "utf8") > MAX_RAW_OUTPUT_BYTES) {
+        truncated = true;
+        return Buffer.from(next, "utf8").subarray(0, MAX_RAW_OUTPUT_BYTES).toString("utf8");
+      }
+      return next;
+    };
+    child.stdout?.on("data", (chunk) => {
+      stdout = appendBounded(stdout, chunk);
+    });
+    child.stderr?.on("data", (chunk) => {
+      stderr = appendBounded(stderr, chunk);
+    });
+    const timer = setTimeout(() => {
+      timedOut = true;
+      try {
+        child.kill("SIGTERM");
+        setTimeout(() => {
+          try {
+            child.kill("SIGKILL");
+          } catch {
+          }
+        }, 1e3).unref();
+      } catch {
+      }
+    }, timeoutMs);
+    timer.unref();
+    const finish = (exitCode, errMsg) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      if (errMsg && !stderr) stderr = errMsg;
+      resolve({ exitCode, stdout, stderr, timedOut, truncated });
+    };
+    child.on("error", (err) => finish(null, err.message));
+    child.on("close", (code) => finish(code));
+  });
+}
+function tryParseJsonObject(raw) {
+  const trimmed = raw.trim();
+  if (!trimmed || !trimmed.startsWith("{") && !trimmed.startsWith("[")) return null;
+  try {
+    const parsed = JSON.parse(trimmed);
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+      return parsed;
+    }
+    if (Array.isArray(parsed)) {
+      return { items: parsed };
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+function buildGateSummary(gate, status, exitCode, structured, timedOut) {
+  if (timedOut) return `${gate} timed out before completing.`;
+  if (status === "unavailable") return `${gate} script is not installed in this repository.`;
+  if (gate === "check-loc" && structured) {
+    const violations = Array.isArray(structured.violations) ? structured.violations.length : 0;
+    const warnings = Array.isArray(structured.warnings) ? structured.warnings.length : 0;
+    return `LOC check: ${violations} violation(s), ${warnings} warning(s).`;
+  }
+  if (gate === "audit-ux" && structured) {
+    const total = typeof structured.total === "number" ? structured.total : Array.isArray(structured.findings) ? structured.findings.length : 0;
+    return `UX audit: ${total} finding(s) reported.`;
+  }
+  if (status === "pass") return `${gate} passed (exit code 0).`;
+  return `${gate} failed (exit code ${exitCode ?? "unknown"}).`;
+}
+async function runEvidenceGate(repoPath, taskId, options) {
+  const safeId = assertSafeTaskId(taskId);
+  const resolvedRepo = path16.resolve(repoPath);
+  if (!isEvidenceGateName(options.gate)) {
+    throw new EvidenceValidationError(
+      `Unsupported gate '${String(options.gate)}'. Allowed: ${ALLOWED_EVIDENCE_GATES.join(", ")}.`
+    );
+  }
+  let executable = "";
+  let args = [];
+  let displayCommand = "";
+  let timeoutMs = options.timeoutMs ?? PLAYBOOK_GATE_TIMEOUT_MS;
+  let unavailableReason = null;
+  if (options.gate === "verifyCommand") {
+    const cmd = options.verifyCommand || "";
+    const validation = validateVerifyCommand(cmd, resolvedRepo);
+    if (!validation.valid || !validation.command) {
+      throw new EvidenceValidationError(
+        `[SEC-01] Verification command rejected: ${validation.reason || "Unauthorized command."}`
+      );
+    }
+    const tokens = validation.command.split(/\s+/);
+    const baseBin = tokens[0];
+    executable = process.platform === "win32" && ["npm", "npx", "pnpm", "yarn"].includes(baseBin.toLowerCase()) ? `${baseBin}.cmd` : baseBin;
+    args = tokens.slice(1);
+    displayCommand = validation.command;
+    timeoutMs = options.timeoutMs ?? VERIFY_CMD_TIMEOUT_MS;
+  } else if (options.gate === "check-loc") {
+    const scriptPath = resolvePlaybookScript(resolvedRepo, "check-loc.mjs", options.disablePkgFallback);
+    displayCommand = "playbook check-loc --json";
+    if (!scriptPath) {
+      unavailableReason = "Playbook check-loc script is not installed in node_modules/@gripm/playbook.";
+    } else {
+      executable = process.execPath;
+      args = [scriptPath, "--json"];
+    }
+  } else if (options.gate === "audit-ux") {
+    const scriptPath = resolvePlaybookScript(resolvedRepo, "audit-ux-code.cjs", options.disablePkgFallback);
+    displayCommand = "playbook audit-ux --json";
+    if (!scriptPath) {
+      unavailableReason = "Playbook audit-ux script is not installed in node_modules/@gripm/playbook.";
+    } else {
+      executable = process.execPath;
+      args = [scriptPath, "--json"];
+    }
+  } else if (options.gate === "gate-qa") {
+    const scriptPath = resolvePlaybookScript(resolvedRepo, "gate-qa.mjs", options.disablePkgFallback);
+    displayCommand = `playbook gate-qa ${safeId}`;
+    if (!scriptPath) {
+      unavailableReason = "Playbook gate-qa script is not installed in node_modules/@gripm/playbook.";
+    } else {
+      executable = process.execPath;
+      args = [scriptPath, safeId];
+    }
+  }
+  const startedAt = Date.now();
+  let run;
+  if (unavailableReason) {
+    run = {
+      gate: options.gate,
+      status: "unavailable",
+      exitCode: null,
+      ranAt: (/* @__PURE__ */ new Date()).toISOString(),
+      durationMs: 0,
+      command: displayCommand,
+      summary: unavailableReason,
+      structured: null,
+      rawOutput: "",
+      truncated: false
+    };
+  } else {
+    const execResult = await spawnCommandBounded(executable, args, resolvedRepo, timeoutMs);
+    const durationMs = Date.now() - startedAt;
+    const structured = tryParseJsonObject(execResult.stdout);
+    const rawCombined = [execResult.stdout.trim(), execResult.stderr.trim()].filter(Boolean).join("\n");
+    const rawOutput = Buffer.byteLength(rawCombined, "utf8") > MAX_RAW_OUTPUT_BYTES ? Buffer.from(rawCombined, "utf8").subarray(0, MAX_RAW_OUTPUT_BYTES).toString("utf8") : rawCombined;
+    const status = execResult.timedOut || execResult.exitCode === null ? "error" : execResult.exitCode === 0 ? "pass" : "fail";
+    run = {
+      gate: options.gate,
+      status,
+      exitCode: execResult.exitCode,
+      ranAt: (/* @__PURE__ */ new Date()).toISOString(),
+      durationMs,
+      command: displayCommand,
+      summary: buildGateSummary(options.gate, status, execResult.exitCode, structured, execResult.timedOut),
+      structured,
+      rawOutput,
+      truncated: execResult.truncated || rawOutput.length < rawCombined.length
+    };
+  }
+  const existing = readCachedEvidence(resolvedRepo, safeId);
+  const mergedGates = {
+    ...existing?.gates || {},
+    [options.gate]: run
+  };
+  writeCachedEvidence(resolvedRepo, safeId, mergedGates, existing?.acChecks);
+  const evidence = getTaskEvidence(resolvedRepo, safeId, options.claimedBy ?? null);
+  return { run, evidence };
+}
+
+// server/services/reviewService.ts
+var ReviewValidationError = class extends Error {
+  statusCode;
+  constructor(message, statusCode = 400) {
+    super(message);
+    this.name = "ReviewValidationError";
+    this.statusCode = statusCode;
+  }
+};
+function isReviewDecision(value) {
+  return value === "approve" || value === "request_changes";
+}
+function normalizeFailedAcIndices(raw) {
+  if (raw === void 0 || raw === null) return void 0;
+  if (!Array.isArray(raw)) {
+    throw new ReviewValidationError("Parameter 'failedAcIndices' must be an array of positive integers.", 400);
+  }
+  const normalized = [];
+  for (const item of raw) {
+    const num = Number(item);
+    if (!Number.isInteger(num) || num < 1) {
+      throw new ReviewValidationError(
+        `Invalid AC index '${item}' in 'failedAcIndices': expected positive integers (1-indexed).`,
+        400
+      );
+    }
+    normalized.push(num);
+  }
+  const unique = Array.from(new Set(normalized)).sort((a, b) => a - b);
+  return unique.length > 0 ? unique : void 0;
+}
+function submitTaskReview(project, taskId, input) {
+  const cleanTaskId = typeof taskId === "string" ? taskId.trim() : "";
+  if (!cleanTaskId) {
+    throw new ReviewValidationError("Parameter 'taskId' is required and must be a non-empty string.", 400);
+  }
+  if (!isReviewDecision(input?.decision)) {
+    throw new ReviewValidationError(
+      "Invalid or missing 'decision'. Expected 'approve' or 'request_changes'.",
+      400
+    );
+  }
+  const comment = typeof input.comment === "string" ? input.comment.trim() : "";
+  if (input.decision === "request_changes" && !comment) {
+    throw new ReviewValidationError(
+      "A non-empty 'comment' is required when requesting changes.",
+      400
+    );
+  }
+  const reviewer = typeof input.reviewer === "string" && input.reviewer.trim() ? input.reviewer.trim() : void 0;
+  const failedAcIndices = normalizeFailedAcIndices(input.failedAcIndices);
+  const lookup = BacklogService.getTask(project, cleanTaskId);
+  if (!lookup?.found || !lookup.task) {
+    throw new ReviewValidationError(`Task '${cleanTaskId}' not found.`, 404);
+  }
+  const currentStatus = normalizeStatus(lookup.task.status);
+  if (currentStatus !== "review") {
+    throw new ReviewValidationError(
+      `Task '${lookup.task.code || lookup.task.id}' is in '${currentStatus}' status. Only tasks in 'review' can be approved or sent back for changes.`,
+      400
+    );
+  }
+  const targetStatus = input.decision === "approve" ? "ready" : "doing";
+  const entry = {
+    timestamp: (/* @__PURE__ */ new Date()).toISOString(),
+    decision: input.decision,
+    comment,
+    ...reviewer ? { reviewer } : {},
+    ...failedAcIndices ? { failedAcIndices } : {}
+  };
+  const expectedMtime = typeof input.expectedMtime === "number" ? input.expectedMtime : void 0;
+  const force = Boolean(input.force);
+  const updateRes = BacklogService.updateTask(
+    project,
+    cleanTaskId,
+    {
+      status: targetStatus,
+      appendReviewFeedback: entry
+    },
+    {
+      expectedMtime,
+      force
+    }
+  );
+  return {
+    ok: true,
+    task: updateRes.updatedTask,
+    entry,
+    ...updateRes.warning ? { warning: updateRes.warning } : {}
+  };
+}
+
+// scripts/mcpWorkspaceResolver.ts
 import fs17 from "node:fs";
 import path18 from "node:path";
 
-// scripts/mcpWorkspaceResolver.ts
+// server/services/fsExplorer.ts
 import fs16 from "node:fs";
 import path17 from "node:path";
-
-// server/services/fsExplorer.ts
-import fs15 from "node:fs";
-import path16 from "node:path";
 import os2 from "node:os";
 function getAllowedBrowseRoots() {
   const roots = [];
   const homedir = os2.homedir();
   if (homedir) {
-    roots.push(path16.resolve(homedir));
+    roots.push(path17.resolve(homedir));
     try {
-      roots.push(fs15.realpathSync(homedir));
+      roots.push(fs16.realpathSync(homedir));
     } catch {
     }
   }
   const cwd = process.cwd();
   if (cwd) {
-    roots.push(path16.resolve(cwd));
+    roots.push(path17.resolve(cwd));
     try {
-      roots.push(fs15.realpathSync(cwd));
+      roots.push(fs16.realpathSync(cwd));
     } catch {
     }
   }
   const tmpdir = os2.tmpdir();
   if (tmpdir) {
-    roots.push(path16.resolve(tmpdir));
+    roots.push(path17.resolve(tmpdir));
     try {
-      roots.push(fs15.realpathSync(tmpdir));
+      roots.push(fs16.realpathSync(tmpdir));
     } catch {
     }
   }
@@ -5018,9 +5852,9 @@ function getAllowedBrowseRoots() {
     if (reg && Array.isArray(reg.projects)) {
       for (const p of reg.projects) {
         if (p.repoPath) {
-          roots.push(path16.resolve(p.repoPath));
+          roots.push(path17.resolve(p.repoPath));
           try {
-            roots.push(fs15.realpathSync(p.repoPath));
+            roots.push(fs16.realpathSync(p.repoPath));
           } catch {
           }
         }
@@ -5030,11 +5864,11 @@ function getAllowedBrowseRoots() {
   }
   const extra = process.env.GRIPM_ALLOWED_PATHS;
   if (extra) {
-    for (const p of extra.split(path16.delimiter)) {
+    for (const p of extra.split(path17.delimiter)) {
       if (p.trim()) {
-        roots.push(path16.resolve(p.trim()));
+        roots.push(path17.resolve(p.trim()));
         try {
-          roots.push(fs15.realpathSync(p.trim()));
+          roots.push(fs16.realpathSync(p.trim()));
         } catch {
         }
       }
@@ -5045,14 +5879,14 @@ function getAllowedBrowseRoots() {
 function isSystemRootDir(targetPath) {
   if (!targetPath || typeof targetPath !== "string") return true;
   try {
-    const resolved = path16.resolve(targetPath);
-    const parsed = path16.parse(resolved);
+    const resolved = path17.resolve(targetPath);
+    const parsed = path17.parse(resolved);
     if (resolved.toLowerCase() === parsed.root.toLowerCase()) return true;
     const tmp = os2.tmpdir();
     if (tmp) {
-      if (isPathContained(resolved, path16.resolve(tmp))) return false;
+      if (isPathContained(resolved, path17.resolve(tmp))) return false;
       try {
-        const realTmp = fs15.realpathSync(tmp);
+        const realTmp = fs16.realpathSync(tmp);
         if (realTmp && isPathContained(resolved, realTmp)) return false;
       } catch {
       }
@@ -5071,27 +5905,27 @@ function isSystemRootDir(targetPath) {
       "/proc",
       "/dev"
     ];
-    return restrictedPrefixes.some((p) => lower === p || lower.startsWith(p + path16.sep));
+    return restrictedPrefixes.some((p) => lower === p || lower.startsWith(p + path17.sep));
   } catch {
     return true;
   }
 }
 function isPathContained(targetPath, rootDir) {
-  const relative = path16.relative(rootDir, targetPath);
-  return !relative.startsWith("..") && !path16.isAbsolute(relative);
+  const relative = path17.relative(rootDir, targetPath);
+  return !relative.startsWith("..") && !path17.isAbsolute(relative);
 }
 function isAllowedBrowsePath(targetPath, extraRoots = []) {
   if (!targetPath || typeof targetPath !== "string") return false;
   try {
-    const normalized = path16.resolve(path16.normalize(targetPath));
+    const normalized = path17.resolve(path17.normalize(targetPath));
     if (isSystemRootDir(normalized)) return false;
     const baseRoots = getAllowedBrowseRoots();
     const roots = [...baseRoots];
     for (const er of extraRoots) {
       if (er) {
-        roots.push(path16.resolve(er));
+        roots.push(path17.resolve(er));
         try {
-          roots.push(fs15.realpathSync(er));
+          roots.push(fs16.realpathSync(er));
         } catch {
         }
       }
@@ -5102,17 +5936,17 @@ function isAllowedBrowsePath(targetPath, extraRoots = []) {
     let realPath = normalized;
     while (true) {
       try {
-        const resolvedAncestor = fs15.realpathSync(current);
-        realPath = remainingSegments.length > 0 ? path16.join(resolvedAncestor, ...remainingSegments) : resolvedAncestor;
+        const resolvedAncestor = fs16.realpathSync(current);
+        realPath = remainingSegments.length > 0 ? path17.join(resolvedAncestor, ...remainingSegments) : resolvedAncestor;
         break;
       } catch (err) {
         if (err && (err.code === "ENOENT" || err.code === "ENOTDIR")) {
-          const parent = path16.dirname(current);
+          const parent = path17.dirname(current);
           if (parent === current) {
             realPath = current;
             break;
           }
-          remainingSegments.unshift(path16.basename(current));
+          remainingSegments.unshift(path17.basename(current));
           current = parent;
         } else {
           return false;
@@ -5149,18 +5983,18 @@ function parseFileUri(uri, targetPlatform = process.platform) {
   if (/^\/[A-Za-z]:(?:\/|$)/.test(pathname)) {
     const winPath = pathname.slice(1);
     if (targetPlatform === "win32") {
-      return path17.win32.normalize(winPath);
+      return path18.win32.normalize(winPath);
     }
-    return path17.posix.normalize(winPath);
+    return path18.posix.normalize(winPath);
   }
-  return path17.posix.normalize(pathname);
+  return path18.posix.normalize(pathname);
 }
 function validateWorkspacePath(rawPath, knownRoots = [], label = "repoPath") {
   if (!rawPath || typeof rawPath !== "string" || !rawPath.trim()) {
     throw new Error(`[MCP Security] Error: '${label}' debe ser una ruta de directorio no vacia.`);
   }
-  const resolved = path17.resolve(rawPath.trim());
-  if (!fs16.existsSync(resolved) || !fs16.statSync(resolved).isDirectory()) {
+  const resolved = path18.resolve(rawPath.trim());
+  if (!fs17.existsSync(resolved) || !fs17.statSync(resolved).isDirectory()) {
     throw new Error(`[MCP Security] Error: La ruta provista en ${label} '${resolved}' no existe o no es un directorio.`);
   }
   if (isSystemRootDir(resolved)) {
@@ -5172,8 +6006,8 @@ function validateWorkspacePath(rawPath, knownRoots = [], label = "repoPath") {
   return resolved;
 }
 function hasGripmBacklog(repoPath) {
-  const hasMd = fs16.existsSync(path17.join(repoPath, "backlog/tasks"));
-  const hasJson = fs16.existsSync(path17.join(repoPath, ".gripm/backlog.json"));
+  const hasMd = fs17.existsSync(path18.join(repoPath, "backlog/tasks"));
+  const hasJson = fs17.existsSync(path18.join(repoPath, ".gripm/backlog.json"));
   return {
     hasBacklog: hasMd || hasJson,
     storageType: hasMd ? "markdown" : "json"
@@ -5187,9 +6021,9 @@ function getCliRepoArg(argv = process.argv.slice(2)) {
   return null;
 }
 function upsertWorkspaceProject(reg, repoPath, setActive) {
-  const resolved = path17.resolve(repoPath);
+  const resolved = path18.resolve(repoPath);
   const { storageType } = hasGripmBacklog(resolved);
-  const existing = reg.projects.find((p) => p.repoPath && path17.resolve(p.repoPath) === resolved);
+  const existing = reg.projects.find((p) => p.repoPath && path18.resolve(p.repoPath) === resolved);
   const identity = resolveProjectIdentity(resolved);
   if (existing) {
     if (identity.id && identity.id !== existing.id) {
@@ -5265,8 +6099,8 @@ function resolveWorkspaceRegistry(options) {
 }
 function resolveTargetProject(reg, args = {}) {
   if (args.repoPath !== void 0) {
-    const resolved = path17.resolve(args.repoPath);
-    return reg.projects.find((p) => p.repoPath && path17.resolve(p.repoPath) === resolved) || reg.projects.find((p) => p.id === reg.activeProjectId);
+    const resolved = path18.resolve(args.repoPath);
+    return reg.projects.find((p) => p.repoPath && path18.resolve(p.repoPath) === resolved) || reg.projects.find((p) => p.id === reg.activeProjectId);
   }
   if (args.projectId) {
     return reg.projects.find((p) => p.id === args.projectId) || reg.projects.find((p) => p.id === reg.activeProjectId) || reg.projects[0];
@@ -5284,7 +6118,9 @@ var MCP_APP_TOOL_NAMES = /* @__PURE__ */ new Set([
   "gripm_open_board",
   "gripm_app_list_tasks",
   "gripm_app_get_task",
-  "gripm_app_update_task"
+  "gripm_app_update_task",
+  "gripm_app_get_evidence",
+  "gripm_app_review_task"
 ]);
 function isMcpAppTool(name) {
   return MCP_APP_TOOL_NAMES.has(name);
@@ -5306,13 +6142,13 @@ function listMcpResources() {
 }
 function readMcpAppBoardHtml(rootDir) {
   const envOverride = process.env.GRIPM_MCP_APP_HTML;
-  const htmlPath = envOverride && envOverride.trim() ? path18.resolve(envOverride.trim()) : path18.join(rootDir, "dist", "mcp-app", "board.html");
-  if (!fs17.existsSync(htmlPath)) {
+  const htmlPath = envOverride && envOverride.trim() ? path19.resolve(envOverride.trim()) : path19.join(rootDir, "dist", "mcp-app", "board.html");
+  if (!fs18.existsSync(htmlPath)) {
     throw new Error(
       `MCP App bundle not found at ${htmlPath}. Run "npm run build:mcp-app" to generate dist/mcp-app/board.html.`
     );
   }
-  const html = fs17.readFileSync(htmlPath, "utf8");
+  const html = fs18.readFileSync(htmlPath, "utf8");
   if (!html.trim()) {
     throw new Error(`MCP App bundle at ${htmlPath} is empty.`);
   }
@@ -5363,8 +6199,10 @@ function formatTaskDetail(t) {
     description: String(t.description || ""),
     implementationPlan: String(t.implementationPlan || ""),
     labels: Array.isArray(t.labels) ? t.labels.map(String) : [],
+    claimedBy: typeof t.claimedBy === "string" && t.claimedBy.trim() ? t.claimedBy.trim() : void 0,
+    reviewFeedback: Array.isArray(t.reviewFeedback) ? t.reviewFeedback : [],
     acceptanceCriteria: acList.map((ac, idx) => ({
-      index: idx + 1,
+      index: ac?.index || idx + 1,
       text: String(ac?.text || ac?.title || ""),
       checked: Boolean(ac?.checked)
     }))
@@ -5509,16 +6347,598 @@ async function handleMcpAppToolCall(name, args, registry) {
     }
     throw new Error(`Task ${args.taskId} not found to update.`);
   }
+  if (name === "gripm_app_get_evidence") {
+    if (!args.taskId || typeof args.taskId !== "string" || !args.taskId.trim()) {
+      throw new Error("[MCP Validation] Parameter 'taskId' is required and must be a non-empty string.");
+    }
+    const taskId = args.taskId.trim();
+    const candidateProjects = resolveCandidateProjects(registry, args);
+    let targetProject = candidateProjects[0] || resolveTargetProject(registry, args);
+    let claimedBy = null;
+    for (const project of candidateProjects) {
+      try {
+        const lookup = BacklogService.getTask(project, taskId.toLowerCase());
+        if (lookup?.found && lookup.task) {
+          targetProject = project;
+          if (typeof lookup.task.claimedBy === "string" && lookup.task.claimedBy.trim()) {
+            claimedBy = lookup.task.claimedBy.trim();
+          }
+          break;
+        }
+      } catch {
+      }
+    }
+    const repoPath = args.repoPath ? path19.resolve(args.repoPath) : targetProject?.repoPath ? path19.resolve(targetProject.repoPath) : path19.resolve(process.cwd());
+    const full = getTaskEvidence(repoPath, taskId, claimedBy);
+    const gatesSummary = Object.fromEntries(
+      Object.entries(full.gates || {}).map(([gateName, run]) => [
+        gateName,
+        run ? {
+          gate: run.gate,
+          status: run.status,
+          summary: run.summary,
+          ranAt: run.ranAt,
+          durationMs: run.durationMs
+        } : null
+      ])
+    );
+    const compactEvidence = {
+      taskId: full.taskId,
+      claimedBy: full.claimedBy,
+      git: {
+        available: full.git.available,
+        branch: full.git.branch,
+        isLinkedWorktree: full.git.isLinkedWorktree,
+        totalFiles: full.git.totalFiles,
+        insertions: full.git.insertions,
+        deletions: full.git.deletions
+      },
+      gates: gatesSummary,
+      collectedAt: full.collectedAt
+    };
+    return {
+      __mcpAppResult: true,
+      contentText: JSON.stringify(compactEvidence),
+      structuredContent: compactEvidence
+    };
+  }
+  if (name === "gripm_app_review_task") {
+    if (!args.taskId || typeof args.taskId !== "string" || !args.taskId.trim()) {
+      throw new Error("[MCP Validation] Parameter 'taskId' is required and must be a non-empty string.");
+    }
+    const taskId = args.taskId.trim();
+    const candidateProjects = resolveCandidateProjects(registry, args);
+    for (const project of candidateProjects) {
+      try {
+        const res = submitTaskReview(project, taskId, {
+          decision: args.decision,
+          comment: args.comment,
+          reviewer: args.reviewer,
+          failedAcIndices: args.failedAcIndices,
+          force: args.force
+        });
+        const refreshed = BacklogService.getTask(project, taskId.toLowerCase());
+        const detail = refreshed.found && refreshed.task ? fitDetailPayloadWithinBudget(formatTaskDetail(refreshed.task)) : { id: taskId, ok: true };
+        const structuredContent = {
+          ...detail,
+          reviewEntry: res.entry,
+          ...res.warning ? { warning: res.warning } : {}
+        };
+        return {
+          __mcpAppResult: true,
+          contentText: JSON.stringify(structuredContent),
+          structuredContent
+        };
+      } catch (err) {
+        if (err instanceof ReviewValidationError && err.statusCode === 404) {
+          continue;
+        }
+        throw err;
+      }
+    }
+    throw new Error(`Task ${taskId} not found.`);
+  }
   throw new Error(`Unknown MCP App tool: ${name}`);
+}
+
+// scripts/mcpEvidenceHandlers.ts
+import path21 from "node:path";
+
+// server/services/acCheckRunner.ts
+import fs19 from "node:fs";
+import path20 from "node:path";
+var AC_CHECK_TIMEOUT_MS = 2e4;
+var ALLOWED_KINDS = ["script", "rule", "gate", "test"];
+var ALLOWED_GATES = /* @__PURE__ */ new Set(["check-loc", "qa"]);
+var SHELL_METACHARS_RE = /[|&;`$()<>\n\r'"]/;
+var WHITESPACE_RE = /\s/;
+var SCRIPT_NAME_RE = /^[a-zA-Z0-9:_\-.]+$/;
+var RULE_ID_RE = /^UX-\d{3}$/;
+var TEST_PATH_RE = /^[a-zA-Z0-9_\-./]+\.(js|mjs|cjs|ts)$/;
+var AcCheckValidationError = class extends Error {
+  statusCode;
+  valid = false;
+  rejected;
+  run;
+  constructor(message, statusCode = 400, options) {
+    super(message);
+    this.name = "AcCheckValidationError";
+    this.statusCode = statusCode;
+    this.rejected = options?.rejected ?? false;
+    this.run = options?.run;
+  }
+};
+function capOutput(raw) {
+  if (!raw) return { text: "", truncated: false };
+  if (Buffer.byteLength(raw, "utf8") > MAX_RAW_OUTPUT_BYTES) {
+    return {
+      text: Buffer.from(raw, "utf8").subarray(0, MAX_RAW_OUTPUT_BYTES).toString("utf8"),
+      truncated: true
+    };
+  }
+  return { text: raw, truncated: false };
+}
+function readPackageScripts(repoPath) {
+  const pkgPath = path20.join(repoPath, "package.json");
+  if (!fs19.existsSync(pkgPath)) return null;
+  try {
+    const parsed = JSON.parse(fs19.readFileSync(pkgPath, "utf8"));
+    if (parsed && typeof parsed.scripts === "object" && parsed.scripts !== null) {
+      return parsed.scripts;
+    }
+    return {};
+  } catch {
+    return null;
+  }
+}
+function validateAcCheck(spec, repoPath) {
+  if (!spec || typeof spec !== "object") {
+    return { valid: false, reason: "Missing declarative check specification." };
+  }
+  if (!ALLOWED_KINDS.includes(spec.kind)) {
+    return {
+      valid: false,
+      reason: `Unsupported check kind '${String(spec.kind)}'. Allowed: ${ALLOWED_KINDS.join(", ")}.`
+    };
+  }
+  if (typeof spec.target !== "string" || !spec.target.trim()) {
+    return { valid: false, reason: "Check target must be a non-empty string." };
+  }
+  const target = spec.target.trim();
+  if (SHELL_METACHARS_RE.test(target)) {
+    return {
+      valid: false,
+      reason: "Check target contains forbidden shell metacharacters."
+    };
+  }
+  if (WHITESPACE_RE.test(target)) {
+    return {
+      valid: false,
+      reason: "Check target must not contain whitespace."
+    };
+  }
+  if (target.includes("..")) {
+    return {
+      valid: false,
+      reason: "Check target must not contain '..' path traversal sequences."
+    };
+  }
+  if (path20.isAbsolute(target) || target.startsWith("/") || target.startsWith("\\") || /^[a-zA-Z]:[/\\]/.test(target)) {
+    return {
+      valid: false,
+      reason: "Check target must not be an absolute path."
+    };
+  }
+  const resolvedRepo = path20.resolve(repoPath);
+  if (spec.kind === "script") {
+    if (!SCRIPT_NAME_RE.test(target)) {
+      return {
+        valid: false,
+        reason: `Invalid npm script name '${target}'.`
+      };
+    }
+    const scripts = readPackageScripts(resolvedRepo);
+    if (!scripts || !Object.prototype.hasOwnProperty.call(scripts, target)) {
+      return {
+        valid: false,
+        reason: `Script '${target}' is not defined in package.json.`
+      };
+    }
+    const cmd = target === "test" ? "npm test" : `npm run ${target}`;
+    const gatekeeper = validateVerifyCommand(cmd, resolvedRepo);
+    if (!gatekeeper.valid) {
+      return {
+        valid: false,
+        reason: gatekeeper.reason || `Script '${target}' rejected by SEC-01 validator.`
+      };
+    }
+    const npmBin = process.platform === "win32" ? "npm.cmd" : "npm";
+    const args2 = target === "test" ? ["test"] : ["run", target];
+    return { valid: true, executable: npmBin, args: args2, displayCommand: cmd };
+  }
+  if (spec.kind === "rule") {
+    if (!RULE_ID_RE.test(target)) {
+      return {
+        valid: false,
+        reason: `Invalid UX rule ID '${target}'. Expected uppercase format UX-NNN.`
+      };
+    }
+    return { valid: true, displayCommand: `playbook audit-ux --json (rule:${target})` };
+  }
+  if (spec.kind === "gate") {
+    if (!ALLOWED_GATES.has(target)) {
+      return {
+        valid: false,
+        reason: `Unsupported gate '${target}'. Allowed gates: check-loc, qa.`
+      };
+    }
+    return {
+      valid: true,
+      displayCommand: target === "check-loc" ? "playbook check-loc --json" : "playbook gate-qa"
+    };
+  }
+  if (!TEST_PATH_RE.test(target)) {
+    return {
+      valid: false,
+      reason: `Invalid relative test path '${target}'. Allowed extensions: .js, .mjs, .cjs, .ts.`
+    };
+  }
+  const fullPath = path20.resolve(resolvedRepo, target);
+  const rel = path20.relative(resolvedRepo, fullPath);
+  if (rel.startsWith("..") || path20.isAbsolute(rel)) {
+    return {
+      valid: false,
+      reason: `Test path '${target}' escapes the repository root.`
+    };
+  }
+  if (!fs19.existsSync(fullPath)) {
+    return {
+      valid: false,
+      reason: `Test file '${target}' does not exist in repository.`
+    };
+  }
+  try {
+    const stat = fs19.statSync(fullPath);
+    if (!stat.isFile()) {
+      return {
+        valid: false,
+        reason: `Test path '${target}' is not a regular file.`
+      };
+    }
+    const realRepo = fs19.realpathSync(resolvedRepo);
+    const realTarget = fs19.realpathSync(fullPath);
+    const realRel = path20.relative(realRepo, realTarget);
+    if (realRel.startsWith("..") || path20.isAbsolute(realRel)) {
+      return {
+        valid: false,
+        reason: `Test file '${target}' resolves outside the repository root.`
+      };
+    }
+  } catch {
+    return {
+      valid: false,
+      reason: `Cannot inspect test file '${target}'.`
+    };
+  }
+  const args = target.endsWith(".ts") ? ["--experimental-strip-types", target] : [target];
+  return {
+    valid: true,
+    executable: process.execPath,
+    args,
+    displayCommand: `node ${args.join(" ")}`
+  };
+}
+function extractUxFindings(structured) {
+  if (!structured) return [];
+  const list = Array.isArray(structured.findings) ? structured.findings : Array.isArray(structured.items) ? structured.items : Array.isArray(structured.violations) ? structured.violations : [];
+  return list.filter((item) => Boolean(item && typeof item === "object"));
+}
+function matchesRuleId(finding, ruleId) {
+  const candidates = [finding.ruleId, finding.rule, finding.id, finding.code];
+  return candidates.some((c4) => typeof c4 === "string" && c4.trim().toUpperCase() === ruleId);
+}
+async function runAcCheck(project, taskId, acIndex, options = {}) {
+  const safeId = assertSafeTaskId(taskId);
+  if (!Number.isInteger(acIndex) || acIndex < 1) {
+    throw new AcCheckValidationError(
+      `Invalid acIndex '${String(acIndex)}'. Must be a positive 1-indexed integer.`,
+      400
+    );
+  }
+  if (!project.repoPath) {
+    throw new AcCheckValidationError("Project has no repository path configured.", 400);
+  }
+  const resolvedRepo = path20.resolve(project.repoPath);
+  let task;
+  try {
+    const lookup = BacklogService.getTask(project, safeId);
+    task = lookup?.found ? lookup.task : null;
+  } catch {
+    task = null;
+  }
+  if (!task) {
+    throw new AcCheckValidationError(`Task '${safeId}' not found.`, 404);
+  }
+  const acList = task.acceptanceCriteriaList || task.acceptanceCriteria || [];
+  const ac = acList.find((item) => item.index === acIndex);
+  if (!ac) {
+    throw new AcCheckValidationError(`Acceptance criterion #${acIndex} not found on task '${safeId}'.`, 400);
+  }
+  if (!ac.check) {
+    throw new AcCheckValidationError(
+      `Acceptance criterion #${acIndex} on task '${safeId}' has no declarative [check: ...] reference.`,
+      400
+    );
+  }
+  const validation = validateAcCheck(ac.check, resolvedRepo);
+  if (!validation.valid) {
+    const reason = validation.reason || "Disallowed check specification.";
+    const rejectedRun = {
+      acIndex,
+      check: ac.check,
+      status: "error",
+      exitCode: null,
+      ranAt: (/* @__PURE__ */ new Date()).toISOString(),
+      durationMs: 0,
+      command: ac.check.raw || `${ac.check.kind}:${ac.check.target}`,
+      summary: `[SEC-01] Check rejected: ${reason}`,
+      rawOutput: "",
+      truncated: false,
+      valid: false,
+      rejected: true,
+      reason
+    };
+    throw new AcCheckValidationError(rejectedRun.summary, 400, {
+      rejected: true,
+      run: rejectedRun
+    });
+  }
+  const timeoutMs = options.timeoutMs ?? AC_CHECK_TIMEOUT_MS;
+  const claimedBy = typeof task.claimedBy === "string" && task.claimedBy.trim() ? task.claimedBy.trim() : null;
+  const startedAt = Date.now();
+  let run;
+  if (ac.check.kind === "gate") {
+    const gateName = ac.check.target === "check-loc" ? "check-loc" : "gate-qa";
+    const gateOutcome = await runEvidenceGate(resolvedRepo, safeId, {
+      gate: gateName,
+      claimedBy,
+      timeoutMs,
+      disablePkgFallback: options.disablePkgFallback
+    });
+    run = {
+      acIndex,
+      check: ac.check,
+      status: gateOutcome.run.status,
+      exitCode: gateOutcome.run.exitCode,
+      ranAt: gateOutcome.run.ranAt,
+      durationMs: gateOutcome.run.durationMs,
+      command: gateOutcome.run.command,
+      summary: gateOutcome.run.summary,
+      rawOutput: gateOutcome.run.rawOutput,
+      truncated: gateOutcome.run.truncated,
+      valid: true
+    };
+  } else if (ac.check.kind === "rule") {
+    const scriptPath = resolvePlaybookScript(resolvedRepo, "audit-ux-code.cjs", options.disablePkgFallback);
+    const displayCommand = validation.displayCommand || `playbook audit-ux --json (rule:${ac.check.target})`;
+    if (!scriptPath) {
+      run = {
+        acIndex,
+        check: ac.check,
+        status: "unavailable",
+        exitCode: null,
+        ranAt: (/* @__PURE__ */ new Date()).toISOString(),
+        durationMs: 0,
+        command: displayCommand,
+        summary: "Playbook audit-ux script is not installed in node_modules/@gripm/playbook.",
+        rawOutput: "",
+        truncated: false,
+        valid: true
+      };
+    } else {
+      const execResult = await spawnCommandBounded(
+        process.execPath,
+        [scriptPath, "--json"],
+        resolvedRepo,
+        timeoutMs
+      );
+      const durationMs = Date.now() - startedAt;
+      const structured = tryParseJsonObject(execResult.stdout);
+      if (execResult.timedOut) {
+        run = {
+          acIndex,
+          check: ac.check,
+          status: "error",
+          exitCode: execResult.exitCode,
+          ranAt: (/* @__PURE__ */ new Date()).toISOString(),
+          durationMs,
+          command: displayCommand,
+          summary: `Rule ${ac.check.target} timed out before completing.`,
+          rawOutput: capOutput([execResult.stdout.trim(), execResult.stderr.trim()].filter(Boolean).join("\n")).text,
+          truncated: execResult.truncated,
+          valid: true
+        };
+      } else if (structured) {
+        const allFindings = extractUxFindings(structured);
+        const matching = allFindings.filter((f) => matchesRuleId(f, ac.check.target));
+        const status = matching.length === 0 ? "pass" : "fail";
+        const exitCode = matching.length === 0 ? 0 : 1;
+        const formatted = matching.length > 0 ? JSON.stringify(matching, null, 2) : `0 findings for ${ac.check.target} (${allFindings.length} total findings scanned).`;
+        const capped = capOutput(formatted);
+        run = {
+          acIndex,
+          check: ac.check,
+          status,
+          exitCode,
+          ranAt: (/* @__PURE__ */ new Date()).toISOString(),
+          durationMs,
+          command: displayCommand,
+          summary: `Rule ${ac.check.target}: ${matching.length} finding(s) detected.`,
+          rawOutput: capped.text,
+          truncated: execResult.truncated || capped.truncated,
+          valid: true
+        };
+      } else {
+        const combined = [execResult.stdout.trim(), execResult.stderr.trim()].filter(Boolean).join("\n");
+        const capped = capOutput(combined);
+        run = {
+          acIndex,
+          check: ac.check,
+          status: "error",
+          exitCode: execResult.exitCode,
+          ranAt: (/* @__PURE__ */ new Date()).toISOString(),
+          durationMs,
+          command: displayCommand,
+          summary: `Rule ${ac.check.target}: audit-ux did not return valid JSON output.`,
+          rawOutput: capped.text,
+          truncated: execResult.truncated || capped.truncated,
+          valid: true
+        };
+      }
+    }
+  } else {
+    const execResult = await spawnCommandBounded(
+      validation.executable,
+      validation.args,
+      resolvedRepo,
+      timeoutMs
+    );
+    const durationMs = Date.now() - startedAt;
+    const combined = [execResult.stdout.trim(), execResult.stderr.trim()].filter(Boolean).join("\n");
+    const capped = capOutput(combined);
+    const status = execResult.timedOut || execResult.exitCode === null ? "error" : execResult.exitCode === 0 ? "pass" : "fail";
+    const summary = execResult.timedOut ? `${ac.check.kind}:${ac.check.target} timed out before completing.` : status === "pass" ? `${ac.check.kind}:${ac.check.target} passed (exit code 0).` : `${ac.check.kind}:${ac.check.target} failed (exit code ${execResult.exitCode ?? "unknown"}).`;
+    run = {
+      acIndex,
+      check: ac.check,
+      status,
+      exitCode: execResult.exitCode,
+      ranAt: (/* @__PURE__ */ new Date()).toISOString(),
+      durationMs,
+      command: validation.displayCommand || `${ac.check.kind}:${ac.check.target}`,
+      summary,
+      rawOutput: capped.text,
+      truncated: execResult.truncated || capped.truncated,
+      valid: true
+    };
+  }
+  const existing = readCachedEvidence(resolvedRepo, safeId);
+  const mergedAcChecks = {
+    ...existing?.acChecks || {},
+    [acIndex]: run
+  };
+  writeCachedEvidence(resolvedRepo, safeId, existing?.gates || {}, mergedAcChecks);
+  let acChecked = Boolean(ac.checked);
+  if (options.autoCheck === true && run.status === "pass" && run.exitCode === 0) {
+    if (!ac.checked) {
+      BacklogService.updateTask(project, safeId, { toggleAcIndex: acIndex });
+    }
+    acChecked = true;
+  }
+  const evidence = getTaskEvidence(resolvedRepo, safeId, claimedBy);
+  return { run, evidence, acChecked };
+}
+
+// scripts/mcpEvidenceHandlers.ts
+var MCP_EVIDENCE_TOOL_NAMES = /* @__PURE__ */ new Set([
+  "gripm_get_task_evidence",
+  "gripm_review_task",
+  "gripm_run_ac_check"
+]);
+function isMcpEvidenceTool(name) {
+  return MCP_EVIDENCE_TOOL_NAMES.has(name);
+}
+function resolveCandidateProjects2(registry, args) {
+  if (args?.repoPath !== void 0) {
+    return [resolveTargetProject(registry, args)].filter(Boolean);
+  }
+  if (args?.projectId) {
+    return registry.projects.filter((p) => p.id === args.projectId);
+  }
+  return [
+    registry.projects.find((p) => p.id === registry.activeProjectId),
+    ...registry.projects.filter((p) => p.id !== registry.activeProjectId)
+  ].filter(Boolean);
+}
+async function handleMcpEvidenceToolCall(name, args, registry) {
+  if (name === "gripm_get_task_evidence") {
+    const taskId = typeof args?.taskId === "string" ? args.taskId.trim() : "";
+    if (!taskId) {
+      throw new Error("[MCP Validation] Missing required parameter 'taskId'.");
+    }
+    const targetProject = resolveTargetProject(registry, args);
+    const repoPath = args?.repoPath ? path21.resolve(args.repoPath) : targetProject?.repoPath ? path21.resolve(targetProject.repoPath) : path21.resolve(process.cwd());
+    let claimedBy = null;
+    if (targetProject) {
+      try {
+        const lookup = BacklogService.getTask(targetProject, taskId);
+        const task = lookup?.found ? lookup.task : null;
+        if (task?.claimedBy && typeof task.claimedBy === "string") {
+          claimedBy = task.claimedBy;
+        }
+      } catch {
+      }
+    }
+    return getTaskEvidence(repoPath, taskId, claimedBy);
+  }
+  if (name === "gripm_review_task") {
+    const taskId = typeof args?.taskId === "string" ? args.taskId.trim() : "";
+    if (!taskId) {
+      throw new Error("[MCP Validation] Missing required parameter 'taskId'.");
+    }
+    const candidateProjects = resolveCandidateProjects2(registry, args);
+    for (const project of candidateProjects) {
+      try {
+        return submitTaskReview(project, taskId, {
+          decision: args.decision,
+          comment: args.comment,
+          reviewer: args.reviewer,
+          failedAcIndices: args.failedAcIndices,
+          force: args.force
+        });
+      } catch (err) {
+        if (err instanceof ReviewValidationError && err.statusCode === 404) {
+          continue;
+        }
+        throw err;
+      }
+    }
+    throw new Error(`Task ${taskId} not found.`);
+  }
+  if (name === "gripm_run_ac_check") {
+    const taskId = typeof args?.taskId === "string" ? args.taskId.trim() : "";
+    if (!taskId) {
+      throw new Error("[MCP Validation] Missing required parameter 'taskId'.");
+    }
+    if (typeof args?.acIndex !== "number" || !Number.isInteger(args.acIndex) || args.acIndex < 1) {
+      throw new Error(`[MCP Validation] Invalid parameter 'acIndex': must be a positive integer (1-indexed), received '${args?.acIndex}'.`);
+    }
+    const candidateProjects = resolveCandidateProjects2(registry, args);
+    for (const project of candidateProjects) {
+      try {
+        const result = await runAcCheck(project, taskId, args.acIndex, {
+          autoCheck: args.autoCheck === true
+        });
+        return { ok: true, data: result };
+      } catch (err) {
+        if (err instanceof AcCheckValidationError && err.statusCode === 404) {
+          continue;
+        }
+        throw err;
+      }
+    }
+    throw new Error(`Task ${taskId} not found.`);
+  }
+  throw new Error(`Unknown evidence tool: ${name}`);
 }
 
 // scripts/mcp-server.ts
 var __filename5 = fileURLToPath4(import.meta.url);
-var __dirname4 = path19.dirname(__filename5);
-var ROOT_DIR = path19.resolve(__dirname4, "..");
+var __dirname4 = path22.dirname(__filename5);
+var ROOT_DIR = path22.resolve(__dirname4, "..");
 var currentVersion = "0.5.0";
 try {
-  const pkg = JSON.parse(fs18.readFileSync(path19.join(ROOT_DIR, "package.json"), "utf8"));
+  const pkg = JSON.parse(fs20.readFileSync(path22.join(ROOT_DIR, "package.json"), "utf8"));
   if (pkg.version) currentVersion = pkg.version;
 } catch {
 }
@@ -5633,6 +7053,9 @@ async function handleToolCall(rawName, args) {
   const name = rawName;
   if (isMcpAppTool(name)) {
     return handleMcpAppToolCall(name, args, registry);
+  }
+  if (isMcpEvidenceTool(name)) {
+    return handleMcpEvidenceToolCall(name, args, registry);
   }
   if (name === "gripm_list_projects") {
     return {
@@ -5832,22 +7255,22 @@ async function handleToolCall(rawName, args) {
     if (!targetProject) throw new Error("No hay proyectos registrados en gripm.");
     let releases = [];
     const repoPath = targetProject.repoPath || ROOT_DIR;
-    const releasesJsonPath = path19.join(repoPath, targetProject.backlogDir || "backlog", "releases.json");
-    const gripmReleasesPath = path19.join(repoPath, ".gripm/releases.json");
-    const dataReleasesPath = path19.join(ROOT_DIR, "data/releases.json");
-    if (fs18.existsSync(releasesJsonPath)) {
+    const releasesJsonPath = path22.join(repoPath, targetProject.backlogDir || "backlog", "releases.json");
+    const gripmReleasesPath = path22.join(repoPath, ".gripm/releases.json");
+    const dataReleasesPath = path22.join(ROOT_DIR, "data/releases.json");
+    if (fs20.existsSync(releasesJsonPath)) {
       try {
-        releases = JSON.parse(fs18.readFileSync(releasesJsonPath, "utf8"));
+        releases = JSON.parse(fs20.readFileSync(releasesJsonPath, "utf8"));
       } catch {
       }
-    } else if (fs18.existsSync(gripmReleasesPath)) {
+    } else if (fs20.existsSync(gripmReleasesPath)) {
       try {
-        releases = JSON.parse(fs18.readFileSync(gripmReleasesPath, "utf8"));
+        releases = JSON.parse(fs20.readFileSync(gripmReleasesPath, "utf8"));
       } catch {
       }
-    } else if (fs18.existsSync(dataReleasesPath)) {
+    } else if (fs20.existsSync(dataReleasesPath)) {
       try {
-        releases = JSON.parse(fs18.readFileSync(dataReleasesPath, "utf8"));
+        releases = JSON.parse(fs20.readFileSync(dataReleasesPath, "utf8"));
       } catch {
       }
     }
@@ -5856,16 +7279,16 @@ async function handleToolCall(rawName, args) {
     const codePrefix = (targetProject.codePrefix || "").toUpperCase().trim();
     if (releases.length === 0) {
       const notesPaths = [
-        path19.join(repoPath, "docs/RELEASE_NOTES.md"),
-        path19.join(repoPath, "docs/releasenotes.md"),
-        path19.join(repoPath, "RELEASE_NOTES.md"),
-        path19.join(repoPath, "releasenotes.md"),
-        path19.join(repoPath, "CHANGELOG.md")
+        path22.join(repoPath, "docs/RELEASE_NOTES.md"),
+        path22.join(repoPath, "docs/releasenotes.md"),
+        path22.join(repoPath, "RELEASE_NOTES.md"),
+        path22.join(repoPath, "releasenotes.md"),
+        path22.join(repoPath, "CHANGELOG.md")
       ];
       for (const np of notesPaths) {
-        if (fs18.existsSync(np)) {
+        if (fs20.existsSync(np)) {
           try {
-            const content = fs18.readFileSync(np, "utf8");
+            const content = fs20.readFileSync(np, "utf8");
             const sections = content.split(/(?=^##\s+)/m);
             for (const section of sections) {
               const trimmed = section.trim();
@@ -5956,13 +7379,13 @@ async function handleToolCall(rawName, args) {
     const targetProject = resolveTargetProject(registry, args);
     if (!targetProject) throw new Error("Proyecto no encontrado.");
     const sprintKey = String(args.sprintId || args.sprintName || "sprint").toLowerCase().replace(/[^a-z0-9_-]/g, "-");
-    const retrosDir = path19.join(targetProject.repoPath || ROOT_DIR, targetProject.backlogDir || "backlog", "retros");
-    if (!fs18.existsSync(retrosDir)) {
-      fs18.mkdirSync(retrosDir, { recursive: true });
+    const retrosDir = path22.join(targetProject.repoPath || ROOT_DIR, targetProject.backlogDir || "backlog", "retros");
+    if (!fs20.existsSync(retrosDir)) {
+      fs20.mkdirSync(retrosDir, { recursive: true });
     }
     const today = (/* @__PURE__ */ new Date()).toISOString().split("T")[0];
     const sprintTitle = args.sprintName || args.sprintId;
-    const filePath = path19.join(retrosDir, `${sprintKey}-retro.md`);
+    const filePath = path22.join(retrosDir, `${sprintKey}-retro.md`);
     const mdContent = `# Retrospectiva - ${sprintTitle}
 
 **Fecha:** ${today}  
@@ -5994,16 +7417,16 @@ ${Array.isArray(args.actions) && args.actions.length > 0 ? args.actions.map((act
   if (name === "gripm_list_retros") {
     const targetProject = resolveTargetProject(registry, args);
     if (!targetProject) throw new Error("Proyecto no encontrado.");
-    const retrosDir = path19.join(targetProject.repoPath || ROOT_DIR, targetProject.backlogDir || "backlog", "retros");
-    if (!fs18.existsSync(retrosDir)) {
+    const retrosDir = path22.join(targetProject.repoPath || ROOT_DIR, targetProject.backlogDir || "backlog", "retros");
+    if (!fs20.existsSync(retrosDir)) {
       return { ok: true, retros: [] };
     }
-    const files = fs18.readdirSync(retrosDir).filter((f) => f.endsWith(".md"));
+    const files = fs20.readdirSync(retrosDir).filter((f) => f.endsWith(".md"));
     const retros = [];
     for (const f of files) {
       try {
-        const full = path19.join(retrosDir, f);
-        const raw = fs18.readFileSync(full, "utf8");
+        const full = path22.join(retrosDir, f);
+        const raw = fs20.readFileSync(full, "utf8");
         const titleMatch = raw.match(/^#\s+(.+)$/m);
         const dateMatch = raw.match(/\*\*Fecha:\*\*\s*([^\n]+)/);
         retros.push({

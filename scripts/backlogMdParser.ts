@@ -19,6 +19,8 @@ import {
   unescapeSectionMarkers,
   getCodeFenceRanges,
   isOffsetInFence,
+  parseReviewFeedbackText,
+  parseAcCheckFromText,
 } from './backlogMdSections.ts';
 
 /**
@@ -260,6 +262,13 @@ export function parseBacklogMd(content: string, defaultId = ''): BacklogMdTask {
           case 'assignee':
             result.assignees = [cleanVal];
             break;
+          case 'claimed_by':
+          case 'claimedby':
+            result.claimedBy = cleanVal;
+            if (result.rawExtraFrontmatter) {
+              result.rawExtraFrontmatter.claimed_by = cleanVal;
+            }
+            break;
           case 'isdeleted':
             result.isDeleted = cleanVal.toLowerCase() === 'true';
             if (result.rawExtraFrontmatter) {
@@ -354,8 +363,9 @@ export function parseBacklogMd(content: string, defaultId = ''): BacklogMdTask {
         if (itemMatch) {
           const checked = itemMatch[1].toLowerCase() === 'x';
           const num = itemMatch[2] ? parseInt(itemMatch[2], 10) : autoIndex++;
-          const text = unescapeSectionMarkers(itemMatch[3].trim());
-          parsedAC.push({ index: num, text, checked });
+          const unescaped = unescapeSectionMarkers(itemMatch[3].trim());
+          const { text, check } = parseAcCheckFromText(unescaped);
+          parsedAC.push(check ? { index: num, text, checked, check } : { index: num, text, checked });
         }
       }
     }
@@ -387,6 +397,17 @@ export function parseBacklogMd(content: string, defaultId = ''): BacklogMdTask {
     result.finalSummary = unescapeSectionMarkers(summaryMarker.trim());
   } else if (summaryBlock) {
     result.finalSummary = unescapeSectionMarkers(summaryBlock.trim());
+  }
+
+  // F. Review Feedback (DEV-402)
+  const reviewBlock = extractSectionBlock(bodyContent, 'Review Feedback');
+  const reviewMarker = extractMarkerContent(reviewBlock || bodyContent, 'SECTION:REVIEW_FEEDBACK:BEGIN', 'SECTION:REVIEW_FEEDBACK:END');
+  const reviewText = reviewMarker !== null ? reviewMarker : reviewBlock;
+  if (reviewText) {
+    const parsedFeedback = parseReviewFeedbackText(reviewText);
+    if (parsedFeedback.length > 0) {
+      result.reviewFeedback = parsedFeedback;
+    }
   }
 
   return result;

@@ -883,6 +883,41 @@ import { fileURLToPath as fileURLToPath4 } from "node:url";
 import { execSync as execSync2, execFileSync, spawnSync } from "node:child_process";
 
 // scripts/backlogMdSections.ts
+var AC_CHECK_TAG_RE = /\[check:\s*(script|rule|gate|test):([^\]]+)\]/i;
+function parseAcCheckFromText(rawText) {
+  if (!rawText) return { text: "" };
+  const match = rawText.match(AC_CHECK_TAG_RE);
+  if (!match) {
+    return { text: rawText.trim() };
+  }
+  const kind = match[1].toLowerCase();
+  const target = match[2].trim();
+  const raw = match[0];
+  if (!target) {
+    return { text: rawText.trim() };
+  }
+  const before = rawText.slice(0, match.index ?? 0);
+  const after = rawText.slice((match.index ?? 0) + raw.length);
+  const cleanText = `${before} ${after}`.replace(/\s{2,}/g, " ").trim();
+  return {
+    text: cleanText,
+    check: { kind, target, raw }
+  };
+}
+function formatAcCheckTag(check) {
+  if (!check || !check.kind || !check.target || !check.target.trim()) {
+    return "";
+  }
+  const canonical = `[check: ${check.kind}:${check.target.trim()}]`;
+  const raw = typeof check.raw === "string" ? check.raw.trim() : "";
+  if (raw && AC_CHECK_TAG_RE.test(raw)) {
+    const parsed = raw.match(AC_CHECK_TAG_RE);
+    if (parsed && parsed[1].toLowerCase() === check.kind && parsed[2].trim() === check.target.trim()) {
+      return raw;
+    }
+  }
+  return canonical;
+}
 function normalizeStatus(raw) {
   if (!raw) return "draft";
   const clean = raw.trim().toLowerCase().replace(/[\s_-]+/g, "");
@@ -1180,6 +1215,68 @@ function parseInlineList(raw) {
   if (lastItem) items.push(lastItem);
   return items;
 }
+var REVIEW_FEEDBACK_LINE_RE = /^-\s+\[([^\]]+)\]\s+\*\*(APPROVED|CHANGES_REQUESTED)\*\*(?:\s+\(reviewer:\s*([^)]+)\))?(?:\s+\[ACs:\s*([^\]]+)\])?(?::\s*(.*))?$/;
+function formatReviewFeedbackEntry(entry) {
+  const ts = String(entry.timestamp || (/* @__PURE__ */ new Date()).toISOString()).replace(/[\r\n\]]+/g, "").trim();
+  const badge = entry.decision === "approve" ? "APPROVED" : "CHANGES_REQUESTED";
+  const parts = [`- [${ts}] **${badge}**`];
+  if (entry.reviewer && entry.reviewer.trim()) {
+    const cleanReviewer = escapeSectionMarkers(
+      entry.reviewer.replace(/[\r\n()]+/g, " ").replace(/\s+/g, " ").trim()
+    );
+    if (cleanReviewer) {
+      parts.push(`(reviewer: ${cleanReviewer})`);
+    }
+  }
+  if (Array.isArray(entry.failedAcIndices) && entry.failedAcIndices.length > 0) {
+    const normalized = Array.from(
+      new Set(
+        entry.failedAcIndices.map((n) => Number(n)).filter((n) => Number.isInteger(n) && n >= 1)
+      )
+    ).sort((a, b) => a - b);
+    if (normalized.length > 0) {
+      parts.push(`[ACs: ${normalized.map((n) => `#${n}`).join(", ")}]`);
+    }
+  }
+  const cleanComment = typeof entry.comment === "string" ? escapeSectionMarkers(entry.comment.replace(/\r?\n+/g, " ").trim()) : "";
+  return cleanComment ? `${parts.join(" ")}: ${cleanComment}` : parts.join(" ");
+}
+function parseReviewFeedbackText(text) {
+  if (!text) return [];
+  const fenceRanges = getCodeFenceRanges(text);
+  const lineRegex = /([^\r\n]*)(\r?\n|$)/g;
+  const entries = [];
+  let match;
+  while ((match = lineRegex.exec(text)) !== null) {
+    const line = match[1];
+    const lineStart = match.index;
+    if (match[0].length === 0 && lineStart >= text.length) break;
+    if (isOffsetInFence(lineStart, fenceRanges)) continue;
+    const trimmed = line.trim();
+    if (!trimmed) continue;
+    const lineMatch = trimmed.match(REVIEW_FEEDBACK_LINE_RE);
+    if (!lineMatch) continue;
+    const timestamp = lineMatch[1].trim();
+    const decision = lineMatch[2] === "APPROVED" ? "approve" : "request_changes";
+    const reviewer = lineMatch[3] ? unescapeSectionMarkers(lineMatch[3].trim()) : void 0;
+    const rawAcs = lineMatch[4];
+    const failedAcIndices = rawAcs ? Array.from(
+      new Set(
+        rawAcs.split(",").map((token) => parseInt(token.replace(/[^0-9]/g, ""), 10)).filter((n) => Number.isInteger(n) && n >= 1)
+      )
+    ).sort((a, b) => a - b) : void 0;
+    const comment = lineMatch[5] !== void 0 ? unescapeSectionMarkers(lineMatch[5].trim()) : "";
+    const entry = {
+      timestamp,
+      decision,
+      comment,
+      ...reviewer ? { reviewer } : {},
+      ...failedAcIndices && failedAcIndices.length > 0 ? { failedAcIndices } : {}
+    };
+    entries.push(entry);
+  }
+  return entries;
+}
 
 // scripts/backlogMdSerializer.ts
 function serializeBacklogMd(task) {
@@ -1348,7 +1445,10 @@ function serializeBacklogMd(task) {
     task.acceptanceCriteria.forEach((ac, i) => {
       const idx = ac.index || i + 1;
       const mark = ac.checked ? "x" : " ";
-      bodySections.push(`- [${mark}] #${idx} ${escapeSectionMarkers(ac.text)}`);
+      const cleanText = escapeSectionMarkers(ac.text);
+      const checkTag = formatAcCheckTag(ac.check);
+      const lineBody = checkTag && !cleanText.includes(checkTag) ? `${cleanText} ${checkTag}`.trim() : cleanText;
+      bodySections.push(`- [${mark}] #${idx} ${lineBody}`);
     });
   }
   bodySections.push("<!-- AC:END -->\n");
@@ -1369,6 +1469,14 @@ function serializeBacklogMd(task) {
     bodySections.push("<!-- SECTION:FINAL_SUMMARY:BEGIN -->");
     bodySections.push(escapeSectionMarkers(task.finalSummary));
     bodySections.push("<!-- SECTION:FINAL_SUMMARY:END -->\n");
+  }
+  if (Array.isArray(task.reviewFeedback) && task.reviewFeedback.length > 0) {
+    bodySections.push("## Review Feedback\n");
+    bodySections.push("<!-- SECTION:REVIEW_FEEDBACK:BEGIN -->");
+    for (const entry of task.reviewFeedback) {
+      bodySections.push(formatReviewFeedbackEntry(entry));
+    }
+    bodySections.push("<!-- SECTION:REVIEW_FEEDBACK:END -->\n");
   }
   return `${frontmatterLines.join("\n")}
 ${bodySections.join("\n")}`;
@@ -1433,7 +1541,9 @@ ${item.description}
       if (item.acceptanceCriteria && item.acceptanceCriteria.length > 0) {
         lines.push("**Criterios de Aceptaci\xF3n:**");
         item.acceptanceCriteria.forEach((ac) => {
-          lines.push(`- [${ac.checked ? "x" : " "}] #${ac.index} ${ac.text}`);
+          const checkTag = formatAcCheckTag(ac.check);
+          const lineBody = checkTag && !ac.text.includes(checkTag) ? `${ac.text} ${checkTag}`.trim() : ac.text;
+          lines.push(`- [${ac.checked ? "x" : " "}] #${ac.index} ${lineBody}`);
         });
         lines.push("");
       }
@@ -1657,6 +1767,13 @@ function parseBacklogMd(content, defaultId = "") {
           case "assignee":
             result.assignees = [cleanVal];
             break;
+          case "claimed_by":
+          case "claimedby":
+            result.claimedBy = cleanVal;
+            if (result.rawExtraFrontmatter) {
+              result.rawExtraFrontmatter.claimed_by = cleanVal;
+            }
+            break;
           case "isdeleted":
             result.isDeleted = cleanVal.toLowerCase() === "true";
             if (result.rawExtraFrontmatter) {
@@ -1739,8 +1856,9 @@ function parseBacklogMd(content, defaultId = "") {
         if (itemMatch) {
           const checked = itemMatch[1].toLowerCase() === "x";
           const num = itemMatch[2] ? parseInt(itemMatch[2], 10) : autoIndex++;
-          const text = unescapeSectionMarkers(itemMatch[3].trim());
-          parsedAC.push({ index: num, text, checked });
+          const unescaped = unescapeSectionMarkers(itemMatch[3].trim());
+          const { text, check } = parseAcCheckFromText(unescaped);
+          parsedAC.push(check ? { index: num, text, checked, check } : { index: num, text, checked });
         }
       }
     }
@@ -1766,6 +1884,15 @@ function parseBacklogMd(content, defaultId = "") {
     result.finalSummary = unescapeSectionMarkers(summaryMarker.trim());
   } else if (summaryBlock) {
     result.finalSummary = unescapeSectionMarkers(summaryBlock.trim());
+  }
+  const reviewBlock = extractSectionBlock(bodyContent, "Review Feedback");
+  const reviewMarker = extractMarkerContent(reviewBlock || bodyContent, "SECTION:REVIEW_FEEDBACK:BEGIN", "SECTION:REVIEW_FEEDBACK:END");
+  const reviewText = reviewMarker !== null ? reviewMarker : reviewBlock;
+  if (reviewText) {
+    const parsedFeedback = parseReviewFeedbackText(reviewText);
+    if (parsedFeedback.length > 0) {
+      result.reviewFeedback = parsedFeedback;
+    }
   }
   return result;
 }
@@ -3042,6 +3169,8 @@ function mapMarkdownTaskToCanonical(task, project, filename, fileStat) {
     implementationNotes: task.implementationNotes || task.fix || void 0,
     finalSummary: task.finalSummary || rawFm.finalsummary || rawFm.finalSummary || void 0,
     assignees: task.assignees || [],
+    claimedBy: task.claimedBy || rawFm.claimed_by || rawFm.claimedBy || void 0,
+    reviewFeedback: task.reviewFeedback || [],
     labels: task.labels || [],
     estimate: task.estimate !== void 0 ? task.estimate : rawFm.estimate,
     startDate: task.startDate || rawFm.start_date || rawFm.startDate || void 0,
@@ -3310,6 +3439,7 @@ function saveTask(project, item) {
       implementationPlan: item.implementationPlan !== void 0 ? item.implementationPlan : existingTask.implementationPlan || "",
       implementationNotes: item.fix || item.implementationNotes || existingTask.implementationNotes,
       finalSummary: item.finalSummary || existingTask.finalSummary,
+      reviewFeedback: item.reviewFeedback !== void 0 ? item.reviewFeedback : existingTask.reviewFeedback,
       estimate: item.estimate !== void 0 ? item.estimate === "" ? void 0 : item.estimate : existingTask.estimate,
       startDate: item.startDate !== void 0 ? item.startDate : existingTask.startDate,
       dueDate: item.dueDate !== void 0 ? item.dueDate : existingTask.dueDate,
@@ -3664,6 +3794,10 @@ function updateTask(project, taskId, updates, options) {
       }
     }
     current2.updatedDate = today;
+    if (updates?.appendReviewFeedback && typeof updates.appendReviewFeedback === "object") {
+      const existingFeedback = Array.isArray(current2.reviewFeedback) ? current2.reviewFeedback : [];
+      current2.reviewFeedback = [...existingFeedback, updates.appendReviewFeedback];
+    }
     if (norm.checkAllAcs !== void 0 && current2.acceptanceCriteria) {
       current2.acceptanceCriteria = current2.acceptanceCriteria.map((ac) => ({
         ...ac,
@@ -3782,6 +3916,10 @@ function updateTask(project, taskId, updates, options) {
     current.estimate = norm.estimate === null ? void 0 : norm.estimate;
   }
   current.updatedAt = now;
+  if (updates?.appendReviewFeedback && typeof updates.appendReviewFeedback === "object") {
+    const existingFeedback = Array.isArray(current.reviewFeedback) ? current.reviewFeedback : [];
+    current.reviewFeedback = [...existingFeedback, updates.appendReviewFeedback];
+  }
   if (isNowDone && !wasDone) {
     current.completedAt = now;
   } else if (!isNowDone) {

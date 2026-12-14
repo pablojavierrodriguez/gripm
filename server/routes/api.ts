@@ -17,6 +17,7 @@ import { getBody, sendJson } from '../middleware/security.ts';
 import { resolveProjectIdentity } from '../../scripts/registryConfig.js';
 import { getCachedUpdateInfo, checkForUpdates } from '../../scripts/updateChecker.js';
 import { handleAuditRoutes, clearAuditCache } from './audit.ts';
+import { handleEvidenceRoutes } from './evidence.ts';
 import { handleProjectsRoutes, getVisibleProjects } from './projectsRoutes.ts';
 import { handleCyclesRoutes } from './cyclesRoutes.ts';
 
@@ -79,6 +80,12 @@ export async function handleApiRequest(req: any, res: any): Promise<void> {
     // DEV-355: REST API routes for Codebase Health Audit & TODOs Import
     if (pathname.startsWith('/api/audit')) {
       const handled = await handleAuditRoutes(req, res, pathname, activeProject, registry);
+      if (handled) return;
+    }
+
+    // DEV-401: REST API routes for Verifiable Task Evidence
+    if (pathname.startsWith('/api/tasks/')) {
+      const handled = await handleEvidenceRoutes(req, res, pathname, activeProject, registry);
       if (handled) return;
     }
 

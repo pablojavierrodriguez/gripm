@@ -266,6 +266,11 @@ export function updateTask(
 
     current.updatedDate = today;
 
+    if (updates?.appendReviewFeedback && typeof updates.appendReviewFeedback === 'object') {
+      const existingFeedback = Array.isArray(current.reviewFeedback) ? current.reviewFeedback : [];
+      current.reviewFeedback = [...existingFeedback, updates.appendReviewFeedback];
+    }
+
     // Handle ACs
     if (norm.checkAllAcs !== undefined && current.acceptanceCriteria) {
       current.acceptanceCriteria = current.acceptanceCriteria.map((ac: any) => ({
@@ -407,6 +412,10 @@ export function updateTask(
   }
 
   current.updatedAt = now;
+  if (updates?.appendReviewFeedback && typeof updates.appendReviewFeedback === 'object') {
+    const existingFeedback = Array.isArray(current.reviewFeedback) ? current.reviewFeedback : [];
+    current.reviewFeedback = [...existingFeedback, updates.appendReviewFeedback];
+  }
   if (isNowDone && !wasDone) {
     current.completedAt = now;
   } else if (!isNowDone) {

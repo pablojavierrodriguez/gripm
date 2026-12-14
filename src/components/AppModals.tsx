@@ -24,6 +24,7 @@ interface AppModalsProps {
   onSaveItem: (itemData: Partial<BacklogItem> & { expectedMtime?: number; force?: boolean }) => Promise<void>;
   onDeleteItem: (id: string) => Promise<void>;
   onUnlinkChildTask: (childId: string) => Promise<void>;
+  onItemReviewed?: (updatedItem: BacklogItem, decision: 'approve' | 'request_changes') => void;
   selectedProjectId: string;
   config: GripmConfig;
   allItems: BacklogItem[];
@@ -86,6 +87,7 @@ export const AppModals: FC<AppModalsProps> = ({
   onSaveItem,
   onDeleteItem,
   onUnlinkChildTask,
+  onItemReviewed,
   selectedProjectId,
   config,
   allItems,
@@ -151,6 +153,7 @@ export const AppModals: FC<AppModalsProps> = ({
             onSave={onSaveItem}
             onDelete={onDeleteItem}
             onUnlinkChild={onUnlinkChildTask}
+            onItemReviewed={onItemReviewed}
             activeProjectId={selectedProjectId !== 'all' ? selectedProjectId : projects[0]?.id}
             config={config}
             allItems={allItems}

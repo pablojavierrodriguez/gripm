@@ -10,6 +10,8 @@ import {
   formatStatusForMd,
   formatPriorityForMd,
   escapeSectionMarkers,
+  formatReviewFeedbackEntry,
+  formatAcCheckTag,
 } from './backlogMdSections.ts';
 
 export function serializeBacklogMd(task: BacklogMdTask): string {
@@ -221,7 +223,12 @@ export function serializeBacklogMd(task: BacklogMdTask): string {
     task.acceptanceCriteria.forEach((ac, i) => {
       const idx = ac.index || (i + 1);
       const mark = ac.checked ? 'x' : ' ';
-      bodySections.push(`- [${mark}] #${idx} ${escapeSectionMarkers(ac.text)}`);
+      const cleanText = escapeSectionMarkers(ac.text);
+      const checkTag = formatAcCheckTag(ac.check);
+      const lineBody = checkTag && !cleanText.includes(checkTag)
+        ? `${cleanText} ${checkTag}`.trim()
+        : cleanText;
+      bodySections.push(`- [${mark}] #${idx} ${lineBody}`);
     });
   }
   bodySections.push('<!-- AC:END -->\n');
@@ -249,6 +256,16 @@ export function serializeBacklogMd(task: BacklogMdTask): string {
     bodySections.push('<!-- SECTION:FINAL_SUMMARY:BEGIN -->');
     bodySections.push(escapeSectionMarkers(task.finalSummary));
     bodySections.push('<!-- SECTION:FINAL_SUMMARY:END -->\n');
+  }
+
+  // 6. Review Feedback (DEV-402: solo si existen entradas, nunca inyectar sección vacía)
+  if (Array.isArray(task.reviewFeedback) && task.reviewFeedback.length > 0) {
+    bodySections.push('## Review Feedback\n');
+    bodySections.push('<!-- SECTION:REVIEW_FEEDBACK:BEGIN -->');
+    for (const entry of task.reviewFeedback) {
+      bodySections.push(formatReviewFeedbackEntry(entry));
+    }
+    bodySections.push('<!-- SECTION:REVIEW_FEEDBACK:END -->\n');
   }
 
   return `${frontmatterLines.join('\n')}\n${bodySections.join('\n')}`;
@@ -338,7 +355,11 @@ export function generateMonolithicBacklogMd(projectName: string, items: BacklogM
       if (item.acceptanceCriteria && item.acceptanceCriteria.length > 0) {
         lines.push('**Criterios de Aceptación:**');
         item.acceptanceCriteria.forEach(ac => {
-          lines.push(`- [${ac.checked ? 'x' : ' '}] #${ac.index} ${ac.text}`);
+          const checkTag = formatAcCheckTag(ac.check);
+          const lineBody = checkTag && !ac.text.includes(checkTag)
+            ? `${ac.text} ${checkTag}`.trim()
+            : ac.text;
+          lines.push(`- [${ac.checked ? 'x' : ' '}] #${ac.index} ${lineBody}`);
         });
         lines.push('');
       }

@@ -8,6 +8,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { BacklogService } from '../server/services/backlogService.ts';
+import { getTaskEvidence } from '../server/services/evidenceService.ts';
+import { ReviewValidationError, submitTaskReview } from '../server/services/reviewService.ts';
 import {
   ProjectMeta,
   RegistryData,
@@ -30,7 +32,9 @@ const MCP_APP_TOOL_NAMES = new Set([
   'gripm_open_board',
   'gripm_app_list_tasks',
   'gripm_app_get_task',
-  'gripm_app_update_task'
+  'gripm_app_update_task',
+  'gripm_app_get_evidence',
+  'gripm_app_review_task'
 ]);
 
 export function isMcpAppTool(name: string): boolean {
@@ -122,8 +126,10 @@ function formatTaskDetail(t: any) {
     description: String(t.description || ''),
     implementationPlan: String(t.implementationPlan || ''),
     labels: Array.isArray(t.labels) ? t.labels.map(String) : [],
+    claimedBy: typeof t.claimedBy === 'string' && t.claimedBy.trim() ? t.claimedBy.trim() : undefined,
+    reviewFeedback: Array.isArray(t.reviewFeedback) ? t.reviewFeedback : [],
     acceptanceCriteria: acList.map((ac: any, idx: number) => ({
-      index: idx + 1,
+      index: ac?.index || idx + 1,
       text: String(ac?.text || ac?.title || ''),
       checked: Boolean(ac?.checked)
     }))
@@ -296,6 +302,110 @@ export async function handleMcpAppToolCall(
       }
     }
     throw new Error(`Task ${args.taskId} not found to update.`);
+  }
+
+  if (name === 'gripm_app_get_evidence') {
+    if (!args.taskId || typeof args.taskId !== 'string' || !args.taskId.trim()) {
+      throw new Error("[MCP Validation] Parameter 'taskId' is required and must be a non-empty string.");
+    }
+    const taskId = args.taskId.trim();
+    const candidateProjects = resolveCandidateProjects(registry, args);
+    let targetProject = candidateProjects[0] || resolveTargetProject(registry, args);
+    let claimedBy: string | null = null;
+
+    for (const project of candidateProjects) {
+      try {
+        const lookup = BacklogService.getTask(project as any, taskId.toLowerCase());
+        if (lookup?.found && lookup.task) {
+          targetProject = project;
+          if (typeof lookup.task.claimedBy === 'string' && lookup.task.claimedBy.trim()) {
+            claimedBy = lookup.task.claimedBy.trim();
+          }
+          break;
+        }
+      } catch {}
+    }
+
+    const repoPath = args.repoPath
+      ? path.resolve(args.repoPath)
+      : (targetProject?.repoPath ? path.resolve(targetProject.repoPath) : path.resolve(process.cwd()));
+
+    const full = getTaskEvidence(repoPath, taskId, claimedBy);
+    const gatesSummary = Object.fromEntries(
+      Object.entries(full.gates || {}).map(([gateName, run]) => [
+        gateName,
+        run
+          ? {
+              gate: run.gate,
+              status: run.status,
+              summary: run.summary,
+              ranAt: run.ranAt,
+              durationMs: run.durationMs
+            }
+          : null
+      ])
+    );
+
+    const compactEvidence = {
+      taskId: full.taskId,
+      claimedBy: full.claimedBy,
+      git: {
+        available: full.git.available,
+        branch: full.git.branch,
+        isLinkedWorktree: full.git.isLinkedWorktree,
+        totalFiles: full.git.totalFiles,
+        insertions: full.git.insertions,
+        deletions: full.git.deletions
+      },
+      gates: gatesSummary,
+      collectedAt: full.collectedAt
+    };
+
+    return {
+      __mcpAppResult: true,
+      contentText: JSON.stringify(compactEvidence),
+      structuredContent: compactEvidence
+    };
+  }
+
+  if (name === 'gripm_app_review_task') {
+    if (!args.taskId || typeof args.taskId !== 'string' || !args.taskId.trim()) {
+      throw new Error("[MCP Validation] Parameter 'taskId' is required and must be a non-empty string.");
+    }
+    const taskId = args.taskId.trim();
+    const candidateProjects = resolveCandidateProjects(registry, args);
+
+    for (const project of candidateProjects) {
+      try {
+        const res = submitTaskReview(project as any, taskId, {
+          decision: args.decision,
+          comment: args.comment,
+          reviewer: args.reviewer,
+          failedAcIndices: args.failedAcIndices,
+          force: args.force
+        });
+        const refreshed = BacklogService.getTask(project as any, taskId.toLowerCase());
+        const detail = refreshed.found && refreshed.task
+          ? fitDetailPayloadWithinBudget(formatTaskDetail(refreshed.task))
+          : { id: taskId, ok: true };
+        const structuredContent = {
+          ...detail,
+          reviewEntry: res.entry,
+          ...(res.warning ? { warning: res.warning } : {})
+        };
+        return {
+          __mcpAppResult: true,
+          contentText: JSON.stringify(structuredContent),
+          structuredContent
+        };
+      } catch (err: any) {
+        if (err instanceof ReviewValidationError && err.statusCode === 404) {
+          continue;
+        }
+        throw err;
+      }
+    }
+    throw new Error(`Task ${taskId} not found.`);
   }
 
   throw new Error(`Unknown MCP App tool: ${name}`);

@@ -74,6 +74,9 @@ const STEPS = [
   ['task-cache', 'scripts/test-task-cache.js'],
   ['timeline-date-engine', 'scripts/test-timeline-date-engine.js'],
   ['audit-service', 'scripts/test-audit-service.js'],
+  ['evidence', 'scripts/test-evidence.js'],
+  ['ac-checks', 'scripts/test-ac-checks.js'],
+  ['review-feedback', 'scripts/test-review-feedback.js'],
   ['verify-backlog-sync', 'scripts/test-verify-backlog-sync.js'],
 ];
 

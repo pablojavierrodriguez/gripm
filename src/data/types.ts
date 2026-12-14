@@ -1,4 +1,22 @@
-import type { BacklogItem, BoardData, Project, Release, StorageType, GripmConfig, Sprint, RepoHealthReport, TodoImportItem, ImportTodosResult } from '../types';
+import type {
+  BacklogItem,
+  BoardData,
+  Project,
+  Release,
+  StorageType,
+  GripmConfig,
+  Sprint,
+  RepoHealthReport,
+  TodoImportItem,
+  ImportTodosResult,
+  TaskEvidencePayload,
+  RunEvidenceGateRequest,
+  RunEvidenceGateResponse,
+  RunAcCheckRequest,
+  RunAcCheckResponse,
+  SubmitTaskReviewRequest,
+  SubmitTaskReviewResponse
+} from '../types';
 
 /**
  * DEV-222 - Contrato de la capa de datos.
@@ -103,6 +121,16 @@ export interface GripmApi {
   fetchAudit(projectId?: string): Promise<RepoHealthReport>;
   refreshAudit(projectId?: string): Promise<RepoHealthReport>;
   importTodos(items: TodoImportItem[], projectId?: string): Promise<ImportTodosResult>;
+
+  // --- Evidencia verificable por tarjeta (DEV-401) -------------------------
+  fetchTaskEvidence(taskId: string, projectId?: string): Promise<TaskEvidencePayload>;
+  runTaskEvidenceGate(taskId: string, payload: RunEvidenceGateRequest): Promise<RunEvidenceGateResponse>;
+
+  // --- Criterios de Aceptación ejecutables (DEV-403) -----------------------
+  runAcCheck(taskId: string, acIndex: number, payload?: RunAcCheckRequest): Promise<RunAcCheckResponse>;
+
+  // --- Revisión estructurada por tarjeta (DEV-402) -------------------------
+  reviewTask(taskId: string, payload: SubmitTaskReviewRequest): Promise<SubmitTaskReviewResponse>;
 
   // --- Sistema de archivos (solo tiene sentido con daemon) -----------------
   browseDirectory(dir?: string): Promise<FsBrowseResult>;

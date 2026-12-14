@@ -27,10 +27,43 @@ export interface MiniAcceptanceCriterion {
   checked: boolean;
 }
 
+export interface MiniReviewFeedbackEntry {
+  timestamp: string;
+  decision: 'approve' | 'request_changes';
+  comment: string;
+  reviewer?: string;
+  failedAcIndices?: number[];
+}
+
+export interface MiniEvidenceGateSummary {
+  gate: string;
+  status: 'pass' | 'fail' | 'error' | 'unavailable';
+  summary: string;
+  ranAt: string;
+  durationMs: number;
+}
+
+export interface MiniTaskEvidenceSummary {
+  taskId: string;
+  claimedBy: string | null;
+  git: {
+    available: boolean;
+    branch: string | null;
+    isLinkedWorktree: boolean;
+    totalFiles: number;
+    insertions: number;
+    deletions: number;
+  };
+  gates: Record<string, MiniEvidenceGateSummary | null>;
+  collectedAt: string;
+}
+
 export interface MiniTaskDetail extends MiniTaskSummary {
   description: string;
   implementationPlan: string;
   labels: string[];
+  claimedBy?: string;
+  reviewFeedback?: MiniReviewFeedbackEntry[];
   acceptanceCriteria: MiniAcceptanceCriterion[];
 }
 

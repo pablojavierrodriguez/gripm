@@ -1,5 +1,5 @@
 import { useState, useLayoutEffect, useEffect, useRef, useMemo } from 'react';
-import type { BacklogItem, ItemStatus, ItemType, Priority, Project, AcceptanceCriterion, GripmConfig, Sprint, Release } from '../types';
+import type { BacklogItem, ItemStatus, ItemType, Priority, Project, AcceptanceCriterion, AcCheckSpec, GripmConfig, Sprint, Release } from '../types';
 import { isSprintModuleActive } from '../types';
 import { buildCriterionExample } from '../components/item-modal/acExamples';
 import { parseItemToFormValues, getInitialFormValues, ItemFormValues } from '../components/item-modal/itemFormDefaults';
@@ -313,6 +313,14 @@ export function useItemFormState({
     );
   };
 
+  const handleUpdateCriterionCheck = (index: number, check?: AcCheckSpec) => {
+    setAcceptanceCriteriaList(
+      acceptanceCriteriaList.map((c) =>
+        c.index === index ? (check ? { ...c, check } : { index: c.index, text: c.text, checked: c.checked }) : c
+      )
+    );
+  };
+
   const handleToggleCriterion = (index: number) => {
     setAcceptanceCriteriaList(
       acceptanceCriteriaList.map((c) => (c.index === index ? { ...c, checked: !c.checked } : c))
@@ -486,6 +494,7 @@ export function useItemFormState({
     handleFormSubmit,
     handleAddCriterion,
     handleUpdateCriterionText,
+    handleUpdateCriterionCheck,
     handleToggleCriterion,
     handleRemoveCriterion,
     handleAddModule,

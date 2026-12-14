@@ -291,6 +291,93 @@ export const CANONICAL_TOOLS: McpToolDefinition[] = [
     }
   },
   {
+    name: 'gripm_get_task_evidence',
+    description: 'Returns verifiable evidence for a task: claimed_by identity, active git branch/worktree, diff summary and bounded snippet, plus cached gate runs from .gripm/evidence/<TASK-ID>.json.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        taskId: {
+          type: 'string',
+          description: 'Task ID or code (e.g. "DEV-401").'
+        },
+        repoPath: REPO_PATH_PROP,
+        projectId: {
+          type: 'string',
+          description: 'Project ID (optional, defaults to active project).'
+        }
+      },
+      required: ['taskId']
+    }
+  },
+  {
+    name: 'gripm_review_task',
+    description: 'Submits an explicit review decision for a task in review status: approve (transitions review -> ready, never done) or request_changes (requires comment, transitions review -> doing), appending structured feedback to ## Review Feedback.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        taskId: {
+          type: 'string',
+          description: 'Task ID or code (e.g. "DEV-402"). Must currently be in review status.'
+        },
+        decision: {
+          type: 'string',
+          enum: ['approve', 'request_changes'],
+          description: 'Review decision: "approve" moves review -> ready; "request_changes" moves review -> doing.'
+        },
+        comment: {
+          type: 'string',
+          description: 'Structured review feedback comment. Required for request_changes, optional for approve.'
+        },
+        reviewer: {
+          type: 'string',
+          description: 'Optional reviewer identifier or role (e.g. "Tech Lead", "PO").'
+        },
+        failedAcIndices: {
+          type: 'array',
+          items: { type: 'number' },
+          description: 'Optional 1-indexed AC numbers that require rework.'
+        },
+        force: {
+          type: 'boolean',
+          description: 'Optional Gatekeeper override when approving with unchecked ACs.'
+        },
+        repoPath: REPO_PATH_PROP,
+        projectId: {
+          type: 'string',
+          description: 'Project ID (optional, defaults to active project).'
+        }
+      },
+      required: ['taskId', 'decision']
+    }
+  },
+  {
+    name: 'gripm_run_ac_check',
+    description: 'Explicitly runs a declarative executable check attached to an Acceptance Criterion (SEC-01 allowlisted: script, rule, gate, test) and persists the result in .gripm/evidence/<TASK-ID>.json. Never mutates the AC checkbox unless autoCheck is true and exitCode === 0.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        taskId: {
+          type: 'string',
+          description: 'Task ID or code (e.g. "DEV-403").'
+        },
+        acIndex: {
+          type: 'number',
+          description: '1-indexed Acceptance Criterion number to execute.'
+        },
+        autoCheck: {
+          type: 'boolean',
+          description: 'If true, marks the AC as checked (- [x]) ONLY when the check passes with exitCode === 0. Defaults to false.'
+        },
+        repoPath: REPO_PATH_PROP,
+        projectId: {
+          type: 'string',
+          description: 'Project ID (optional, defaults to active project).'
+        }
+      },
+      required: ['taskId', 'acIndex']
+    }
+  },
+  {
     name: 'gripm_open_board',
     title: 'Gripm Board',
     description: 'Opens the embedded Gripm Mini-Board UI in the Antigravity side pane or sidebar. Accepts empty {} arguments.',
@@ -380,6 +467,55 @@ export const CANONICAL_TOOLS: McpToolDefinition[] = [
         }
       },
       required: ['taskId']
+    },
+    _meta: {
+      ui: {
+        visibility: ['app']
+      }
+    }
+  },
+  {
+    name: 'gripm_app_get_evidence',
+    description: 'App-only tool to fetch compact verifiable evidence (git diff stats, claimed_by, latest gates) for the embedded Gripm Mini-Board.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        taskId: { type: 'string', description: 'Task ID or code.' },
+        repoPath: REPO_PATH_PROP,
+        projectId: { type: 'string', description: 'Optional Project ID.' }
+      },
+      required: ['taskId']
+    },
+    _meta: {
+      ui: {
+        visibility: ['app']
+      }
+    }
+  },
+  {
+    name: 'gripm_app_review_task',
+    description: 'App-only tool to submit Approve (review -> ready) or Request Changes (review -> doing) with structured feedback from the embedded Gripm Mini-Board.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        taskId: { type: 'string', description: 'Task ID or code.' },
+        decision: {
+          type: 'string',
+          enum: ['approve', 'request_changes'],
+          description: 'Review decision.'
+        },
+        comment: { type: 'string', description: 'Review feedback comment (required for request_changes).' },
+        reviewer: { type: 'string', description: 'Optional reviewer name or role.' },
+        failedAcIndices: {
+          type: 'array',
+          items: { type: 'number' },
+          description: 'Optional 1-indexed AC numbers requiring rework.'
+        },
+        force: { type: 'boolean', description: 'Optional Gatekeeper override.' },
+        repoPath: REPO_PATH_PROP,
+        projectId: { type: 'string', description: 'Optional Project ID.' }
+      },
+      required: ['taskId', 'decision']
     },
     _meta: {
       ui: {

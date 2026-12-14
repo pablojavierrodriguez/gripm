@@ -102,6 +102,27 @@ export const refreshAudit = (projectId?: string) =>
 export const importTodos = (items: Parameters<GripmApiShape['importTodos']>[0], projectId?: string) =>
   withAdapter((api) => api.importTodos(items, projectId));
 
+// --- Evidencia verificable por tarjeta (DEV-401) ---------------------------
+export const fetchTaskEvidence = (taskId: string, projectId?: string) =>
+  withAdapter((api) => api.fetchTaskEvidence(taskId, projectId));
+export const runTaskEvidenceGate = (
+  taskId: string,
+  payload: Parameters<GripmApiShape['runTaskEvidenceGate']>[1]
+) => withAdapter((api) => api.runTaskEvidenceGate(taskId, payload));
+
+// --- Criterios de Aceptación ejecutables (DEV-403) -------------------------
+export const runAcCheck = (
+  taskId: string,
+  acIndex: number,
+  payload?: Parameters<GripmApiShape['runAcCheck']>[2]
+) => withAdapter((api) => api.runAcCheck(taskId, acIndex, payload));
+
+// --- Revisión estructurada por tarjeta (DEV-402) ---------------------------
+export const reviewTask = (
+  taskId: string,
+  payload: Parameters<GripmApiShape['reviewTask']>[1]
+) => withAdapter((api) => api.reviewTask(taskId, payload));
+
 // --- Eventos ---------------------------------------------------------------
 /**
  * Suscripción perezosa: si el probe todavía no resolvió, no se abre `EventSource`

@@ -7,10 +7,75 @@
 
 export type CanonicalStatus = 'draft' | 'doing' | 'review' | 'ready' | 'done' | 'dismissed' | 'cancelled' | 'ideas' | 'blocked';
 
+export type AcCheckKind = 'script' | 'rule' | 'gate' | 'test';
+
+export interface AcCheckSpec {
+  kind: AcCheckKind;
+  target: string;
+  raw: string;
+}
+
 export interface ParsedAcceptanceCriteria {
   index: number;
   text: string;
   checked: boolean;
+  check?: AcCheckSpec;
+}
+
+const AC_CHECK_TAG_RE = /\[check:\s*(script|rule|gate|test):([^\]]+)\]/i;
+
+/**
+ * Extracts an optional declarative `[check: <kind>:<target>]` tag from an AC line.
+ * Pure parser: never executes anything (SEC-01). Plain ACs return `check: undefined`.
+ */
+export function parseAcCheckFromText(rawText: string): { text: string; check?: AcCheckSpec } {
+  if (!rawText) return { text: '' };
+  const match = rawText.match(AC_CHECK_TAG_RE);
+  if (!match) {
+    return { text: rawText.trim() };
+  }
+  const kind = match[1].toLowerCase() as AcCheckKind;
+  const target = match[2].trim();
+  const raw = match[0];
+  if (!target) {
+    return { text: rawText.trim() };
+  }
+  const before = rawText.slice(0, match.index ?? 0);
+  const after = rawText.slice((match.index ?? 0) + raw.length);
+  const cleanText = `${before} ${after}`.replace(/\s{2,}/g, ' ').trim();
+  return {
+    text: cleanText,
+    check: { kind, target, raw }
+  };
+}
+
+/**
+ * Formats an optional declarative AC check into canonical `[check: <kind>:<target>]` syntax.
+ */
+export function formatAcCheckTag(check?: AcCheckSpec): string {
+  if (!check || !check.kind || !check.target || !check.target.trim()) {
+    return '';
+  }
+  const canonical = `[check: ${check.kind}:${check.target.trim()}]`;
+  const raw = typeof check.raw === 'string' ? check.raw.trim() : '';
+  if (raw && AC_CHECK_TAG_RE.test(raw)) {
+    const parsed = raw.match(AC_CHECK_TAG_RE);
+    if (parsed && parsed[1].toLowerCase() === check.kind && parsed[2].trim() === check.target.trim()) {
+      return raw;
+    }
+  }
+  return canonical;
+}
+
+export type ParsedReviewDecision = 'approve' | 'request_changes';
+
+export interface ParsedReviewFeedbackEntry {
+  id?: string;
+  timestamp: string;
+  decision: ParsedReviewDecision;
+  comment: string;
+  reviewer?: string;
+  failedAcIndices?: number[];
 }
 
 export interface BacklogMdTask {
@@ -41,6 +106,7 @@ export interface BacklogMdTask {
   implementationPlan?: string;
   implementationNotes?: string;
   finalSummary?: string;
+  reviewFeedback?: ParsedReviewFeedbackEntry[];
   isDeleted?: boolean;
   deletedAt?: string;
   previousStatus?: string;
@@ -53,6 +119,7 @@ export interface BacklogMdTask {
   estimate?: string | number;
   startDate?: string;
   dueDate?: string;
+  claimedBy?: string;
   rawExtraFrontmatter?: Record<string, any>;
 }
 
@@ -458,4 +525,89 @@ export function parseInlineList(raw: string): string[] {
   if (lastItem) items.push(lastItem);
 
   return items;
+}
+
+const REVIEW_FEEDBACK_LINE_RE =
+  /^-\s+\[([^\]]+)\]\s+\*\*(APPROVED|CHANGES_REQUESTED)\*\*(?:\s+\(reviewer:\s*([^)]+)\))?(?:\s+\[ACs:\s*([^\]]+)\])?(?::\s*(.*))?$/;
+
+export function formatReviewFeedbackEntry(entry: ParsedReviewFeedbackEntry): string {
+  const ts = String(entry.timestamp || new Date().toISOString()).replace(/[\r\n\]]+/g, '').trim();
+  const badge = entry.decision === 'approve' ? 'APPROVED' : 'CHANGES_REQUESTED';
+  const parts: string[] = [`- [${ts}] **${badge}**`];
+
+  if (entry.reviewer && entry.reviewer.trim()) {
+    const cleanReviewer = escapeSectionMarkers(
+      entry.reviewer.replace(/[\r\n()]+/g, ' ').replace(/\s+/g, ' ').trim()
+    );
+    if (cleanReviewer) {
+      parts.push(`(reviewer: ${cleanReviewer})`);
+    }
+  }
+
+  if (Array.isArray(entry.failedAcIndices) && entry.failedAcIndices.length > 0) {
+    const normalized = Array.from(
+      new Set(
+        entry.failedAcIndices
+          .map((n) => Number(n))
+          .filter((n) => Number.isInteger(n) && n >= 1)
+      )
+    ).sort((a, b) => a - b);
+    if (normalized.length > 0) {
+      parts.push(`[ACs: ${normalized.map((n) => `#${n}`).join(', ')}]`);
+    }
+  }
+
+  const cleanComment = typeof entry.comment === 'string'
+    ? escapeSectionMarkers(entry.comment.replace(/\r?\n+/g, ' ').trim())
+    : '';
+
+  return cleanComment ? `${parts.join(' ')}: ${cleanComment}` : parts.join(' ');
+}
+
+export function parseReviewFeedbackText(text: string): ParsedReviewFeedbackEntry[] {
+  if (!text) return [];
+  const fenceRanges = getCodeFenceRanges(text);
+  const lineRegex = /([^\r\n]*)(\r?\n|$)/g;
+  const entries: ParsedReviewFeedbackEntry[] = [];
+  let match: RegExpExecArray | null;
+
+  while ((match = lineRegex.exec(text)) !== null) {
+    const line = match[1];
+    const lineStart = match.index;
+    if (match[0].length === 0 && lineStart >= text.length) break;
+
+    if (isOffsetInFence(lineStart, fenceRanges)) continue;
+    const trimmed = line.trim();
+    if (!trimmed) continue;
+
+    const lineMatch = trimmed.match(REVIEW_FEEDBACK_LINE_RE);
+    if (!lineMatch) continue;
+
+    const timestamp = lineMatch[1].trim();
+    const decision: ParsedReviewDecision = lineMatch[2] === 'APPROVED' ? 'approve' : 'request_changes';
+    const reviewer = lineMatch[3] ? unescapeSectionMarkers(lineMatch[3].trim()) : undefined;
+    const rawAcs = lineMatch[4];
+    const failedAcIndices = rawAcs
+      ? Array.from(
+          new Set(
+            rawAcs
+              .split(',')
+              .map((token) => parseInt(token.replace(/[^0-9]/g, ''), 10))
+              .filter((n) => Number.isInteger(n) && n >= 1)
+          )
+        ).sort((a, b) => a - b)
+      : undefined;
+    const comment = lineMatch[5] !== undefined ? unescapeSectionMarkers(lineMatch[5].trim()) : '';
+
+    const entry: ParsedReviewFeedbackEntry = {
+      timestamp,
+      decision,
+      comment,
+      ...(reviewer ? { reviewer } : {}),
+      ...(failedAcIndices && failedAcIndices.length > 0 ? { failedAcIndices } : {})
+    };
+    entries.push(entry);
+  }
+
+  return entries;
 }

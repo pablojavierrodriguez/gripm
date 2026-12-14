@@ -52,6 +52,7 @@ export interface AcceptanceCriterion {
   index: number;
   text: string;
   checked: boolean;
+  check?: import('./types/evidence').AcCheckSpec;
 }
 
 export interface BacklogItem {
@@ -90,6 +91,8 @@ export interface BacklogItem {
   epic?: string; // Epic / parent grouping label
   implementationPlan?: string;
   assignees?: string[];
+  claimedBy?: string;
+  reviewFeedback?: import('./types/evidence').ReviewFeedbackEntry[];
   labels?: string[];
   order: number;
   createdAt: string;
@@ -315,5 +318,6 @@ export interface UpdateInfo {
 }
 
 export * from './types/audit';
+export * from './types/evidence';
 
 

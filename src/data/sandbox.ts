@@ -549,6 +549,101 @@ export const sandboxAdapter: GripmApi = {
     return { ok: true, importedCount: taskIds.length, taskIds };
   },
 
+  // --- Evidencia verificable por tarjeta (DEV-401) -------------------------
+  async fetchTaskEvidence(taskId: string) {
+    const found = state.items.find((i: BacklogItem) => i.code === taskId || i.id === taskId);
+    return {
+      taskId,
+      repoPath: '',
+      claimedBy: found?.claimedBy || null,
+      git: {
+        available: false,
+        branch: null,
+        worktreePath: null,
+        isLinkedWorktree: false,
+        worktrees: [],
+        files: [],
+        totalFiles: 0,
+        insertions: 0,
+        deletions: 0,
+        diffSnippet: '',
+        truncated: false,
+      },
+      gates: {},
+      cacheUpdatedAt: null,
+      collectedAt: new Date().toISOString(),
+    };
+  },
+
+  async runTaskEvidenceGate(taskId: string, payload) {
+    const evidence = await this.fetchTaskEvidence(taskId);
+    const run = {
+      gate: payload.gate,
+      status: 'unavailable' as const,
+      exitCode: null,
+      ranAt: new Date().toISOString(),
+      durationMs: 0,
+      command: payload.verifyCommand || payload.gate,
+      summary: 'Sandbox mode: running local verification gates requires the local gripm daemon.',
+      structured: null,
+      rawOutput: '',
+      truncated: false,
+    };
+    return { ok: true, run, evidence };
+  },
+
+  // --- Criterios de Aceptación ejecutables (DEV-403) -----------------------
+  async runAcCheck(taskId: string, acIndex: number) {
+    const found = state.items.find((i: BacklogItem) => i.code === taskId || i.id === taskId);
+    const ac = found?.acceptanceCriteriaList?.find((c) => c.index === acIndex);
+    const evidence = await this.fetchTaskEvidence(taskId);
+    const check = ac?.check || { kind: 'script' as const, target: '', raw: '' };
+    const run = {
+      acIndex,
+      check,
+      status: 'unavailable' as const,
+      exitCode: null,
+      ranAt: new Date().toISOString(),
+      durationMs: 0,
+      command: check.raw || `${check.kind}:${check.target}`,
+      summary: 'Sandbox mode: running local AC checks requires the local gripm daemon.',
+      rawOutput: '',
+      truncated: false,
+    };
+    return { ok: true, data: { run, evidence, acChecked: Boolean(ac?.checked) } };
+  },
+
+  // --- Revisión estructurada por tarjeta (DEV-402) -------------------------
+  async reviewTask(taskId: string, payload) {
+    const existing = requireItem(taskId);
+    if (existing.status !== 'review') {
+      throw new Error(`Task '${existing.code || existing.id}' is in '${existing.status}' status. Only tasks in 'review' can be reviewed.`);
+    }
+    const comment = (payload.comment || '').trim();
+    if (payload.decision === 'request_changes' && !comment) {
+      throw new Error('A feedback comment is required when requesting changes.');
+    }
+    const nextStatus = payload.decision === 'approve' ? 'ready' : 'doing';
+    const entry = {
+      timestamp: now(),
+      decision: payload.decision,
+      comment,
+      ...(payload.reviewer?.trim() ? { reviewer: payload.reviewer.trim() } : {}),
+      ...(Array.isArray(payload.failedAcIndices) && payload.failedAcIndices.length > 0
+        ? { failedAcIndices: payload.failedAcIndices }
+        : {}),
+    };
+    const updated: BacklogItem = {
+      ...existing,
+      status: nextStatus,
+      reviewFeedback: [...(existing.reviewFeedback || []), entry],
+      updatedAt: now(),
+    };
+    state.items = state.items.map((it) => (it.id === existing.id ? updated : it));
+    persist();
+    return { ok: true, task: clone(updated), entry };
+  },
+
   // --- Eventos -------------------------------------------------------------
   /**
    * No abre `EventSource` a propósito.

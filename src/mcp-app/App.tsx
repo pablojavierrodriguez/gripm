@@ -6,6 +6,7 @@ import type {
   MiniTaskSummary,
   TaskStatus
 } from './types';
+import { ReviewPanel } from './ReviewPanel';
 
 const STATUS_ORDER: Record<string, number> = {
   doing: 0,
@@ -409,6 +410,30 @@ export function App() {
               <p className="description-text">{selectedTask.description}</p>
             )}
           </section>
+
+          <ReviewPanel
+            app={app}
+            task={selectedTask}
+            repoPath={board?.repoPath}
+            projectId={board?.projectId}
+            busy={busy}
+            onReviewed={(updated, message) => {
+              setSelectedTask(updated);
+              setBoard((prev) => {
+                if (!prev) return prev;
+                return {
+                  ...prev,
+                  tasks: prev.tasks.map((t) =>
+                    t.id === updated.id
+                      ? { ...t, status: updated.status, priority: updated.priority, acDone: updated.acDone, acTotal: updated.acTotal }
+                      : t
+                  )
+                };
+              });
+              setBanner({ kind: 'success', text: message });
+            }}
+            onError={(msg) => setBanner({ kind: 'error', text: msg })}
+          />
 
           <section className="detail-section">
             <span className="section-label">
