@@ -77,6 +77,8 @@ const STEPS = [
   ['evidence', 'scripts/test-evidence.js'],
   ['ac-checks', 'scripts/test-ac-checks.js'],
   ['review-feedback', 'scripts/test-review-feedback.js'],
+  ['product-context', 'scripts/test-product-context.js'],
+  ['github-bridge', 'scripts/test-github-bridge.js'],
   ['verify-backlog-sync', 'scripts/test-verify-backlog-sync.js'],
 ];
 

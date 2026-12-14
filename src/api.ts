@@ -123,6 +123,24 @@ export const reviewTask = (
   payload: Parameters<GripmApiShape['reviewTask']>[1]
 ) => withAdapter((api) => api.reviewTask(taskId, payload));
 
+// --- Contexto vivo de producto (DEV-404) -----------------------------------
+export const fetchProductContext = (projectId?: string) =>
+  withAdapter((api) => api.fetchProductContext(projectId));
+export const scaffoldDomainMd = (projectId?: string, projectName?: string) =>
+  withAdapter((api) => api.scaffoldDomainMd(projectId, projectName));
+
+// --- Puente liviano con GitHub (DEV-405) -----------------------------------
+export const fetchGithubBridgeStatus = (projectId?: string) =>
+  withAdapter((api) => api.fetchGithubBridgeStatus(projectId));
+export const importGithubIssue = (
+  issueRef: string,
+  options?: Parameters<GripmApiShape['importGithubIssue']>[1]
+) => withAdapter((api) => api.importGithubIssue(issueRef, options));
+export const fetchPrEvidenceSummary = (taskId: string, projectId?: string) =>
+  withAdapter((api) => api.fetchPrEvidenceSummary(taskId, projectId));
+export const publishPrEvidenceComment = (taskId: string, prRef: string, projectId?: string) =>
+  withAdapter((api) => api.publishPrEvidenceComment(taskId, prRef, projectId));
+
 // --- Eventos ---------------------------------------------------------------
 /**
  * Suscripción perezosa: si el probe todavía no resolvió, no se abre `EventSource`

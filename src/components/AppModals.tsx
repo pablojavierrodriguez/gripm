@@ -8,6 +8,8 @@ const ImportWizardModal = lazy(() => import('./ImportWizardModal').then(m => ({ 
 const KeyboardShortcutsModal = lazy(() => import('./KeyboardShortcutsModal').then(m => ({ default: m.KeyboardShortcutsModal })));
 const CommandPaletteModal = lazy(() => import('./CommandPaletteModal').then(m => ({ default: m.CommandPaletteModal })));
 const AuditModal = lazy(() => import('./audit/AuditModal').then(m => ({ default: m.AuditModal })));
+const ProductContextModal = lazy(() => import('./context/ProductContextModal').then(m => ({ default: m.ProductContextModal })));
+const ImportGithubIssueModal = lazy(() => import('./github/ImportGithubIssueModal').then(m => ({ default: m.ImportGithubIssueModal })));
 
 interface AppModalsProps {
   itemModalOpen: boolean;
@@ -70,6 +72,23 @@ interface AppModalsProps {
   isAuditImporting: boolean;
   onRefreshAudit: () => Promise<any>;
   onImportTodos: (items: any) => Promise<any>;
+
+  contextModalOpen?: boolean;
+  onCloseContextModal?: () => void;
+  productContext?: any;
+  isContextLoading?: boolean;
+  isContextScaffolding?: boolean;
+  contextError?: string | null;
+  onRefreshProductContext?: () => Promise<void>;
+  onScaffoldDomain?: () => Promise<void>;
+  onOpenProductContextFromPalette?: () => void;
+
+  githubImportModalOpen?: boolean;
+  onCloseGithubImportModal?: () => void;
+  githubStatus?: any;
+  isGithubStatusLoading?: boolean;
+  onImportGithubIssue?: (issueRef: string, priority?: 'low' | 'medium' | 'high') => Promise<any>;
+  onOpenGithubImportFromPalette?: () => void;
 }
 
 export const AppModals: FC<AppModalsProps> = ({
@@ -132,7 +151,24 @@ export const AppModals: FC<AppModalsProps> = ({
   isAuditRefreshing,
   isAuditImporting,
   onRefreshAudit,
-  onImportTodos
+  onImportTodos,
+
+  contextModalOpen = false,
+  onCloseContextModal,
+  productContext = null,
+  isContextLoading = false,
+  isContextScaffolding = false,
+  contextError = null,
+  onRefreshProductContext,
+  onScaffoldDomain,
+  onOpenProductContextFromPalette,
+
+  githubImportModalOpen = false,
+  onCloseGithubImportModal,
+  githubStatus = null,
+  isGithubStatusLoading = false,
+  onImportGithubIssue,
+  onOpenGithubImportFromPalette
 }) => {
   return (
     <>
@@ -224,6 +260,8 @@ export const AppModals: FC<AppModalsProps> = ({
             onToggleTheme={onToggleTheme}
             onResyncDocs={onResyncDocs}
             onOpenShortcuts={onOpenShortcutsFromPalette}
+            onOpenProductContext={onOpenProductContextFromPalette}
+            onOpenGithubImport={onOpenGithubImportFromPalette}
             language={language}
             onToggleLanguage={onToggleLanguage}
           />
@@ -242,6 +280,33 @@ export const AppModals: FC<AppModalsProps> = ({
             onRefresh={onRefreshAudit}
             onImportTodos={onImportTodos}
             config={config}
+          />
+        </Suspense>
+      )}
+
+      {contextModalOpen && onCloseContextModal && onRefreshProductContext && onScaffoldDomain && (
+        <Suspense fallback={null}>
+          <ProductContextModal
+            isOpen={contextModalOpen}
+            onClose={onCloseContextModal}
+            context={productContext}
+            isLoading={isContextLoading}
+            isScaffolding={isContextScaffolding}
+            error={contextError}
+            onRefresh={onRefreshProductContext}
+            onScaffoldDomain={onScaffoldDomain}
+          />
+        </Suspense>
+      )}
+
+      {githubImportModalOpen && onCloseGithubImportModal && onImportGithubIssue && (
+        <Suspense fallback={null}>
+          <ImportGithubIssueModal
+            isOpen={githubImportModalOpen}
+            onClose={onCloseGithubImportModal}
+            status={githubStatus}
+            isLoadingStatus={isGithubStatusLoading}
+            onImportIssue={onImportGithubIssue}
           />
         </Suspense>
       )}

@@ -22,6 +22,7 @@ import type {
 } from '../../types';
 import { fetchTaskEvidence, runTaskEvidenceGate } from '../../api';
 import { useTranslation } from '../../utils/i18n';
+import { PrEvidenceSummaryPanel } from './PrEvidenceSummaryPanel';
 
 export interface ReviewEvidencePanelProps {
   taskId: string;
@@ -478,6 +479,8 @@ export const ReviewEvidencePanel: React.FC<ReviewEvidencePanelProps> = ({
               </div>
             </div>
           </div>
+
+          <PrEvidenceSummaryPanel taskId={taskId} projectId={projectId} />
         </div>
       )}
     </div>

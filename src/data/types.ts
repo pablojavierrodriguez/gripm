@@ -17,6 +17,16 @@ import type {
   SubmitTaskReviewRequest,
   SubmitTaskReviewResponse
 } from '../types';
+import type {
+  ProductContextPayload,
+  ScaffoldDomainResult,
+} from '../types/productContext';
+import type {
+  GithubBridgeStatus,
+  ImportGithubIssueResult,
+  PrEvidenceSummaryPayload,
+  PublishPrCommentResult,
+} from '../types/githubBridge';
 
 /**
  * DEV-222 - Contrato de la capa de datos.
@@ -131,6 +141,16 @@ export interface GripmApi {
 
   // --- Revisión estructurada por tarjeta (DEV-402) -------------------------
   reviewTask(taskId: string, payload: SubmitTaskReviewRequest): Promise<SubmitTaskReviewResponse>;
+
+  // --- Contexto vivo de producto (DEV-404) ---------------------------------
+  fetchProductContext(projectId?: string): Promise<ProductContextPayload>;
+  scaffoldDomainMd(projectId?: string, projectName?: string): Promise<ScaffoldDomainResult>;
+
+  // --- Puente liviano con GitHub (DEV-405) ---------------------------------
+  fetchGithubBridgeStatus(projectId?: string): Promise<GithubBridgeStatus>;
+  importGithubIssue(issueRef: string, options?: { projectId?: string; priority?: 'low' | 'medium' | 'high'; repo?: string }): Promise<ImportGithubIssueResult>;
+  fetchPrEvidenceSummary(taskId: string, projectId?: string): Promise<PrEvidenceSummaryPayload>;
+  publishPrEvidenceComment(taskId: string, prRef: string, projectId?: string): Promise<PublishPrCommentResult>;
 
   // --- Sistema de archivos (solo tiene sentido con daemon) -----------------
   browseDirectory(dir?: string): Promise<FsBrowseResult>;

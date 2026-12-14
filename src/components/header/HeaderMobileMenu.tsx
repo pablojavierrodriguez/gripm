@@ -16,7 +16,9 @@ import {
   Sun,
   Moon,
   RotateCcw,
-  Sparkles
+  Sparkles,
+  BookOpen,
+  GitBranch
 } from 'lucide-react';
 import type { Project, RepoHealthReport, UpdateInfo } from '../../types';
 import type { HeaderActiveTab } from '../Header';
@@ -27,6 +29,8 @@ interface HeaderMobileMenuProps {
   onClose: () => void;
   onNewItem: () => void;
   onOpenAudit?: () => void;
+  onOpenProductContext?: () => void;
+  onOpenGithubImport?: () => void;
   auditReport?: RepoHealthReport | null;
   singleProject: boolean;
   onNewProject: () => void;
@@ -54,6 +58,8 @@ export const HeaderMobileMenu: FC<HeaderMobileMenuProps> = ({
   onClose,
   onNewItem,
   onOpenAudit,
+  onOpenProductContext,
+  onOpenGithubImport,
   auditReport,
   singleProject,
   onNewProject,
@@ -115,6 +121,32 @@ export const HeaderMobileMenu: FC<HeaderMobileMenuProps> = ({
               <Plus className="w-4 h-4 text-indigo-500" />
               <span>{t('header.newItem')}</span>
             </button>
+
+            {onOpenProductContext && (
+              <button
+                onClick={() => {
+                  onClose();
+                  onOpenProductContext();
+                }}
+                className="w-full min-h-[44px] flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/[0.05] transition-colors"
+              >
+                <BookOpen className="w-4 h-4 text-indigo-500" />
+                <span>{t('context.title')}</span>
+              </button>
+            )}
+
+            {onOpenGithubImport && (
+              <button
+                onClick={() => {
+                  onClose();
+                  onOpenGithubImport();
+                }}
+                className="w-full min-h-[44px] flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/[0.05] transition-colors"
+              >
+                <GitBranch className="w-4 h-4 text-emerald-500" />
+                <span>{t('github.importTitle')}</span>
+              </button>
+            )}
 
             {onOpenAudit && (
               <button

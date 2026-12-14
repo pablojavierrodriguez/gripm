@@ -123,6 +123,7 @@
       "type": "bug",
       "priority": "p0",
       "status": "review",
+      "claimedBy": "antigravity:agent-csv-fixer",
       "module": "Ingesta CSV",
       "risk": "Falla silenciosa en importación masiva: el archivo se acepta y queda vacío.",
       "fix": "Detección heurística del delimitador observando la primera línea.",
@@ -135,7 +136,12 @@
         {
           "index": 1,
           "text": "Detectar coma, punto y coma y tabulador en la primera línea",
-          "checked": true
+          "checked": true,
+          "check": {
+            "kind": "test",
+            "target": "scripts/test-csv-parser.js",
+            "raw": "test:scripts/test-csv-parser.js"
+          }
         },
         {
           "index": 2,
@@ -149,8 +155,13 @@
         },
         {
           "index": 4,
-          "text": "Validar contra el fixture de exportación de la plataforma anterior",
-          "checked": false
+          "text": "Cumplir touch target mínimo 44x44px en el botón de importación mobile",
+          "checked": false,
+          "check": {
+            "kind": "rule",
+            "target": "UX-004",
+            "raw": "rule:UX-004"
+          }
         }
       ],
       "order": 3,
@@ -166,6 +177,7 @@
       "type": "feature",
       "priority": "p2",
       "status": "ready",
+      "claimedBy": "antigravity:agent-web-push",
       "module": "Notificaciones",
       "sprint": "Sprint 2 - Resiliencia",
       "targetSprint": "Sprint 2 - Resiliencia",

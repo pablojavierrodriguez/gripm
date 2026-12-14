@@ -18,6 +18,7 @@ import { AlertTriangle, Sparkles, Code2, Download } from 'lucide-react';
 import { useTranslation } from './utils/i18n';
 import { filterItems, getAvailableModules } from './utils/filterItems';
 import { useRepoAudit } from './hooks/useRepoAudit';
+import { useProductContext } from './hooks/useProductContext';
 import { useAppState } from './hooks/useAppState';
 import { useProjectMutations } from './hooks/useProjectMutations';
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
@@ -132,6 +133,26 @@ export function App() {
   const isMetricsTabEnabled = isMetricsModuleActive(config) && (config?.enabledTabs?.metrics !== false);
 
   // Keyboard shortcuts
+  const {
+    contextModalOpen,
+    setContextModalOpen,
+    productContext,
+    isContextLoading,
+    isContextScaffolding,
+    contextError,
+    refreshProductContext,
+    handleScaffoldDomain,
+    githubImportModalOpen,
+    setGithubImportModalOpen,
+    githubStatus,
+    isGithubStatusLoading,
+    handleImportGithubIssue,
+  } = useProductContext({
+    projectId: selectedProjectId,
+    onShowToast: showToast,
+    onDataChanged: () => void loadData(true),
+  });
+
   const hasOpenModal = Boolean(
     itemModalOpen ||
     projectModalOpen ||
@@ -139,6 +160,8 @@ export function App() {
     shortcutsModalOpen ||
     commandPaletteOpen ||
     auditModalOpen ||
+    contextModalOpen ||
+    githubImportModalOpen ||
     planGuardOpen
   );
 
@@ -356,6 +379,8 @@ export function App() {
         auditReport={auditReport}
         isAuditLoading={isAuditLoading}
         onOpenAudit={() => setAuditModalOpen(true)}
+        onOpenProductContext={() => setContextModalOpen(true)}
+        onOpenGithubImport={() => setGithubImportModalOpen(true)}
       />
 
       {/* Demo Sandbox Banner */}
@@ -670,6 +695,23 @@ export function App() {
         isAuditImporting={isAuditImporting}
         onRefreshAudit={refreshAuditData}
         onImportTodos={importTodosAction}
+
+        contextModalOpen={contextModalOpen}
+        onCloseContextModal={() => setContextModalOpen(false)}
+        productContext={productContext}
+        isContextLoading={isContextLoading}
+        isContextScaffolding={isContextScaffolding}
+        contextError={contextError}
+        onRefreshProductContext={refreshProductContext}
+        onScaffoldDomain={handleScaffoldDomain}
+        onOpenProductContextFromPalette={() => setContextModalOpen(true)}
+
+        githubImportModalOpen={githubImportModalOpen}
+        onCloseGithubImportModal={() => setGithubImportModalOpen(false)}
+        githubStatus={githubStatus}
+        isGithubStatusLoading={isGithubStatusLoading}
+        onImportGithubIssue={handleImportGithubIssue}
+        onOpenGithubImportFromPalette={() => setGithubImportModalOpen(true)}
       />
 
       {/* Mobile Bottom Navigation */}

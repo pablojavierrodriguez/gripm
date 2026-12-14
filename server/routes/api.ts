@@ -18,6 +18,8 @@ import { resolveProjectIdentity } from '../../scripts/registryConfig.js';
 import { getCachedUpdateInfo, checkForUpdates } from '../../scripts/updateChecker.js';
 import { handleAuditRoutes, clearAuditCache } from './audit.ts';
 import { handleEvidenceRoutes } from './evidence.ts';
+import { handleProductContextRoutes } from './productContext.ts';
+import { handleGithubBridgeRoutes } from './githubBridge.ts';
 import { handleProjectsRoutes, getVisibleProjects } from './projectsRoutes.ts';
 import { handleCyclesRoutes } from './cyclesRoutes.ts';
 
@@ -83,10 +85,24 @@ export async function handleApiRequest(req: any, res: any): Promise<void> {
       if (handled) return;
     }
 
-    // DEV-401: REST API routes for Verifiable Task Evidence
-    if (pathname.startsWith('/api/tasks/')) {
-      const handled = await handleEvidenceRoutes(req, res, pathname, activeProject, registry);
+    // DEV-404: REST API routes for Living Product Context (DOMAIN.md, invariants, ADRs)
+    if (pathname.startsWith('/api/product-context')) {
+      const handled = await handleProductContextRoutes(req, res, pathname, activeProject, registry);
       if (handled) return;
+    }
+
+    // DEV-405: REST API routes for lightweight GitHub bridge
+    if (pathname.startsWith('/api/github')) {
+      const handled = await handleGithubBridgeRoutes(req, res, pathname, activeProject, registry);
+      if (handled) return;
+    }
+
+    // DEV-401 / DEV-405: REST API routes for Verifiable Task Evidence & PR Evidence Summary
+    if (pathname.startsWith('/api/tasks/')) {
+      const handledEvidence = await handleEvidenceRoutes(req, res, pathname, activeProject, registry);
+      if (handledEvidence) return;
+      const handledGithub = await handleGithubBridgeRoutes(req, res, pathname, activeProject, registry);
+      if (handledGithub) return;
     }
 
     // GET /api/settings (DEV-006)

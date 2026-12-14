@@ -522,5 +522,88 @@ export const CANONICAL_TOOLS: McpToolDefinition[] = [
         visibility: ['app']
       }
     }
+  },
+  {
+    name: 'gripm_get_product_context',
+    description: 'Reads living product context from the repository (DOMAIN.md glossary, .agents/rules/*.md business invariants, and docs/adr/*.md ADRs) so AI agents align with domain vocabulary and invariants before editing code.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        section: {
+          type: 'string',
+          enum: ['all', 'domain', 'invariants', 'adrs'],
+          description: 'Optional filter for which context section to return (default: all).'
+        },
+        query: {
+          type: 'string',
+          description: 'Optional case-insensitive keyword filter across titles, paths, headings, and content.'
+        },
+        includeContent: {
+          type: 'boolean',
+          description: 'Include full Markdown content (default: true). Set false for compact metadata summaries.'
+        },
+        repoPath: REPO_PATH_PROP,
+        projectId: { type: 'string', description: 'Optional Project ID.' }
+      }
+    }
+  },
+  {
+    name: 'gripm_import_github_issue',
+    description: 'Imports a GitHub Issue as an independent local draft task (100% local-first, zero bidirectional state sync). Uses local gh CLI first, falling back to GITHUB_TOKEN.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        issueRef: {
+          type: 'string',
+          description: 'GitHub Issue URL (https://github.com/owner/repo/issues/123), owner/repo#123, or #123.'
+        },
+        repo: {
+          type: 'string',
+          description: 'Optional owner/repo fallback when passing only #number.'
+        },
+        priority: {
+          type: 'string',
+          enum: ['low', 'medium', 'high'],
+          description: 'Optional initial task priority.'
+        },
+        repoPath: REPO_PATH_PROP,
+        projectId: { type: 'string', description: 'Optional Project ID.' }
+      },
+      required: ['issueRef']
+    }
+  },
+  {
+    name: 'gripm_format_pr_evidence',
+    description: 'Formats a verifiable Markdown PR evidence summary (ACs, cached gates, diff snapshot, claimed_by) for a task. Works 100% offline.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        taskId: { type: 'string', description: 'Task ID or code (e.g. DEV-405).' },
+        repoPath: REPO_PATH_PROP,
+        projectId: { type: 'string', description: 'Optional Project ID.' }
+      },
+      required: ['taskId']
+    }
+  },
+  {
+    name: 'gripm_publish_pr_evidence',
+    description: 'Publishes a task verification evidence summary as a comment on a GitHub Pull Request using local gh CLI or GITHUB_TOKEN.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        taskId: { type: 'string', description: 'Task ID or code (e.g. DEV-405).' },
+        prRef: {
+          type: 'string',
+          description: 'GitHub PR URL (https://github.com/owner/repo/pull/42), owner/repo#42, or #42.'
+        },
+        repo: {
+          type: 'string',
+          description: 'Optional owner/repo fallback when passing only #number.'
+        },
+        repoPath: REPO_PATH_PROP,
+        projectId: { type: 'string', description: 'Optional Project ID.' }
+      },
+      required: ['taskId', 'prRef']
+    }
   }
 ];

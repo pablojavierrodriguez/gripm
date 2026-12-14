@@ -25,6 +25,14 @@ import {
   isMcpEvidenceTool
 } from './mcpEvidenceHandlers.ts';
 import {
+  handleMcpContextToolCall,
+  isMcpContextTool
+} from './mcpContextHandlers.ts';
+import {
+  handleMcpGithubToolCall,
+  isMcpGithubTool
+} from './mcpGithubHandlers.ts';
+import {
   McpRoot,
   ProjectMeta,
   RegistryData,
@@ -180,6 +188,14 @@ async function handleToolCall(rawName: string, args: any): Promise<any> {
 
   if (isMcpEvidenceTool(name)) {
     return handleMcpEvidenceToolCall(name, args, registry);
+  }
+
+  if (isMcpContextTool(name)) {
+    return handleMcpContextToolCall(name, args, registry);
+  }
+
+  if (isMcpGithubTool(name)) {
+    return handleMcpGithubToolCall(name, args, registry);
   }
 
   if (name === 'gripm_list_projects') {

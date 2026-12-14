@@ -18,6 +18,8 @@ import {
   Calendar,
   BarChart2,
   SearchX,
+  BookOpen,
+  GitBranch,
 } from 'lucide-react';
 import { useTranslation } from '../utils/i18n';
 import { useFocusTrap } from '../hooks/useFocusTrap';
@@ -64,6 +66,8 @@ export interface CommandPaletteModalProps {
   onToggleTheme: () => void;
   onResyncDocs: () => void;
   onOpenShortcuts: () => void;
+  onOpenProductContext?: () => void;
+  onOpenGithubImport?: () => void;
   language: string;
   onToggleLanguage: () => void;
 }
@@ -84,6 +88,8 @@ export const CommandPaletteModal: FC<CommandPaletteModalProps> = ({
   onToggleTheme,
   onResyncDocs,
   onOpenShortcuts,
+  onOpenProductContext,
+  onOpenGithubImport,
   language,
   onToggleLanguage,
 }) => {
@@ -224,6 +230,32 @@ export const CommandPaletteModal: FC<CommandPaletteModalProps> = ({
       keywords: ['shortcuts', 'atajos', 'teclado', 'keyboard', 'help', 'ayuda'],
       onSelect: () => onOpenShortcuts(),
     });
+
+    if (onOpenProductContext) {
+      list.push({
+        id: 'action-product-context',
+        type: 'command',
+        category: 'navigation',
+        title: t('context.title'),
+        subtitle: t('context.subtitle'),
+        icon: BookOpen,
+        keywords: ['domain', 'adr', 'invariants', 'rules', 'context', 'contexto', 'glosario'],
+        onSelect: () => onOpenProductContext(),
+      });
+    }
+
+    if (onOpenGithubImport) {
+      list.push({
+        id: 'action-import-github-issue',
+        type: 'command',
+        category: 'tasks',
+        title: t('github.importTitle'),
+        subtitle: t('github.importSubtitle'),
+        icon: GitBranch,
+        keywords: ['github', 'issue', 'import', 'importar', 'pr'],
+        onSelect: () => onOpenGithubImport(),
+      });
+    }
 
     // Category: Tasks - Create action
     list.push({

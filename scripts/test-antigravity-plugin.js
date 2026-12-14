@@ -153,7 +153,7 @@ await new Promise((resolve, reject) => {
           const vis = t?._meta?.ui?.visibility;
           return !Array.isArray(vis) || vis.includes('model');
         });
-        assert.equal(modelTools.length, 17, `Expected 17 model-visible gripm_* tools (16 + gripm_run_ac_check), got ${modelTools.length}`);
+        assert.equal(modelTools.length, 21, `Expected 21 model-visible gripm_* tools (17 + Phase 3 context & GitHub tools), got ${modelTools.length}`);
         const tasksText = responses.get(3).result?.content?.[0]?.text || '';
         assert.ok(tasksText.includes('PLG-001'), `Expected PLG-001 in gripm_list_tasks output, got: ${tasksText}`);
         child.kill();

@@ -37,7 +37,7 @@ const { httpAdapter } = await import('../src/data/httpAdapter.ts');
 const { STORAGE_KEYS } = await import('../src/utils/storage.ts');
 
 let stepIndex = 0;
-const TOTAL_STEPS = 12;
+const TOTAL_STEPS = 13;
 const ok = (msg) => {
   stepIndex++;
   console.log(`✅ [${stepIndex}/${TOTAL_STEPS}] ${msg}`);
@@ -504,6 +504,37 @@ try {
   assert(!isNaN(Date.parse(demoData.lastUpdated)), 'AC #12: lastUpdated debe ser fecha ISO válida');
 
   ok('AC #12: src/data/demo-backlog.json cumple esquema, cubre las 5 columnas, sprints y ACs');
+
+  // -------------------------------------------------------------------------
+  // AC #13 (DEV-406): Flujo interactivo Agente -> Evidencia -> Aprobación -> Release + Contexto
+  // -------------------------------------------------------------------------
+  resetSandbox();
+  const demo3Evidence = await sandboxAdapter.fetchTaskEvidence('DEMO-003');
+  assert(demo3Evidence.claimedBy === 'antigravity:agent-csv-fixer', 'AC #13: DEMO-003 debe mostrar claimedBy de agente');
+  assert(demo3Evidence.git.available === true && demo3Evidence.git.totalFiles >= 2, 'AC #13: DEMO-003 debe incluir diff simulado');
+  assert(demo3Evidence.gates['gate-qa']?.status === 'pass', 'AC #13: gate-qa de DEMO-003 debe estar pass');
+  assert(demo3Evidence.gates['audit-ux']?.status === 'fail', 'AC #13: audit-ux de DEMO-003 debe reportar hallazgo mobile');
+
+  const rerunUx = await sandboxAdapter.runTaskEvidenceGate('DEMO-003', { gate: 'audit-ux' });
+  assert(rerunUx.run.status === 'pass', 'AC #13: re-ejecutar audit-ux en sandbox debe actualizar estado a pass');
+
+  const acRun = await sandboxAdapter.runAcCheck('DEMO-003', 4, { autoCheck: true });
+  assert(acRun.data.run.status === 'pass' && acRun.data.acChecked === true, 'AC #13: runAcCheck interactivo en sandbox debe pasar y tildar AC');
+
+  const ctx = await sandboxAdapter.fetchProductContext();
+  assert(Boolean(ctx.domain) && ctx.invariants.length >= 1 && ctx.adrs.length >= 2, 'AC #13: sandbox debe exponer DOMAIN.md, invariantes y ADRs');
+
+  const prSummary = await sandboxAdapter.fetchPrEvidenceSummary('DEMO-003');
+  assert(prSummary.markdown.includes('Gripm Verification Evidence - DEMO-003'), 'AC #13: sandbox debe generar resumen Markdown para PR');
+
+  const approved = await sandboxAdapter.reviewTask('DEMO-003', { decision: 'approve', comment: 'UX-004 fixed and verified' });
+  assert(approved.task.status === 'ready', 'AC #13: aprobar DEMO-003 debe promoverla a ready');
+
+  resetSandbox();
+  const afterResetEvidence = await sandboxAdapter.fetchTaskEvidence('DEMO-003');
+  assert(afterResetEvidence.gates['audit-ux']?.status === 'fail', 'AC #13: resetSandbox() debe restaurar el fixture original de evidencia');
+
+  ok('AC #13: sandbox interactivo completo (Agente -> Evidencia -> Contexto -> PR Markdown -> Aprobación)');
 
   console.log(`\n🎉 Todas las verificaciones (${TOTAL_STEPS}/${TOTAL_STEPS}) pasaron exitosamente.`);
   process.exit(0);

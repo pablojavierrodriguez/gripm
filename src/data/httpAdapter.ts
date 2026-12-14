@@ -537,6 +537,91 @@ export const httpAdapter: GripmApi = {
     }
     return res.json();
   },
+
+  // --- Contexto vivo de producto (DEV-404) ---------------------------------
+  async fetchProductContext(projectId?: string) {
+    const query = projectId && projectId !== 'all' ? `?projectId=${encodeURIComponent(projectId)}` : '';
+    const res = await fetch(`${API_BASE}/product-context${query}`);
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      throw new Error(data.error || `Error fetching product context: ${res.statusText}`);
+    }
+    const json = await res.json();
+    return json.data;
+  },
+
+  async scaffoldDomainMd(projectId?: string, projectName?: string) {
+    const res = await fetch(`${API_BASE}/product-context/scaffold-domain`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        ...(projectId && projectId !== 'all' ? { projectId } : {}),
+        ...(projectName ? { projectName } : {})
+      }),
+    });
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      throw new Error(data.error || `Error creating DOMAIN.md: ${res.statusText}`);
+    }
+    return res.json();
+  },
+
+  // --- Puente liviano con GitHub (DEV-405) ---------------------------------
+  async fetchGithubBridgeStatus(projectId?: string) {
+    const query = projectId && projectId !== 'all' ? `?projectId=${encodeURIComponent(projectId)}` : '';
+    const res = await fetch(`${API_BASE}/github/status${query}`);
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      throw new Error(data.error || `Error fetching GitHub bridge status: ${res.statusText}`);
+    }
+    const json = await res.json();
+    return json.data;
+  },
+
+  async importGithubIssue(issueRef: string, options = {}) {
+    const res = await fetch(`${API_BASE}/github/import-issue`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        issueRef,
+        ...(options.projectId && options.projectId !== 'all' ? { projectId: options.projectId } : {}),
+        ...(options.priority ? { priority: options.priority } : {}),
+        ...(options.repo ? { repo: options.repo } : {})
+      }),
+    });
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      throw new Error(data.error || `Error importing GitHub issue: ${res.statusText}`);
+    }
+    return res.json();
+  },
+
+  async fetchPrEvidenceSummary(taskId: string, projectId?: string) {
+    const query = projectId && projectId !== 'all' ? `?projectId=${encodeURIComponent(projectId)}` : '';
+    const res = await fetch(`${API_BASE}/tasks/${encodeURIComponent(taskId)}/pr-summary${query}`);
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      throw new Error(data.error || `Error building PR evidence summary: ${res.statusText}`);
+    }
+    const json = await res.json();
+    return json.data;
+  },
+
+  async publishPrEvidenceComment(taskId: string, prRef: string, projectId?: string) {
+    const res = await fetch(`${API_BASE}/tasks/${encodeURIComponent(taskId)}/pr-comment`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        prRef,
+        ...(projectId && projectId !== 'all' ? { projectId } : {})
+      }),
+    });
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      throw new Error(data.error || `Error publishing PR evidence comment: ${res.statusText}`);
+    }
+    return res.json();
+  },
 };
 
 export type { BoardEvent };

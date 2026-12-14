@@ -23,7 +23,9 @@ import {
   Calendar,
   BarChart2,
   MoreHorizontal,
-  ShieldCheck
+  ShieldCheck,
+  BookOpen,
+  GitBranch
 } from 'lucide-react';
 import type { Project, GripmConfig, ActiveTab, UpdateInfo, RepoHealthReport } from '../types';
 import { isSprintModuleActive, isReleaseModuleActive, isTimelineModuleActive, isMetricsModuleActive } from '../types';
@@ -64,6 +66,8 @@ interface HeaderProps {
   auditReport?: RepoHealthReport | null;
   isAuditLoading?: boolean;
   onOpenAudit?: () => void;
+  onOpenProductContext?: () => void;
+  onOpenGithubImport?: () => void;
 }
 
 export const Header: FC<HeaderProps> = ({
@@ -95,6 +99,8 @@ export const Header: FC<HeaderProps> = ({
   auditReport,
   isAuditLoading = false,
   onOpenAudit,
+  onOpenProductContext,
+  onOpenGithubImport,
 }) => {
   const [projectMenuOpen, setProjectMenuOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -619,6 +625,32 @@ export const Header: FC<HeaderProps> = ({
               )}
             </div>
 
+            {/* Product Context Button (DEV-404) */}
+            {onOpenProductContext && (
+              <button
+                type="button"
+                onClick={onOpenProductContext}
+                title={t('context.title')}
+                aria-label={t('context.title')}
+                className="hidden sm:flex relative p-1.5 rounded-lg border text-xs font-medium transition-all duration-200 transform active:scale-90 bg-slate-100 hover:bg-slate-200 dark:bg-white/[0.04] dark:hover:bg-white/[0.09] border-slate-200 dark:border-white/[0.08] text-slate-600 dark:text-slate-300 hover:text-indigo-500 dark:hover:text-indigo-400"
+              >
+                <BookOpen className="w-3.5 h-3.5" />
+              </button>
+            )}
+
+            {/* Import GitHub Issue Button (DEV-405) */}
+            {onOpenGithubImport && (
+              <button
+                type="button"
+                onClick={onOpenGithubImport}
+                title={t('github.importTitle')}
+                aria-label={t('github.importTitle')}
+                className="hidden xl:flex relative p-1.5 rounded-lg border text-xs font-medium transition-all duration-200 transform active:scale-90 bg-slate-100 hover:bg-slate-200 dark:bg-white/[0.04] dark:hover:bg-white/[0.09] border-slate-200 dark:border-white/[0.08] text-slate-600 dark:text-slate-300 hover:text-indigo-500 dark:hover:text-indigo-400"
+              >
+                <GitBranch className="w-3.5 h-3.5" />
+              </button>
+            )}
+
             {/* Settings Button */}
             <button
               onClick={() => onSelectTab(activeTab === 'settings' ? (config?.defaultView || 'kanban') : 'settings')}
@@ -698,6 +730,8 @@ export const Header: FC<HeaderProps> = ({
         onClose={() => setMobileMenuOpen(false)}
         onNewItem={onNewItem}
         onOpenAudit={onOpenAudit}
+        onOpenProductContext={onOpenProductContext}
+        onOpenGithubImport={onOpenGithubImport}
         auditReport={auditReport}
         singleProject={singleProject}
         onNewProject={onNewProject}

@@ -38,8 +38,8 @@ var init_cli_router = __esm({
 });
 
 // scripts/mcp-server.ts
-import fs20 from "node:fs";
-import path22 from "node:path";
+import fs21 from "node:fs";
+import path25 from "node:path";
 import readline from "node:readline";
 import { fileURLToPath as fileURLToPath4 } from "node:url";
 
@@ -5246,6 +5246,89 @@ var CANONICAL_TOOLS = [
         visibility: ["app"]
       }
     }
+  },
+  {
+    name: "gripm_get_product_context",
+    description: "Reads living product context from the repository (DOMAIN.md glossary, .agents/rules/*.md business invariants, and docs/adr/*.md ADRs) so AI agents align with domain vocabulary and invariants before editing code.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        section: {
+          type: "string",
+          enum: ["all", "domain", "invariants", "adrs"],
+          description: "Optional filter for which context section to return (default: all)."
+        },
+        query: {
+          type: "string",
+          description: "Optional case-insensitive keyword filter across titles, paths, headings, and content."
+        },
+        includeContent: {
+          type: "boolean",
+          description: "Include full Markdown content (default: true). Set false for compact metadata summaries."
+        },
+        repoPath: REPO_PATH_PROP,
+        projectId: { type: "string", description: "Optional Project ID." }
+      }
+    }
+  },
+  {
+    name: "gripm_import_github_issue",
+    description: "Imports a GitHub Issue as an independent local draft task (100% local-first, zero bidirectional state sync). Uses local gh CLI first, falling back to GITHUB_TOKEN.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        issueRef: {
+          type: "string",
+          description: "GitHub Issue URL (https://github.com/owner/repo/issues/123), owner/repo#123, or #123."
+        },
+        repo: {
+          type: "string",
+          description: "Optional owner/repo fallback when passing only #number."
+        },
+        priority: {
+          type: "string",
+          enum: ["low", "medium", "high"],
+          description: "Optional initial task priority."
+        },
+        repoPath: REPO_PATH_PROP,
+        projectId: { type: "string", description: "Optional Project ID." }
+      },
+      required: ["issueRef"]
+    }
+  },
+  {
+    name: "gripm_format_pr_evidence",
+    description: "Formats a verifiable Markdown PR evidence summary (ACs, cached gates, diff snapshot, claimed_by) for a task. Works 100% offline.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        taskId: { type: "string", description: "Task ID or code (e.g. DEV-405)." },
+        repoPath: REPO_PATH_PROP,
+        projectId: { type: "string", description: "Optional Project ID." }
+      },
+      required: ["taskId"]
+    }
+  },
+  {
+    name: "gripm_publish_pr_evidence",
+    description: "Publishes a task verification evidence summary as a comment on a GitHub Pull Request using local gh CLI or GITHUB_TOKEN.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        taskId: { type: "string", description: "Task ID or code (e.g. DEV-405)." },
+        prRef: {
+          type: "string",
+          description: "GitHub PR URL (https://github.com/owner/repo/pull/42), owner/repo#42, or #42."
+        },
+        repo: {
+          type: "string",
+          description: "Optional owner/repo fallback when passing only #number."
+        },
+        repoPath: REPO_PATH_PROP,
+        projectId: { type: "string", description: "Optional Project ID." }
+      },
+      required: ["taskId", "prRef"]
+    }
   }
 ];
 
@@ -6932,13 +7015,648 @@ async function handleMcpEvidenceToolCall(name, args, registry) {
   throw new Error(`Unknown evidence tool: ${name}`);
 }
 
+// scripts/mcpContextHandlers.ts
+import path23 from "node:path";
+
+// server/services/productContextService.ts
+import fs20 from "node:fs";
+import path22 from "node:path";
+var MAX_DOC_BYTES = 128 * 1024;
+var IGNORED_ADR_BASENAMES = /* @__PURE__ */ new Set(["readme.md", "0000-plantilla.md", "0000-template.md", "template.md"]);
+var ProductContextError = class extends Error {
+  statusCode;
+  constructor(message, statusCode = 400) {
+    super(message);
+    this.name = "ProductContextError";
+    this.statusCode = statusCode;
+  }
+};
+function assertContainedPath(repoRoot, targetPath) {
+  const resolvedRoot = path22.resolve(repoRoot);
+  const resolvedTarget = path22.resolve(targetPath);
+  const rel = path22.relative(resolvedRoot, resolvedTarget);
+  if (rel.startsWith("..") || path22.isAbsolute(rel)) {
+    throw new ProductContextError("Resolved product context path escapes repository root.", 400);
+  }
+  return resolvedTarget;
+}
+function isSafeContainedFile(repoRoot, targetPath) {
+  try {
+    const resolvedRoot = fs20.realpathSync(path22.resolve(repoRoot));
+    const resolvedTarget = fs20.realpathSync(path22.resolve(targetPath));
+    const rel = path22.relative(resolvedRoot, resolvedTarget);
+    if (rel.startsWith("..") || path22.isAbsolute(rel)) return false;
+    const stat = fs20.statSync(resolvedTarget);
+    return stat.isFile();
+  } catch {
+    return false;
+  }
+}
+function extractTitle(content, fallbackName) {
+  const lines = content.split(/\r?\n/);
+  for (const line of lines) {
+    const match = /^#\s+(.+?)\s*$/.exec(line.trim());
+    if (match) return match[1].trim();
+  }
+  return fallbackName.replace(/\.md$/i, "");
+}
+function extractHeadings(content) {
+  const headings = [];
+  const lines = content.split(/\r?\n/);
+  let inCodeBlock = false;
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (trimmed.startsWith("```")) {
+      inCodeBlock = !inCodeBlock;
+      continue;
+    }
+    if (inCodeBlock) continue;
+    const match = /^#{2,3}\s+(.+?)\s*$/.exec(trimmed);
+    if (match) {
+      headings.push(match[1].trim());
+      if (headings.length >= 24) break;
+    }
+  }
+  return headings;
+}
+function extractSummary(content) {
+  const lines = content.split(/\r?\n/);
+  let inFrontmatter = false;
+  let inCodeBlock = false;
+  const paragraphLines = [];
+  for (let i = 0; i < lines.length; i++) {
+    const trimmed = lines[i].trim();
+    if (i === 0 && trimmed === "---") {
+      inFrontmatter = true;
+      continue;
+    }
+    if (inFrontmatter) {
+      if (trimmed === "---") inFrontmatter = false;
+      continue;
+    }
+    if (trimmed.startsWith("```")) {
+      inCodeBlock = !inCodeBlock;
+      continue;
+    }
+    if (inCodeBlock) continue;
+    if (!trimmed) {
+      if (paragraphLines.length > 0) break;
+      continue;
+    }
+    if (trimmed.startsWith("#") || trimmed.startsWith("---") || trimmed.startsWith("|") || trimmed.startsWith("<!--")) {
+      if (paragraphLines.length > 0) break;
+      continue;
+    }
+    paragraphLines.push(trimmed.replace(/^>\s*/, ""));
+    if (paragraphLines.join(" ").length >= 220) break;
+  }
+  const summary = paragraphLines.join(" ").trim();
+  return summary.length > 240 ? `${summary.slice(0, 237)}...` : summary;
+}
+function extractAdrStatus(content) {
+  const match = /^\s*(?:\*\*)?(?:status|estado)(?:\*\*)?\s*:\s*(?:\*\*)?([^\r\n*]+?)(?:\*\*)?\s*$/im.exec(content);
+  if (match) return match[1].trim();
+  const headingMatch = /^##\s+(?:Status|Estado)\s*$\r?\n+([^\r\n#]+)/im.exec(content);
+  if (headingMatch) return headingMatch[1].trim();
+  return void 0;
+}
+function readContextDoc(repoRoot, absPath, kind, includeContent) {
+  if (!isSafeContainedFile(repoRoot, absPath)) return null;
+  const stat = fs20.statSync(absPath);
+  const rawBuffer = fs20.readFileSync(absPath);
+  const truncated = rawBuffer.byteLength > MAX_DOC_BYTES;
+  const content = (truncated ? rawBuffer.subarray(0, MAX_DOC_BYTES) : rawBuffer).toString("utf8");
+  const relativePath = path22.relative(path22.resolve(repoRoot), path22.resolve(absPath)).replace(/\\/g, "/");
+  const baseName = path22.basename(absPath);
+  const lineCount = content.length === 0 ? 0 : content.split(/\r?\n/).length;
+  return {
+    id: `${kind}:${relativePath}`,
+    kind,
+    title: extractTitle(content, baseName),
+    relativePath,
+    summary: extractSummary(content),
+    headings: extractHeadings(content),
+    ...kind === "adr" ? { status: extractAdrStatus(content) } : {},
+    lineCount,
+    updatedAt: stat.mtime.toISOString(),
+    truncated,
+    ...includeContent ? { content } : {}
+  };
+}
+function listMarkdownFiles(repoRoot, relativeDir, ignoreSet) {
+  const dirPath = assertContainedPath(repoRoot, path22.join(repoRoot, relativeDir));
+  if (!fs20.existsSync(dirPath)) return [];
+  try {
+    if (!fs20.statSync(dirPath).isDirectory()) return [];
+    const entries = fs20.readdirSync(dirPath, { withFileTypes: true });
+    return entries.filter((entry) => {
+      if (!entry.isFile() && !entry.isSymbolicLink()) return false;
+      if (!entry.name.toLowerCase().endsWith(".md")) return false;
+      if (ignoreSet && ignoreSet.has(entry.name.toLowerCase())) return false;
+      return true;
+    }).map((entry) => path22.join(dirPath, entry.name)).sort((a, b) => path22.basename(a).localeCompare(path22.basename(b)));
+  } catch {
+    return [];
+  }
+}
+function matchesQuery(doc, normalizedQuery) {
+  if (!normalizedQuery) return true;
+  if (doc.title.toLowerCase().includes(normalizedQuery)) return true;
+  if (doc.relativePath.toLowerCase().includes(normalizedQuery)) return true;
+  if (doc.summary.toLowerCase().includes(normalizedQuery)) return true;
+  if (doc.headings.some((h) => h.toLowerCase().includes(normalizedQuery))) return true;
+  if (doc.content && doc.content.toLowerCase().includes(normalizedQuery)) return true;
+  return false;
+}
+function getProductContext(repoPath, options = {}) {
+  const resolvedRoot = path22.resolve(repoPath);
+  const section = options.section || "all";
+  const includeContent = options.includeContent !== false;
+  const normalizedQuery = (options.query || "").trim().toLowerCase();
+  const projectName = (options.projectName || path22.basename(resolvedRoot) || "Project").trim();
+  let domainDoc = null;
+  if (section === "all" || section === "domain") {
+    const domainCandidates = [
+      path22.join(resolvedRoot, "DOMAIN.md"),
+      path22.join(resolvedRoot, "docs", "DOMAIN.md")
+    ];
+    for (const candidate of domainCandidates) {
+      if (fs20.existsSync(candidate)) {
+        const parsed = readContextDoc(resolvedRoot, candidate, "domain", includeContent);
+        if (parsed && matchesQuery(parsed, normalizedQuery)) {
+          domainDoc = parsed;
+        }
+        break;
+      }
+    }
+  }
+  const invariants = [];
+  if (section === "all" || section === "invariants") {
+    const invariantCandidates = [
+      path22.join(resolvedRoot, "INVARIANTS.md"),
+      path22.join(resolvedRoot, "docs", "INVARIANTS.md"),
+      ...listMarkdownFiles(resolvedRoot, path22.join(".agents", "rules"))
+    ];
+    const seen = /* @__PURE__ */ new Set();
+    for (const filePath of invariantCandidates) {
+      if (!fs20.existsSync(filePath)) continue;
+      const key = path22.resolve(filePath);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const doc = readContextDoc(resolvedRoot, filePath, "invariant", includeContent);
+      if (doc && matchesQuery(doc, normalizedQuery)) {
+        invariants.push(doc);
+      }
+    }
+  }
+  const adrs = [];
+  if (section === "all" || section === "adrs") {
+    const adrCandidates = [
+      ...listMarkdownFiles(resolvedRoot, path22.join("docs", "adr"), IGNORED_ADR_BASENAMES),
+      ...listMarkdownFiles(resolvedRoot, path22.join("backlog", "decisions"), IGNORED_ADR_BASENAMES)
+    ];
+    const seen = /* @__PURE__ */ new Set();
+    for (const filePath of adrCandidates) {
+      const key = path22.resolve(filePath);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const doc = readContextDoc(resolvedRoot, filePath, "adr", includeContent);
+      if (doc && matchesQuery(doc, normalizedQuery)) {
+        adrs.push(doc);
+      }
+    }
+  }
+  const total = (domainDoc ? 1 : 0) + invariants.length + adrs.length;
+  return {
+    repoPath: resolvedRoot,
+    projectName,
+    domain: domainDoc,
+    invariants,
+    adrs,
+    counts: {
+      hasDomain: Boolean(domainDoc),
+      invariants: invariants.length,
+      adrs: adrs.length,
+      total
+    },
+    collectedAt: (/* @__PURE__ */ new Date()).toISOString()
+  };
+}
+
+// scripts/mcpContextHandlers.ts
+var MCP_CONTEXT_TOOL_NAMES = /* @__PURE__ */ new Set([
+  "gripm_get_product_context"
+]);
+function isMcpContextTool(name) {
+  return MCP_CONTEXT_TOOL_NAMES.has(name);
+}
+async function handleMcpContextToolCall(name, args, registry) {
+  if (name === "gripm_get_product_context") {
+    const targetProject = resolveTargetProject(registry, args);
+    const repoPath = args?.repoPath ? path23.resolve(args.repoPath) : targetProject?.repoPath ? path23.resolve(targetProject.repoPath) : path23.resolve(process.cwd());
+    const section = args?.section === "domain" || args?.section === "invariants" || args?.section === "adrs" ? args.section : "all";
+    const query = typeof args?.query === "string" ? args.query : void 0;
+    const includeContent = args?.includeContent !== false;
+    return getProductContext(repoPath, {
+      section,
+      query,
+      includeContent,
+      projectName: targetProject?.name
+    });
+  }
+  throw new Error(`Unknown context tool: ${name}`);
+}
+
+// server/services/githubBridgeService.ts
+import path24 from "node:path";
+import { execFileSync as execFileSync2 } from "node:child_process";
+var OWNER_REPO_SEGMENT_RE = /^[A-Za-z0-9_.-]{1,100}$/;
+var FULL_ISSUE_URL_RE = /^https?:\/\/github\.com\/([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)\/issues\/(\d+)(?:[/?#].*)?$/i;
+var FULL_PR_URL_RE = /^https?:\/\/github\.com\/([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)\/pull\/(\d+)(?:[/?#].*)?$/i;
+var SHORT_REF_RE = /^([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)#(\d+)$/;
+var NUMBER_ONLY_RE = /^#?(\d+)$/;
+var CLI_TIMEOUT_MS = 1e4;
+var GithubBridgeError = class extends Error {
+  statusCode;
+  constructor(message, statusCode = 400) {
+    super(message);
+    this.name = "GithubBridgeError";
+    this.statusCode = statusCode;
+  }
+};
+function defaultExecFile(cmd, args, opts) {
+  return execFileSync2(cmd, args, {
+    cwd: opts.cwd,
+    encoding: "utf8",
+    timeout: opts.timeout ?? CLI_TIMEOUT_MS,
+    stdio: ["ignore", "pipe", "pipe"]
+  });
+}
+function assertValidOwnerRepo(owner, repo) {
+  if (!OWNER_REPO_SEGMENT_RE.test(owner) || !OWNER_REPO_SEGMENT_RE.test(repo)) {
+    throw new GithubBridgeError(`Invalid GitHub repository slug '${owner}/${repo}'.`, 400);
+  }
+  return { owner, repo };
+}
+function parsePositiveInt(raw, label) {
+  const num = Number.parseInt(raw, 10);
+  if (!Number.isInteger(num) || num <= 0) {
+    throw new GithubBridgeError(`Invalid GitHub ${label} number '${raw}'.`, 400);
+  }
+  return num;
+}
+function detectGithubRepoFromGit(repoPath, deps) {
+  const run = deps?.execFile || defaultExecFile;
+  try {
+    const remoteUrl = run("git", ["remote", "get-url", "origin"], { cwd: repoPath, timeout: 3e3 }).trim();
+    const httpsMatch = /^https?:\/\/(?:[^@]+@)?github\.com\/([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+?)(?:\.git)?\/?$/i.exec(remoteUrl);
+    if (httpsMatch) return `${httpsMatch[1]}/${httpsMatch[2]}`;
+    const sshMatch = /^git@github\.com:([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+?)(?:\.git)?$/i.exec(remoteUrl);
+    if (sshMatch) return `${sshMatch[1]}/${sshMatch[2]}`;
+    return null;
+  } catch {
+    return null;
+  }
+}
+function parseGithubRef(input, kind, fallbackRepo) {
+  const trimmed = typeof input === "string" ? input.trim() : "";
+  if (!trimmed) {
+    throw new GithubBridgeError(`GitHub ${kind} reference is required.`, 400);
+  }
+  const urlRe = kind === "issue" ? FULL_ISSUE_URL_RE : FULL_PR_URL_RE;
+  const urlMatch = urlRe.exec(trimmed);
+  if (urlMatch) {
+    const { owner, repo } = assertValidOwnerRepo(urlMatch[1], urlMatch[2]);
+    const number = parsePositiveInt(urlMatch[3], kind);
+    return { owner, repo, number, repoSlug: `${owner}/${repo}` };
+  }
+  const shortMatch = SHORT_REF_RE.exec(trimmed);
+  if (shortMatch) {
+    const { owner, repo } = assertValidOwnerRepo(shortMatch[1], shortMatch[2]);
+    const number = parsePositiveInt(shortMatch[3], kind);
+    return { owner, repo, number, repoSlug: `${owner}/${repo}` };
+  }
+  const numMatch = NUMBER_ONLY_RE.exec(trimmed);
+  if (numMatch) {
+    if (!fallbackRepo || !fallbackRepo.includes("/")) {
+      throw new GithubBridgeError(
+        `Numeric ${kind} reference '#${numMatch[1]}' requires a GitHub repository (owner/repo) or a git 'origin' remote pointing to github.com.`,
+        400
+      );
+    }
+    const [rawOwner, rawRepo] = fallbackRepo.split("/");
+    const { owner, repo } = assertValidOwnerRepo(rawOwner, rawRepo);
+    const number = parsePositiveInt(numMatch[1], kind);
+    return { owner, repo, number, repoSlug: `${owner}/${repo}` };
+  }
+  throw new GithubBridgeError(
+    `Unsupported GitHub ${kind} reference '${trimmed}'. Use a GitHub URL, 'owner/repo#123', or '#123'.`,
+    400
+  );
+}
+function detectGithubTransport(repoPath, deps) {
+  const run = deps?.execFile || defaultExecFile;
+  const env = deps?.env || process.env;
+  const detectedRepo = detectGithubRepoFromGit(repoPath, deps);
+  let ghAvailable = false;
+  let ghAuthenticated = false;
+  try {
+    run("gh", ["--version"], { cwd: repoPath, timeout: 3e3 });
+    ghAvailable = true;
+    try {
+      run("gh", ["auth", "status"], { cwd: repoPath, timeout: 4e3 });
+      ghAuthenticated = true;
+    } catch {
+      ghAuthenticated = false;
+    }
+  } catch {
+    ghAvailable = false;
+  }
+  const hasEnvToken = Boolean(env.GITHUB_TOKEN && env.GITHUB_TOKEN.trim().length > 0);
+  let transport = "offline";
+  if (ghAuthenticated) {
+    transport = "gh";
+  } else if (hasEnvToken) {
+    transport = "token";
+  }
+  return {
+    transport,
+    canImport: transport !== "offline",
+    canPublish: transport !== "offline",
+    ghAvailable,
+    ghAuthenticated,
+    hasEnvToken,
+    detectedRepo
+  };
+}
+function formatGateStatusLabel(status) {
+  if (status === "pass") return "PASS";
+  if (status === "fail") return "FAIL";
+  if (status === "error") return "ERROR";
+  if (status === "unavailable") return "UNAVAILABLE";
+  return "NOT RUN";
+}
+function buildPrEvidenceMarkdown(task, evidence) {
+  const taskCode = task?.code || task?.id || evidence.taskId;
+  const title = task?.title || taskCode;
+  const status = task?.status || "unknown";
+  const claimedBy = evidence.claimedBy || task?.claimedBy || "unassigned";
+  const branch = evidence.git?.branch || "n/a";
+  const lines = [
+    `## Gripm Verification Evidence - ${taskCode}`,
+    "",
+    `**Task:** ${title}`,
+    `**Status:** \`${status}\` | **Agent / Owner:** \`${claimedBy}\` | **Branch:** \`${branch}\``,
+    ""
+  ];
+  const acList = Array.isArray(task?.acceptanceCriteriaList) ? task.acceptanceCriteriaList : [];
+  if (acList.length > 0) {
+    const passedCount = acList.filter((c4) => c4.checked).length;
+    lines.push(`### Acceptance Criteria (${passedCount}/${acList.length})`);
+    for (const ac of acList) {
+      const box = ac.checked ? "[x]" : "[ ]";
+      const checkTag = ac.check?.raw ? ` \`[check: ${ac.check.raw}]\`` : "";
+      lines.push(`- ${box} ${ac.text}${checkTag}`);
+    }
+    lines.push("");
+  }
+  const gateNames = ["verifyCommand", "gate-qa", "audit-ux", "check-loc"];
+  lines.push("### Verification Gates");
+  lines.push("| Gate | Status | Exit | Summary |");
+  lines.push("| :--- | :--- | :--- | :--- |");
+  for (const gateName of gateNames) {
+    const run = evidence.gates?.[gateName];
+    const gateStatus = formatGateStatusLabel(run?.status);
+    const exitCode = run && run.exitCode !== null && run.exitCode !== void 0 ? String(run.exitCode) : "-";
+    const summary = (run?.summary || "Not executed yet").replace(/\|/g, "\\|").replace(/\r?\n/g, " ");
+    lines.push(`| \`${gateName}\` | **${gateStatus}** | ${exitCode} | ${summary} |`);
+  }
+  lines.push("");
+  if (evidence.git?.available) {
+    lines.push(
+      `### Diff Snapshot`,
+      `- **Changed files:** ${evidence.git.totalFiles} (+${evidence.git.insertions} / -${evidence.git.deletions})`,
+      ""
+    );
+  }
+  lines.push("_Generated locally by `@gripm/board` (local-first verification evidence)._");
+  return lines.join("\n");
+}
+async function fetchGithubIssueData(ref, status, repoPath, deps) {
+  if (status.transport === "offline") {
+    throw new GithubBridgeError(
+      "GitHub transport is offline. Authenticate with `gh auth login` or set `GITHUB_TOKEN` in your environment.",
+      412
+    );
+  }
+  let rawJson;
+  if (status.transport === "gh") {
+    const run = deps?.execFile || defaultExecFile;
+    try {
+      const stdout = run("gh", ["api", `repos/${ref.owner}/${ref.repo}/issues/${ref.number}`], {
+        cwd: repoPath,
+        timeout: CLI_TIMEOUT_MS
+      });
+      rawJson = JSON.parse(stdout);
+    } catch (err) {
+      throw new GithubBridgeError(`Failed to fetch GitHub issue via gh CLI: ${err?.message || "unknown error"}`, 502);
+    }
+  } else {
+    const fetchFn = deps?.fetchFn || fetch;
+    const token = (deps?.env || process.env).GITHUB_TOKEN || "";
+    const response = await fetchFn(`https://api.github.com/repos/${ref.owner}/${ref.repo}/issues/${ref.number}`, {
+      headers: {
+        Accept: "application/vnd.github+json",
+        Authorization: `Bearer ${token}`,
+        "User-Agent": "gripm-board"
+      }
+    });
+    if (!response.ok) {
+      throw new GithubBridgeError(`GitHub REST API returned HTTP ${response.status} while fetching issue.`, response.status === 404 ? 404 : 502);
+    }
+    rawJson = await response.json();
+  }
+  if (rawJson?.pull_request) {
+    throw new GithubBridgeError(`Reference ${ref.repoSlug}#${ref.number} is a Pull Request, not an Issue.`, 400);
+  }
+  const labels = Array.isArray(rawJson?.labels) ? rawJson.labels.map((l) => typeof l === "string" ? l : l?.name).filter((name) => typeof name === "string" && name.trim().length > 0) : [];
+  return {
+    owner: ref.owner,
+    repo: ref.repo,
+    number: ref.number,
+    title: typeof rawJson?.title === "string" && rawJson.title.trim() ? rawJson.title.trim() : `GitHub Issue #${ref.number}`,
+    body: typeof rawJson?.body === "string" ? rawJson.body.trim() : "",
+    url: typeof rawJson?.html_url === "string" ? rawJson.html_url : `https://github.com/${ref.owner}/${ref.repo}/issues/${ref.number}`,
+    state: typeof rawJson?.state === "string" ? rawJson.state : "open",
+    labels,
+    author: typeof rawJson?.user?.login === "string" ? rawJson.user.login : null
+  };
+}
+async function importGithubIssueToTask(project, issueRefInput, options) {
+  const repoPath = path24.resolve(project.repoPath || process.cwd());
+  const bridgeStatus = detectGithubTransport(repoPath, options?.deps);
+  const fallbackRepo = options?.repoOverride?.trim() || bridgeStatus.detectedRepo;
+  const parsedRef = parseGithubRef(issueRefInput, "issue", fallbackRepo);
+  const issue = await fetchGithubIssueData(parsedRef, bridgeStatus, repoPath, options?.deps);
+  const descriptionParts = [
+    `Imported from GitHub Issue: ${issue.url}`,
+    issue.author ? `Author: @${issue.author}` : null,
+    "",
+    issue.body || "No description provided in the original GitHub Issue."
+  ].filter((part) => part !== null);
+  const labels = Array.from(/* @__PURE__ */ new Set(["github-import", ...issue.labels.slice(0, 6)]));
+  const priority = options?.priority || (labels.some((l) => /urgent|critical|p0|high/i.test(l)) ? "high" : "medium");
+  const taskType = labels.some((l) => /bug|defect/i.test(l)) ? "bug" : "feature";
+  const created = BacklogService.createTask(project, {
+    title: issue.title,
+    description: descriptionParts.join("\n"),
+    status: "draft",
+    priority,
+    type: taskType,
+    labels,
+    acceptanceCriteria: [
+      `Address requirements described in GitHub Issue ${issue.owner}/${issue.repo}#${issue.number}`
+    ]
+  });
+  return {
+    ok: true,
+    task: created.task || created,
+    issue,
+    transport: bridgeStatus.transport
+  };
+}
+function getPrEvidenceSummary(project, taskId, deps) {
+  const repoPath = path24.resolve(project.repoPath || process.cwd());
+  const lookup = BacklogService.getTask(project, taskId);
+  if (!lookup?.found || !lookup.task) {
+    throw new GithubBridgeError(`Task '${taskId}' not found.`, 404);
+  }
+  const task = lookup.task;
+  const claimedBy = typeof task.claimedBy === "string" && task.claimedBy.trim() ? task.claimedBy.trim() : null;
+  const evidence = getTaskEvidence(repoPath, task.code || task.id || taskId, claimedBy);
+  const markdown = buildPrEvidenceMarkdown(task, evidence);
+  const bridgeStatus = detectGithubTransport(repoPath, deps);
+  return {
+    taskId: task.code || task.id || taskId,
+    markdown,
+    generatedAt: (/* @__PURE__ */ new Date()).toISOString(),
+    transport: bridgeStatus.transport,
+    canPublish: bridgeStatus.canPublish,
+    detectedRepo: bridgeStatus.detectedRepo
+  };
+}
+async function publishEvidenceToPr(project, taskId, prRefInput, options) {
+  const repoPath = path24.resolve(project.repoPath || process.cwd());
+  const summary = getPrEvidenceSummary(project, taskId, options?.deps);
+  if (!summary.canPublish) {
+    throw new GithubBridgeError(
+      "GitHub transport is offline. Copy the Markdown summary locally or authenticate via `gh auth login` / `GITHUB_TOKEN`.",
+      412
+    );
+  }
+  const fallbackRepo = options?.repoOverride?.trim() || summary.detectedRepo;
+  const parsedPr = parseGithubRef(prRefInput, "pr", fallbackRepo);
+  let commentUrl = null;
+  if (summary.transport === "gh") {
+    const run = options?.deps?.execFile || defaultExecFile;
+    try {
+      const stdout = run(
+        "gh",
+        ["pr", "comment", String(parsedPr.number), "--repo", parsedPr.repoSlug, "--body", summary.markdown],
+        { cwd: repoPath, timeout: CLI_TIMEOUT_MS }
+      ).trim();
+      const urlMatch = /https:\/\/github\.com\/\S+/.exec(stdout);
+      commentUrl = urlMatch ? urlMatch[0] : null;
+    } catch (err) {
+      throw new GithubBridgeError(`Failed to publish PR comment via gh CLI: ${err?.message || "unknown error"}`, 502);
+    }
+  } else {
+    const fetchFn = options?.deps?.fetchFn || fetch;
+    const token = (options?.deps?.env || process.env).GITHUB_TOKEN || "";
+    const response = await fetchFn(
+      `https://api.github.com/repos/${parsedPr.owner}/${parsedPr.repo}/issues/${parsedPr.number}/comments`,
+      {
+        method: "POST",
+        headers: {
+          Accept: "application/vnd.github+json",
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+          "User-Agent": "gripm-board"
+        },
+        body: JSON.stringify({ body: summary.markdown })
+      }
+    );
+    if (!response.ok) {
+      throw new GithubBridgeError(`GitHub REST API returned HTTP ${response.status} while posting PR comment.`, 502);
+    }
+    const json = await response.json();
+    commentUrl = typeof json?.html_url === "string" ? json.html_url : null;
+  }
+  return {
+    ok: true,
+    taskId: summary.taskId,
+    prNumber: parsedPr.number,
+    repo: parsedPr.repoSlug,
+    commentUrl,
+    transport: summary.transport,
+    markdown: summary.markdown
+  };
+}
+
+// scripts/mcpGithubHandlers.ts
+var MCP_GITHUB_TOOL_NAMES = /* @__PURE__ */ new Set([
+  "gripm_import_github_issue",
+  "gripm_format_pr_evidence",
+  "gripm_publish_pr_evidence"
+]);
+function isMcpGithubTool(name) {
+  return MCP_GITHUB_TOOL_NAMES.has(name);
+}
+async function handleMcpGithubToolCall(name, args, registry) {
+  const targetProject = resolveTargetProject(registry, args);
+  if (!targetProject) {
+    throw new Error("[MCP Validation] No target project resolved for GitHub bridge operation.");
+  }
+  if (name === "gripm_import_github_issue") {
+    const issueRef = typeof args?.issueRef === "string" ? args.issueRef.trim() : "";
+    if (!issueRef) {
+      throw new Error("[MCP Validation] Missing required parameter 'issueRef'.");
+    }
+    return importGithubIssueToTask(targetProject, issueRef, {
+      repoOverride: typeof args?.repo === "string" ? args.repo : void 0,
+      priority: args?.priority
+    });
+  }
+  if (name === "gripm_format_pr_evidence") {
+    const taskId = typeof args?.taskId === "string" ? args.taskId.trim() : "";
+    if (!taskId) {
+      throw new Error("[MCP Validation] Missing required parameter 'taskId'.");
+    }
+    return getPrEvidenceSummary(targetProject, taskId);
+  }
+  if (name === "gripm_publish_pr_evidence") {
+    const taskId = typeof args?.taskId === "string" ? args.taskId.trim() : "";
+    const prRef = typeof args?.prRef === "string" ? args.prRef.trim() : "";
+    if (!taskId) {
+      throw new Error("[MCP Validation] Missing required parameter 'taskId'.");
+    }
+    if (!prRef) {
+      throw new Error("[MCP Validation] Missing required parameter 'prRef'.");
+    }
+    return publishEvidenceToPr(targetProject, taskId, prRef, {
+      repoOverride: typeof args?.repo === "string" ? args.repo : void 0
+    });
+  }
+  throw new Error(`Unknown GitHub bridge tool: ${name}`);
+}
+
 // scripts/mcp-server.ts
 var __filename5 = fileURLToPath4(import.meta.url);
-var __dirname4 = path22.dirname(__filename5);
-var ROOT_DIR = path22.resolve(__dirname4, "..");
+var __dirname4 = path25.dirname(__filename5);
+var ROOT_DIR = path25.resolve(__dirname4, "..");
 var currentVersion = "0.5.0";
 try {
-  const pkg = JSON.parse(fs20.readFileSync(path22.join(ROOT_DIR, "package.json"), "utf8"));
+  const pkg = JSON.parse(fs21.readFileSync(path25.join(ROOT_DIR, "package.json"), "utf8"));
   if (pkg.version) currentVersion = pkg.version;
 } catch {
 }
@@ -7056,6 +7774,12 @@ async function handleToolCall(rawName, args) {
   }
   if (isMcpEvidenceTool(name)) {
     return handleMcpEvidenceToolCall(name, args, registry);
+  }
+  if (isMcpContextTool(name)) {
+    return handleMcpContextToolCall(name, args, registry);
+  }
+  if (isMcpGithubTool(name)) {
+    return handleMcpGithubToolCall(name, args, registry);
   }
   if (name === "gripm_list_projects") {
     return {
@@ -7255,22 +7979,22 @@ async function handleToolCall(rawName, args) {
     if (!targetProject) throw new Error("No hay proyectos registrados en gripm.");
     let releases = [];
     const repoPath = targetProject.repoPath || ROOT_DIR;
-    const releasesJsonPath = path22.join(repoPath, targetProject.backlogDir || "backlog", "releases.json");
-    const gripmReleasesPath = path22.join(repoPath, ".gripm/releases.json");
-    const dataReleasesPath = path22.join(ROOT_DIR, "data/releases.json");
-    if (fs20.existsSync(releasesJsonPath)) {
+    const releasesJsonPath = path25.join(repoPath, targetProject.backlogDir || "backlog", "releases.json");
+    const gripmReleasesPath = path25.join(repoPath, ".gripm/releases.json");
+    const dataReleasesPath = path25.join(ROOT_DIR, "data/releases.json");
+    if (fs21.existsSync(releasesJsonPath)) {
       try {
-        releases = JSON.parse(fs20.readFileSync(releasesJsonPath, "utf8"));
+        releases = JSON.parse(fs21.readFileSync(releasesJsonPath, "utf8"));
       } catch {
       }
-    } else if (fs20.existsSync(gripmReleasesPath)) {
+    } else if (fs21.existsSync(gripmReleasesPath)) {
       try {
-        releases = JSON.parse(fs20.readFileSync(gripmReleasesPath, "utf8"));
+        releases = JSON.parse(fs21.readFileSync(gripmReleasesPath, "utf8"));
       } catch {
       }
-    } else if (fs20.existsSync(dataReleasesPath)) {
+    } else if (fs21.existsSync(dataReleasesPath)) {
       try {
-        releases = JSON.parse(fs20.readFileSync(dataReleasesPath, "utf8"));
+        releases = JSON.parse(fs21.readFileSync(dataReleasesPath, "utf8"));
       } catch {
       }
     }
@@ -7279,16 +8003,16 @@ async function handleToolCall(rawName, args) {
     const codePrefix = (targetProject.codePrefix || "").toUpperCase().trim();
     if (releases.length === 0) {
       const notesPaths = [
-        path22.join(repoPath, "docs/RELEASE_NOTES.md"),
-        path22.join(repoPath, "docs/releasenotes.md"),
-        path22.join(repoPath, "RELEASE_NOTES.md"),
-        path22.join(repoPath, "releasenotes.md"),
-        path22.join(repoPath, "CHANGELOG.md")
+        path25.join(repoPath, "docs/RELEASE_NOTES.md"),
+        path25.join(repoPath, "docs/releasenotes.md"),
+        path25.join(repoPath, "RELEASE_NOTES.md"),
+        path25.join(repoPath, "releasenotes.md"),
+        path25.join(repoPath, "CHANGELOG.md")
       ];
       for (const np of notesPaths) {
-        if (fs20.existsSync(np)) {
+        if (fs21.existsSync(np)) {
           try {
-            const content = fs20.readFileSync(np, "utf8");
+            const content = fs21.readFileSync(np, "utf8");
             const sections = content.split(/(?=^##\s+)/m);
             for (const section of sections) {
               const trimmed = section.trim();
@@ -7379,13 +8103,13 @@ async function handleToolCall(rawName, args) {
     const targetProject = resolveTargetProject(registry, args);
     if (!targetProject) throw new Error("Proyecto no encontrado.");
     const sprintKey = String(args.sprintId || args.sprintName || "sprint").toLowerCase().replace(/[^a-z0-9_-]/g, "-");
-    const retrosDir = path22.join(targetProject.repoPath || ROOT_DIR, targetProject.backlogDir || "backlog", "retros");
-    if (!fs20.existsSync(retrosDir)) {
-      fs20.mkdirSync(retrosDir, { recursive: true });
+    const retrosDir = path25.join(targetProject.repoPath || ROOT_DIR, targetProject.backlogDir || "backlog", "retros");
+    if (!fs21.existsSync(retrosDir)) {
+      fs21.mkdirSync(retrosDir, { recursive: true });
     }
     const today = (/* @__PURE__ */ new Date()).toISOString().split("T")[0];
     const sprintTitle = args.sprintName || args.sprintId;
-    const filePath = path22.join(retrosDir, `${sprintKey}-retro.md`);
+    const filePath = path25.join(retrosDir, `${sprintKey}-retro.md`);
     const mdContent = `# Retrospectiva - ${sprintTitle}
 
 **Fecha:** ${today}  
@@ -7417,16 +8141,16 @@ ${Array.isArray(args.actions) && args.actions.length > 0 ? args.actions.map((act
   if (name === "gripm_list_retros") {
     const targetProject = resolveTargetProject(registry, args);
     if (!targetProject) throw new Error("Proyecto no encontrado.");
-    const retrosDir = path22.join(targetProject.repoPath || ROOT_DIR, targetProject.backlogDir || "backlog", "retros");
-    if (!fs20.existsSync(retrosDir)) {
+    const retrosDir = path25.join(targetProject.repoPath || ROOT_DIR, targetProject.backlogDir || "backlog", "retros");
+    if (!fs21.existsSync(retrosDir)) {
       return { ok: true, retros: [] };
     }
-    const files = fs20.readdirSync(retrosDir).filter((f) => f.endsWith(".md"));
+    const files = fs21.readdirSync(retrosDir).filter((f) => f.endsWith(".md"));
     const retros = [];
     for (const f of files) {
       try {
-        const full = path22.join(retrosDir, f);
-        const raw = fs20.readFileSync(full, "utf8");
+        const full = path25.join(retrosDir, f);
+        const raw = fs21.readFileSync(full, "utf8");
         const titleMatch = raw.match(/^#\s+(.+)$/m);
         const dateMatch = raw.match(/\*\*Fecha:\*\*\s*([^\n]+)/);
         retros.push({

@@ -2,6 +2,13 @@ import seed from './demo-backlog.json' with { type: 'json' };
 import type { BacklogItem, BoardData, GripmConfig, Project, Release, Sprint } from '../types';
 import type { GripmApi } from './types';
 import { getStoredJSON, removeStoredItem, setStoredJSON, STORAGE_KEYS } from '../utils/storage.ts';
+import {
+  buildSandboxAcCheckRun,
+  buildSandboxEvidenceMap,
+  buildSandboxGateRun,
+  buildSandboxPrMarkdown,
+  buildSandboxProductContext
+} from './sandboxFixtures.ts';
 
 /**
  * DEV-222 - Adaptador en memoria de la sandbox web.
@@ -82,6 +89,8 @@ function boardFromSeed(): SandboxState {
 
 let state: SandboxState = getStoredJSON<SandboxState>(STORAGE_KEYS.SANDBOX_BOARD) ?? boardFromSeed();
 let config: GripmConfig = getStoredJSON<GripmConfig>(STORAGE_KEYS.SANDBOX_CONFIG) ?? { ...SANDBOX_CONFIG };
+let sandboxEvidenceByTask = buildSandboxEvidenceMap();
+let sandboxProductContext = buildSandboxProductContext();
 
 function persist(): void {
   state.lastUpdated = now();
@@ -130,6 +139,8 @@ export function resetSandbox(): void {
   removeStoredItem(STORAGE_KEYS.SANDBOX_CONFIG);
   state = boardFromSeed();
   config = { ...SANDBOX_CONFIG };
+  sandboxEvidenceByTask = buildSandboxEvidenceMap();
+  sandboxProductContext = buildSandboxProductContext();
 }
 
 export const sandboxAdapter: GripmApi = {
@@ -549,12 +560,16 @@ export const sandboxAdapter: GripmApi = {
     return { ok: true, importedCount: taskIds.length, taskIds };
   },
 
-  // --- Evidencia verificable por tarjeta (DEV-401) -------------------------
+  // --- Evidencia verificable por tarjeta (DEV-401 / DEV-406) ---------------
   async fetchTaskEvidence(taskId: string) {
-    const found = state.items.find((i: BacklogItem) => i.code === taskId || i.id === taskId);
+    const found = findItem(taskId);
+    const key = found?.code || taskId;
+    if (sandboxEvidenceByTask[key]) {
+      return clone(sandboxEvidenceByTask[key]);
+    }
     return {
-      taskId,
-      repoPath: '',
+      taskId: key,
+      repoPath: '/workspace/demo-app',
       claimedBy: found?.claimedBy || null,
       git: {
         available: false,
@@ -576,41 +591,48 @@ export const sandboxAdapter: GripmApi = {
   },
 
   async runTaskEvidenceGate(taskId: string, payload) {
-    const evidence = await this.fetchTaskEvidence(taskId);
-    const run = {
-      gate: payload.gate,
-      status: 'unavailable' as const,
-      exitCode: null,
-      ranAt: new Date().toISOString(),
-      durationMs: 0,
-      command: payload.verifyCommand || payload.gate,
-      summary: 'Sandbox mode: running local verification gates requires the local gripm daemon.',
-      structured: null,
-      rawOutput: '',
-      truncated: false,
+    const found = findItem(taskId);
+    const key = found?.code || taskId;
+    const existing = sandboxEvidenceByTask[key] || (await this.fetchTaskEvidence(key));
+    const run = buildSandboxGateRun(payload.gate, payload.verifyCommand);
+    const updated = {
+      ...existing,
+      gates: { ...existing.gates, [payload.gate]: run },
+      cacheUpdatedAt: run.ranAt,
+      collectedAt: run.ranAt,
     };
-    return { ok: true, run, evidence };
+    sandboxEvidenceByTask[key] = updated;
+    return { ok: true, run, evidence: clone(updated) };
   },
 
-  // --- Criterios de Aceptación ejecutables (DEV-403) -----------------------
-  async runAcCheck(taskId: string, acIndex: number) {
-    const found = state.items.find((i: BacklogItem) => i.code === taskId || i.id === taskId);
+  // --- Criterios de Aceptación ejecutables (DEV-403 / DEV-406) -------------
+  async runAcCheck(taskId: string, acIndex: number, payload) {
+    const found = findItem(taskId);
+    const key = found?.code || taskId;
     const ac = found?.acceptanceCriteriaList?.find((c) => c.index === acIndex);
-    const evidence = await this.fetchTaskEvidence(taskId);
-    const check = ac?.check || { kind: 'script' as const, target: '', raw: '' };
-    const run = {
-      acIndex,
-      check,
-      status: 'unavailable' as const,
-      exitCode: null,
-      ranAt: new Date().toISOString(),
-      durationMs: 0,
-      command: check.raw || `${check.kind}:${check.target}`,
-      summary: 'Sandbox mode: running local AC checks requires the local gripm daemon.',
-      rawOutput: '',
-      truncated: false,
+    const existing = sandboxEvidenceByTask[key] || (await this.fetchTaskEvidence(key));
+    const check = ac?.check || { kind: 'script' as const, target: 'test', raw: 'script:test' };
+    const run = buildSandboxAcCheckRun(acIndex, check);
+    const updatedEvidence = {
+      ...existing,
+      acChecks: { ...(existing.acChecks || {}), [acIndex]: run },
+      cacheUpdatedAt: run.ranAt,
+      collectedAt: run.ranAt,
     };
-    return { ok: true, data: { run, evidence, acChecked: Boolean(ac?.checked) } };
+    sandboxEvidenceByTask[key] = updatedEvidence;
+
+    let acChecked = Boolean(ac?.checked);
+    if (found && ac && payload?.autoCheck) {
+      acChecked = true;
+      const updatedList = (found.acceptanceCriteriaList || []).map((c) =>
+        c.index === acIndex ? { ...c, checked: true } : c
+      );
+      state.items = state.items.map((it) =>
+        it.id === found.id ? { ...it, acceptanceCriteriaList: updatedList, updatedAt: now() } : it
+      );
+      persist();
+    }
+    return { ok: true, data: { run, evidence: clone(updatedEvidence), acChecked } };
   },
 
   // --- Revisión estructurada por tarjeta (DEV-402) -------------------------
@@ -642,6 +664,62 @@ export const sandboxAdapter: GripmApi = {
     state.items = state.items.map((it) => (it.id === existing.id ? updated : it));
     persist();
     return { ok: true, task: clone(updated), entry };
+  },
+
+  // --- Contexto vivo de producto (DEV-404 / DEV-406) -----------------------
+  async fetchProductContext() {
+    return clone(sandboxProductContext);
+  },
+
+  async scaffoldDomainMd(_projectId?: string, projectName?: string) {
+    if (sandboxProductContext.domain) {
+      throw new Error('DOMAIN.md already exists in this repository.');
+    }
+    const fresh = buildSandboxProductContext();
+    if (projectName && fresh.domain) {
+      fresh.domain.title = `Domain Glossary - ${projectName}`;
+    }
+    sandboxProductContext = fresh;
+    return {
+      ok: true,
+      createdPath: '/workspace/demo-app/DOMAIN.md',
+      relativePath: 'DOMAIN.md',
+      document: clone(fresh.domain!),
+    };
+  },
+
+  // --- Puente liviano con GitHub (DEV-405 / DEV-406) -----------------------
+  async fetchGithubBridgeStatus() {
+    return {
+      transport: 'offline',
+      canImport: false,
+      canPublish: false,
+      ghAvailable: false,
+      ghAuthenticated: false,
+      hasEnvToken: false,
+      detectedRepo: 'gripm/demo-app',
+    };
+  },
+
+  async importGithubIssue() {
+    throw new Error('Sandbox mode: importing live GitHub Issues requires the local gripm daemon with gh CLI or GITHUB_TOKEN.');
+  },
+
+  async fetchPrEvidenceSummary(taskId: string) {
+    const existing = requireItem(taskId);
+    const evidence = await this.fetchTaskEvidence(existing.code || existing.id);
+    return {
+      taskId: existing.code || existing.id,
+      markdown: buildSandboxPrMarkdown(existing, evidence),
+      generatedAt: now(),
+      transport: 'offline',
+      canPublish: false,
+      detectedRepo: 'gripm/demo-app',
+    };
+  },
+
+  async publishPrEvidenceComment() {
+    throw new Error('Sandbox mode: posting live PR comments requires the local gripm daemon. Use "Copy PR Markdown" offline.');
   },
 
   // --- Eventos -------------------------------------------------------------
