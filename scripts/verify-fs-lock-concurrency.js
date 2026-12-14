@@ -259,7 +259,7 @@ async function runTests() {
   // =========================================================================
   console.log('\n--- Test 5: Concurrencia inter-proceso simulada (Child Processes) ---');
   const serviceUrl = pathToFileURL(path.resolve(ROOT, 'server/services/backlogService.ts')).href;
-  const childScriptPath = path.join(tmpDir, 'child-worker.js');
+  const childScriptPath = path.join(tmpDir, 'child-worker.mjs');
   const childScriptCode = `
 import { BacklogService } from '${serviceUrl}';
 

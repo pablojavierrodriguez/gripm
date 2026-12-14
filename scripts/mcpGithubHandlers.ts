@@ -12,7 +12,7 @@ import {
   importGithubIssueToTask,
   publishEvidenceToPr
 } from '../server/services/githubBridgeService.ts';
-import { RegistryData, resolveTargetProject } from './mcpWorkspaceResolver.ts';
+import { type RegistryData, resolveTargetProject } from './mcpWorkspaceResolver.ts';
 
 const MCP_GITHUB_TOOL_NAMES = new Set([
   'gripm_import_github_issue',

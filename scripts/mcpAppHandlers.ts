@@ -11,8 +11,8 @@ import { BacklogService } from '../server/services/backlogService.ts';
 import { getTaskEvidence } from '../server/services/evidenceService.ts';
 import { ReviewValidationError, submitTaskReview } from '../server/services/reviewService.ts';
 import {
-  ProjectMeta,
-  RegistryData,
+  type ProjectMeta,
+  type RegistryData,
   resolveTargetProject
 } from './mcpWorkspaceResolver.ts';
 

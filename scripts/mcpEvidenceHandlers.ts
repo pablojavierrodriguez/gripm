@@ -11,8 +11,8 @@ import { getTaskEvidence } from '../server/services/evidenceService.ts';
 import { ReviewValidationError, submitTaskReview } from '../server/services/reviewService.ts';
 import { AcCheckValidationError, runAcCheck } from '../server/services/acCheckRunner.ts';
 import {
-  ProjectMeta,
-  RegistryData,
+  type ProjectMeta,
+  type RegistryData,
   resolveTargetProject
 } from './mcpWorkspaceResolver.ts';
 

@@ -7,7 +7,7 @@
 
 import path from 'node:path';
 import { getProductContext } from '../server/services/productContextService.ts';
-import { RegistryData, resolveTargetProject } from './mcpWorkspaceResolver.ts';
+import { type RegistryData, resolveTargetProject } from './mcpWorkspaceResolver.ts';
 
 const MCP_CONTEXT_TOOL_NAMES = new Set([
   'gripm_get_product_context'
