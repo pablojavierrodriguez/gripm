@@ -195,4 +195,21 @@ assert.equal(isAnalyticsAllowed(true, '10.0.0.5'), false, 'Analytics must be dis
 assert.equal(isAnalyticsAllowed(true, 'workstation.local'), false, 'Analytics must be disabled on .local domain');
 assert.equal(isAnalyticsAllowed(true, 'gripm.vercel.app'), true, 'Analytics must be enabled on public vercel.app demo');
 
-console.log('✅ UI logic: Kanban grouping, legacy status aliases, localized status labels, Header/FilterBar stacking hierarchy, SettingsSwitch, module consistency (DEV-241), Parent column migration (DEV-256), Command Palette (DEV-255), Code Health Panel (DEV-356) and Vercel Analytics Guardrail (DEV-358)');
+// DEV-409: APP_VERSION must be build-time injected from package.json, never hardcoded
+const versionSource = fs.readFileSync(path.join(ROOT, 'src', 'version.ts'), 'utf8');
+const viteConfigSource = fs.readFileSync(path.join(ROOT, 'vite.config.ts'), 'utf8');
+const viteMcpConfigSource = fs.readFileSync(path.join(ROOT, 'vite.mcp-app.config.ts'), 'utf8');
+assert(
+  !/'\d+\.\d+\.\d+'/.test(versionSource) && !/"\d+\.\d+\.\d+"/.test(versionSource),
+  'src/version.ts must not hardcode a semver literal (DEV-409)',
+);
+assert(
+  versionSource.includes('__GRIPM_APP_VERSION__'),
+  'src/version.ts must read build-time __GRIPM_APP_VERSION__ (DEV-409)',
+);
+assert(
+  viteConfigSource.includes('__GRIPM_APP_VERSION__') && viteMcpConfigSource.includes('__GRIPM_APP_VERSION__'),
+  'Both Vite configs must define __GRIPM_APP_VERSION__ from package.json (DEV-409)',
+);
+
+console.log('✅ UI logic: Kanban grouping, legacy status aliases, localized status labels, Header/FilterBar stacking hierarchy, SettingsSwitch, module consistency (DEV-241), Parent column migration (DEV-256), Command Palette (DEV-255), Code Health Panel (DEV-356), Vercel Analytics Guardrail (DEV-358), and APP_VERSION parity (DEV-409)');

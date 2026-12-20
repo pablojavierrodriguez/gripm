@@ -2,6 +2,7 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from 'tailwindcss';
 import autoprefixer from 'autoprefixer';
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { findAvailablePort } from './scripts/portUtils.js';
@@ -9,13 +10,15 @@ import { gripmApi } from './server/plugin.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+const pkgJson = JSON.parse(fs.readFileSync(path.resolve(__dirname, 'package.json'), 'utf8')) as { version?: string };
+const APP_VERSION = pkgJson.version || '0.0.0-dev';
 
 export default defineConfig(async () => {
   const host = process.env.GRIPM_HOST || '127.0.0.1';
   if (host === '0.0.0.0' && !process.env.GRIPM_TOKEN) {
     const crypto = await import('node:crypto');
     process.env.GRIPM_TOKEN = crypto.randomBytes(16).toString('hex');
-    console.log(`🔑 Token de autenticación efímero (LAN): ${process.env.GRIPM_TOKEN}`);
+    console.log(`🔑 Ephemeral auth token (LAN): ${process.env.GRIPM_TOKEN}`);
   }
   const defaultPort = parseInt(process.env.GRIPM_PORT || '4100', 10);
   const resolvedPort = await findAvailablePort(defaultPort, host);
@@ -23,6 +26,9 @@ export default defineConfig(async () => {
   const isAutoOpenDisabled = process.env.GRIPM_OPEN === 'false' || process.env.CI === 'true';
 
   return {
+    define: {
+      __GRIPM_APP_VERSION__: JSON.stringify(APP_VERSION)
+    },
     plugins: [react(), gripmApi()],
     resolve: {
       preserveSymlinks: true,

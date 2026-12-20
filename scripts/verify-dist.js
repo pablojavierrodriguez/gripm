@@ -147,7 +147,15 @@ try {
   assert.ok(helpOut.includes('gripm CLI'), 'gripm --help debe responder desde paquete aislado sin devDependencies');
 
   const cliHelpOut = execSync(`node "${isolatedCliBin}" --help`, { cwd: tmp, encoding: 'utf8' });
-  assert.ok(cliHelpOut.includes('gripm · Gestión'), 'gripm-cli --help debe responder desde paquete aislado sin devDependencies');
+  assert.ok(cliHelpOut.includes('gripm · Backlog Management'), 'gripm-cli --help debe responder desde paquete aislado sin devDependencies');
+
+  // DEV-409: Verify dist/ client bundle embeds exact package.json version (no hardcoded drift)
+  const rootPkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+  const distAssetsDir = path.join(pkgRoot, 'dist', 'assets');
+  const jsAssets = fs.existsSync(distAssetsDir)
+    ? fs.readdirSync(distAssetsDir).filter(f => f.endsWith('.js')).map(f => fs.readFileSync(path.join(distAssetsDir, f), 'utf8')).join('\n')
+    : '';
+  assert.ok(jsAssets.includes(rootPkg.version), `dist/assets JS must embed package.json version "${rootPkg.version}" (DEV-409)`);
 
   execSync(`node -c "${isolatedMcpBin}"`, { cwd: tmp });
   execSync(`node -c "${isolatedServerBin}"`, { cwd: tmp });
