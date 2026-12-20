@@ -355,15 +355,15 @@ async function run() {
       serverStderr += d.toString();
     });
 
-    // Wait until server outputs "listo" or timeout
+    // Wait until server outputs "ready" or timeout
     const startTime = Date.now();
-    while (!serverStdout.includes('listo') && Date.now() - startTime < 15000) {
+    while (!serverStdout.includes('ready') && Date.now() - startTime < 15000) {
       if (serverChild.exitCode !== null) break;
       await new Promise((r) => setTimeout(r, 100));
     }
 
     assert.strictEqual(serverChild.exitCode, null, `El servidor terminó prematuramente con código ${serverChild.exitCode}`);
-    assert.ok(serverStdout.includes('listo'), `El servidor debe reportar estado "listo", salida: ${serverStdout}`);
+    assert.ok(serverStdout.includes('ready'), `El servidor debe reportar estado "ready", salida: ${serverStdout}`);
 
     // System-level socket check (consulting OS listening state via TCP connect probe without HTTP, per gotcha 9)
     const portFree = await isPortAvailable(serverPort, '127.0.0.1');

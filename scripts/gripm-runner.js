@@ -43,15 +43,15 @@ const c = {
 function openBrowser(url) {
   if (process.platform === 'darwin') {
     execFile('open', [url], (err) => {
-      if (err) console.log(`Para acceder abre tu navegador en: ${url}`);
+      if (err) console.log(`Open your browser at: ${url}`);
     });
   } else if (process.platform === 'win32') {
     execFile('cmd', ['/c', 'start', '""', url], (err) => {
-      if (err) console.log(`Para acceder abre tu navegador en: ${url}`);
+      if (err) console.log(`Open your browser at: ${url}`);
     });
   } else {
     execFile('xdg-open', [url], (err) => {
-      if (err) console.log(`Para acceder abre tu navegador en: ${url}`);
+      if (err) console.log(`Open your browser at: ${url}`);
     });
   }
 }
@@ -66,144 +66,144 @@ function hasHelpFlag(argList) {
 
 function printAuditHelp() {
   console.log(`
-  gripm audit - Auditoría estática de salud de código y calidad
+  gripm audit - Static code health and quality audit
 
-  Uso:
-    gripm audit [opciones] [ruta]
+  Usage:
+    gripm audit [options] [path]
 
-  Descripción:
-    Ejecuta un diagnóstico estático del repositorio analizando presupuestos de líneas (LOC),
-    supresiones de calidad (@ts-ignore, eslint-disable), infraestructura de pruebas y marcadores TODO.
+  Description:
+    Runs a static repository diagnostic analyzing line-count (LOC) budgets,
+    quality suppressions (@ts-ignore, eslint-disable), test coverage infrastructure, and TODO markers.
 
-  Opciones:
-    --format json, --json          Emite exclusivamente el reporte en formato JSON estructurado
-    --strict                       Falla con código 1 si existen violaciones críticas (>= 1000 LOC o supresiones)
-    --quiet, -q                    Modo silencioso con resumen mínimo de una línea
-    --repo, -r <ruta>              Directorio a inspeccionar (por defecto: directorio actual)
-    --max, --max-lines <n>         Límite estricto de líneas por archivo (por defecto: 1000)
-    --warn, --warn-lines <n>       Umbral de advertencia de líneas (por defecto: 500)
-    --exclude <patrón>             Patrón de exclusión adicional
-    --help, -h                     Muestra esta ayuda
+  Options:
+    --format json, --json          Emit structured JSON output only
+    --strict                       Exit with code 1 on critical violations (>= 1000 LOC or suppressions)
+    --quiet, -q                    Quiet mode with minimal one-line summary
+    --repo, -r <path>              Target directory to inspect (default: current directory)
+    --max, --max-lines <n>         Hard line-count ceiling per file (default: 1000)
+    --warn, --warn-lines <n>       Warning line-count threshold (default: 500)
+    --exclude <pattern>            Additional exclusion pattern
+    --help, -h                     Show this help
 `);
 }
 
 function printMainHelp() {
   console.log(`
-  gripm CLI - productos locales para backlog y trabajo con agentes
+  gripm CLI - Local-first Git backlog and AI agent cockpit
 
-  Uso:
-    gripm [opciones]               Abre Gripm Board en el navegador (por defecto)
-    gripm <comando> [opciones]     Ejecuta un subcomando específico
+  Usage:
+    gripm [options]                Launch Gripm Board in the browser (default)
+    gripm <command> [options]      Run a specific subcommand
 
-  Comandos:
-    gripm add "<título>" [opciones] Captura rápida de tareas sin abrir el navegador
-    gripm export [opciones]        Genera BACKLOG.md consolidado bajo demanda (--out, --check)
-    gripm audit [opciones]         Auditoría estática de salud, límites LOC y calidad del código
-    gripm mcp                      Inicia el servidor MCP sobre stdio para agentes de IA
-    gripm playbook sync            Sincroniza materiales de Gripm Playbook en el proyecto actual
-    gripm import --file <ruta>     Importa tareas de Jira, Linear o CSV al backlog local
+  Commands:
+    gripm add "<title>" [options]  Quick task capture from the terminal without opening the browser
+    gripm export [options]         Generate consolidated BACKLOG.md on demand (--out, --check)
+    gripm audit [options]          Static code health, LOC budget, and quality audit
+    gripm mcp                      Start the stdio MCP server for AI agents
+    gripm playbook sync            Synchronize Gripm Playbook materials into the current project
+    gripm import --file <path>     Import tasks from Jira, Linear, or CSV into the local backlog
 
-  Opciones de Cockpit:
-    --port, -p <puerto>            Puerto para el servidor web (por defecto: 4100)
-    --host <host>                  Host de enlace (por defecto: 127.0.0.1)
-    --repo, -r <ruta>              Proyecto destino (por defecto: carpeta actual)
-    --dev                          Inicia en modo desarrollo con Vite HMR (requiere devDependencies)
-    --no-open                      No abrir el navegador automáticamente
-    --single                       Forzar modo de proyecto único
-    --hub, --multi                 Abrir en modo hub multi-proyecto
+  Cockpit Options:
+    --port, -p <port>              Web server port (default: 4100)
+    --host <host>                  Bind address (default: 127.0.0.1)
+    --repo, -r <path>              Target project directory (default: current directory)
+    --dev                          Start in Vite HMR development mode (requires devDependencies)
+    --no-open                      Do not open the browser automatically
+    --single                       Force single-project mode
+    --hub, --multi                 Open in multi-project hub mode
 
-  Opciones de Inicialización y Gestión:
-    --init                         Configura Gripm Board en el proyecto actual
-    --solo, --minimal              Preset Solo / Minimal (Kanban + MCP + gates mecánicos)
-    --hybrid, --full               Preset Hybrid Team / Agile (Sprints, Releases, Changelog, AGENTS.md)
-    --preset <solo|hybrid>         Selecciona preset explícitamente (aliases: minimal, full)
-    --language, --lang <es|en>     Idioma del proyecto para scaffolding y plantillas (por defecto: en)
-    --with-playbook, --playbook    Instala también Gripm Playbook (@gripm/playbook) con roles de agentes
-    --no-playbook                  Omite la instalación de Gripm Playbook (deja el repositorio limpio)
-    --playbook-harness <id>        Harness de Playbook; repetible
-    --playbook-skills <lista>      Selección separada por comas, "all" o "none"
-    --playbook-rules <lista>       Selección de reglas de Playbook
-    --playbook-scripts <lista>     Selección de scripts de Playbook
-    --playbook-docs <lista>        Selección de documentos de Playbook
-    --playbook-preset <valor>      Rigor: pragmatic o strict
-    --playbook-automation <valor>  Entrega automatizada o manual
-    --yes, -y                      Aceptar opciones por defecto sin preguntas (para CI / no interactivo)
-    --uninstall, --clean           Desacoplar gripm de este repositorio (nunca borra backlog/)
-    --global, --all                Con --uninstall: purga también el registro global del dispositivo
-    --remove-agents                Con --uninstall: elimina la skill de agentes y AGENTS.md
+  Initialization & Management Options:
+    --init                         Configure Gripm Board in the current project
+    --solo, --minimal              Solo / Minimal preset (Kanban + MCP + mechanical gates)
+    --hybrid, --full               Hybrid Team / Agile preset (Sprints, Releases, Changelog, AGENTS.md)
+    --preset <solo|hybrid>         Explicitly select preset (aliases: minimal, full)
+    --language, --lang <es|en>     Project language for scaffolding and templates (default: en)
+    --with-playbook, --playbook    Also install Gripm Playbook (@gripm/playbook) agent roles
+    --no-playbook                  Skip Gripm Playbook installation (keep repository clean)
+    --playbook-harness <id>        Playbook harness; repeatable
+    --playbook-skills <list>       Comma-separated skill selection, "all", or "none"
+    --playbook-rules <list>        Playbook rules selection
+    --playbook-scripts <list>      Playbook scripts selection
+    --playbook-docs <list>         Playbook docs selection
+    --playbook-preset <value>      Rigor: pragmatic or strict
+    --playbook-automation <value>  Automated or manual delivery
+    --yes, -y                      Accept defaults non-interactively (for CI / scripts)
+    --uninstall, --clean           Detach gripm from this repository (never deletes backlog/)
+    --global, --all                With --uninstall: also purge global device registry
+    --remove-agents                With --uninstall: remove agent skill and AGENTS.md
 
-  Opciones Generales:
-    --version, -v                  Muestra la versión instalada
-    --help, -h                     Muestra esta ayuda
+  General Options:
+    --version, -v                  Show installed version
+    --help, -h                     Show this help
 
-  Integración con Agentes de IA (MCP):
-    Para clientes como Cursor, Claude Desktop o Antigravity, también puedes configurar
-    directamente el comando 'gripm-mcp' sobre stdio (incluido en @gripm/board).
+  AI Agent Integration (MCP):
+    For clients like Cursor, Claude Code, or Antigravity, you can also configure
+    the 'gripm-mcp' stdio command directly (bundled with @gripm/board).
 `);
 }
 
 function printMcpHelp() {
   console.log(`
-  gripm mcp - Servidor Model Context Protocol (MCP) para agentes de IA
+  gripm mcp - Model Context Protocol (MCP) server for AI agents
 
-  Uso:
-    gripm mcp [opciones]
-    gripm-mcp [opciones]
+  Usage:
+    gripm mcp [options]
+    gripm-mcp [options]
 
-  Descripción:
-    Inicia el servidor MCP de Gripm sobre stdio (JSON-RPC 2.0).
-    Permite a agentes de IA (Cursor, Antigravity, Claude Code) consultar,
-    crear, actualizar y sincronizar tareas del backlog.
+  Description:
+    Starts the Gripm MCP server over stdio (JSON-RPC 2.0).
+    Enables AI agents (Cursor, Antigravity, Claude Code) to query,
+    create, update, and verify backlog tasks.
 
-  Opciones:
-    --repo, -r <ruta>              Ruta al repositorio del proyecto (por defecto: directorio actual)
-    --version, -v                  Muestra la versión instalada
-    --help, -h                     Muestra esta ayuda
+  Options:
+    --repo, -r <path>              Target repository path (default: current directory)
+    --version, -v                  Show installed version
+    --help, -h                     Show this help
 `);
 }
 
 function printPlaybookHelp() {
   console.log(`
-  gripm playbook - Herramientas y sincronización de Gripm Playbook
+  gripm playbook - Gripm Playbook tools and synchronization
 
-  Uso:
-    gripm playbook sync [opciones]
+  Usage:
+    gripm playbook sync [options]
 
-  Comandos:
-    sync                           Sincroniza archivos y plantillas de Gripm Playbook en el proyecto actual
+  Commands:
+    sync                           Synchronize Gripm Playbook files and templates into the current project
 
-  Opciones:
-    --repo, -r <ruta>              Proyecto destino (por defecto: carpeta actual)
-    --branch, -b <rama>            Rama Git remota a sincronizar (por defecto: main)
-    --remote <url>                 Repositorio remoto de Gripm Playbook
-    --dry-run                      Simula los cambios sin escribir en disco
-    --force                        Fuerza la sobrescritura de archivos existentes
-    --help, -h                     Muestra esta ayuda
+  Options:
+    --repo, -r <path>              Target project directory (default: current directory)
+    --branch, -b <branch>          Remote Git branch to synchronize (default: main)
+    --remote <url>                 Remote Gripm Playbook repository URL
+    --dry-run                      Preview changes without writing to disk
+    --force                        Overwrite existing files
+    --help, -h                     Show this help
 
-  Nota:
-    Este comando sincroniza materiales de Gripm Playbook en un proyecto; no instala el producto Gripm Playbook como CLI independiente.
+  Note:
+    This command synchronizes Gripm Playbook materials into a project; it does not install @gripm/playbook as a standalone CLI.
 `);
 }
 
 function printImportHelp() {
   console.log(`
-  gripm import - Importador universal de backlogs externos (Jira, Linear, CSV)
+  gripm import - Universal offline backlog importer (Jira, Linear, CSV)
 
-  Uso:
-    gripm import --file <ruta> [opciones]
-    gripm import -f <ruta> [opciones]
+  Usage:
+    gripm import --file <path> [options]
+    gripm import -f <path> [options]
 
-  Descripción:
-    Procesa un archivo de exportación de Jira (JSON o CSV), Linear (CSV o JSON),
-    o un CSV genérico, transformando cada ítem en una tarea Markdown individual
-    en backlog/tasks/ de forma 100% local, con cero llamadas a la nube.
+  Description:
+    Parses a Jira (JSON or CSV), Linear (CSV or JSON), or generic CSV export,
+    converting each item into an individual Markdown task in backlog/tasks/
+    100% locally with zero cloud calls.
 
-  Opciones:
-    --file, -f <ruta>              Ruta al archivo a importar (JSON, CSV o MD) [Obligatorio]
-    --repo, -r <ruta>              Repositorio de destino (por defecto: directorio actual)
-    --prefix <prefijo>             Prefijo de código para las tareas (ej: DEV, TASK)
-    --dry-run                      Simula la importación mostrando tareas detectadas sin escribir en disco
-    --help, -h                     Muestra esta ayuda
+  Options:
+    --file, -f <path>              Path to the file to import (JSON, CSV, or MD) [Required]
+    --repo, -r <path>              Target repository path (default: current directory)
+    --prefix <prefix>              Task code prefix (e.g., DEV, TASK)
+    --dry-run                      Preview detected tasks without writing to disk
+    --help, -h                     Show this help
 `);
 }
 
@@ -253,7 +253,7 @@ async function main() {
 
   const command = nonFlagArgs[0];
   if (command && !['mcp', 'playbook', 'help', 'import', 'add', 'audit', 'export'].includes(command)) {
-    console.error(`Comando desconocido: "${command}". Ejecuta "gripm --help" para ver los comandos disponibles.`);
+    console.error(`Unknown command: "${command}". Run "gripm --help" to see available commands.`);
     process.exitCode = 1;
     return;
   }
@@ -345,9 +345,9 @@ async function main() {
 
     const playbookSub = nonFlagArgs[1] || (args[args.indexOf('playbook') + 1]);
     if (playbookSub !== 'sync') {
-      console.error('Uso: gripm playbook sync [--repo <ruta>] [--dry-run] [--force]');
-      console.error('Ejecuta "gripm playbook --help" para ver las opciones disponibles.');
-      console.error('Este comando sincroniza materiales del Playbook en un proyecto; no instala Gripm Playbook.');
+      console.error('Usage: gripm playbook sync [--repo <path>] [--dry-run] [--force]');
+      console.error('Run "gripm playbook --help" to see available options.');
+      console.error('This command synchronizes Playbook materials into a project; it does not install @gripm/playbook.');
       process.exitCode = 1;
       return;
     }
@@ -396,15 +396,15 @@ async function main() {
     const fileIdx = args.findIndex(a => a === '--file' || a === '-f');
     const filePath = fileIdx !== -1 ? args[fileIdx + 1] : undefined;
     if (!filePath) {
-      console.error('Error: Debes especificar el archivo a importar con --file <ruta> o -f <ruta>.');
-      console.error('Ejecuta "gripm import --help" para ver las opciones disponibles.');
+      console.error('Error: Specify the file to import with --file <path> or -f <path>.');
+      console.error('Run "gripm import --help" to see available options.');
       process.exitCode = 1;
       return;
     }
 
     const absoluteFilePath = path.resolve(filePath);
     if (!fs.existsSync(absoluteFilePath)) {
-      console.error(`Error: El archivo "${filePath}" no existe.`);
+      console.error(`Error: File "${filePath}" does not exist.`);
       process.exitCode = 1;
       return;
     }
@@ -419,7 +419,7 @@ async function main() {
     const result = parseUniversalExport(fileContent);
 
     if (result.items.length === 0) {
-      console.log(`\n  ${c.yellow('▲')}  No se detectaron tareas para importar en ${path.basename(filePath)} (${result.label}).`);
+      console.log(`\n  ${c.yellow('▲')}  No tasks detected to import in ${path.basename(filePath)} (${result.label}).`);
       return;
     }
 
@@ -464,21 +464,21 @@ async function main() {
       prefix = identity.codePrefix || 'TASK';
     }
 
-    console.log(`  ${c.dim('Prefijo de tareas:')} ${c.bold(prefix)} (próximo correlativo: ${prefix}-${String(maxNum + 1).padStart(3, '0')})`);
+    console.log(`  ${c.dim('Task prefix:')} ${c.bold(prefix)} (next ID: ${prefix}-${String(maxNum + 1).padStart(3, '0')})`);
     if (dryRun) {
-      console.log(`  ${c.yellow('Modo simulación (--dry-run):')} Ningún archivo será modificado.\n`);
+      console.log(`  ${c.yellow('Dry-run mode (--dry-run):')} No files will be modified.\n`);
     }
 
     let importedCount = 0;
     for (const item of result.items) {
       maxNum++;
       const taskId = `${prefix}-${String(maxNum).padStart(3, '0')}`;
-      const cleanTitle = (item.title || 'Sin título').replace(/[/\\?%*:|"<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 120);
+      const cleanTitle = (item.title || 'Untitled').replace(/[/\\?%*:|"<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 120);
       const filename = `${taskId} - ${cleanTitle}.md`;
       const taskContent = formatTaskMarkdown(item, taskId);
 
       if (dryRun) {
-        console.log(`  [SIMULADO] ${taskId} · ${item.title} (${item.status}, ${item.priority})`);
+        console.log(`  [DRY-RUN] ${taskId} · ${item.title} (${item.status}, ${item.priority})`);
       } else {
         fs.writeFileSync(path.join(tasksDir, filename), taskContent, 'utf8');
       }
@@ -486,10 +486,10 @@ async function main() {
     }
 
     if (dryRun) {
-      console.log(`\n  ${c.green('✔')}  Simulación completada: ${importedCount} tareas listas para importar.`);
+      console.log(`\n  ${c.green('✔')}  Dry-run complete: ${importedCount} tasks ready to import.`);
     } else {
-      console.log(`\n  ${c.green('✔')}  ${importedCount} tareas importadas con éxito en backlog/tasks/`);
-      console.log(`  ${c.dim('Ejecuta "gripm export" si necesitas generar un BACKLOG.md consolidado.')}`);
+      console.log(`\n  ${c.green('✔')}  Imported ${importedCount} tasks into backlog/tasks/`);
+      console.log(`  ${c.dim('Run "gripm export" if you need to generate a consolidated BACKLOG.md.')}`);
     }
     return;
   }
@@ -521,10 +521,10 @@ async function main() {
     const crypto = await import('node:crypto');
     const token = process.env.GRIPM_TOKEN || crypto.randomBytes(16).toString('hex');
     process.env.GRIPM_TOKEN = token;
-    console.warn(`\n  ${c.yellow('▲')}  ${c.yellow('Advertencia de seguridad: Enlazando a 0.0.0.0 (red local).')}`);
-    console.log(`  ${c.dim('➜')}  ${c.dim('Token de acceso:')}  ${token}`);
-    console.log(`  ${c.dim('➜')}  ${c.dim('Acceso local:')}    ${c.cyan('http://localhost:4100/')}`);
-    console.log(`  ${c.dim('➜')}  ${c.dim('Acceso en LAN:')}    ${c.cyan(`http://<IP-LAN>:4100/?token=${token}`)}\n`);
+    console.warn(`\n  ${c.yellow('▲')}  ${c.yellow('Security warning: Binding to 0.0.0.0 (local network).')}`);
+    console.log(`  ${c.dim('➜')}  ${c.dim('Access token:')}     ${token}`);
+    console.log(`  ${c.dim('➜')}  ${c.dim('Local access:')}     ${c.cyan('http://localhost:4100/')}`);
+    console.log(`  ${c.dim('➜')}  ${c.dim('LAN access:')}       ${c.cyan(`http://<LAN-IP>:4100/?token=${token}`)}\n`);
   }
 
   let targetRepo = process.cwd();
@@ -676,7 +676,7 @@ async function main() {
 
   const resolvedPort = await findAvailablePort(port, host);
   if (resolvedPort !== port) {
-    console.log(`\n  ${c.yellow('▲')}  Puerto ${port} ocupado en el sistema. Utilizando puerto disponible ${resolvedPort}...`);
+    console.log(`\n  ${c.yellow('▲')}  Port ${port} is already in use. Using available port ${resolvedPort}...`);
   }
 
   if (isDev) {
@@ -828,7 +828,7 @@ async function main() {
         }
         res.statusCode = 503;
         res.setHeader('Content-Type', 'text/html; charset=utf-8');
-        res.end('<h1>dist/index.html no encontrado</h1><p>Ejecuta <code>npm run build</code> antes de iniciar gripm en produccion.</p>');
+        res.end('<h1>dist/index.html not found</h1><p>Run <code>npm run build</code> before starting gripm in production mode.</p>');
         return;
       }
 
@@ -872,11 +872,11 @@ async function main() {
   }
 
   console.log(`
-  ${c.bold('gripm')} ${c.dim(`v${currentVersion}`)}  ${c.green('listo')}
+  ${c.bold('gripm')} ${c.dim(`v${currentVersion}`)}  ${c.green('ready')}
 
-  ${c.green('➜')}  ${c.bold('Tablero:')}     ${c.cyan(url)}
-  ${c.dim('➜')}  ${c.dim('Proyecto:')}    ${targetRepo}
-  ${c.dim('➜')}  ${c.dim('Modo:')}        ${storageType.toUpperCase()} ${c.dim('(tiempo real)')}
+  ${c.green('➜')}  ${c.bold('Board:')}       ${c.cyan(url)}
+  ${c.dim('➜')}  ${c.dim('Project:')}     ${targetRepo}
+  ${c.dim('➜')}  ${c.dim('Mode:')}        ${storageType.toUpperCase()} ${c.dim('(live)')}
 `);
 
   const cachedUpdate = getCachedUpdateInfo(currentVersion);
@@ -906,6 +906,6 @@ async function main() {
 }
 
 main().catch((err) => {
-  console.error('Error al iniciar gripm:', err);
+  console.error('Failed to start gripm:', err);
   process.exit(1);
 });

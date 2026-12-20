@@ -76,31 +76,31 @@ try {
 
   // 5. DEV-209: Verificar consistencia de --help y subcomandos de ayuda en CLI
   const helpOutput = execSync('node bin/gripm.js --help', { encoding: 'utf8' });
-  if (!helpOutput.includes('Comandos:') || !helpOutput.includes('Opciones de Cockpit:') || !helpOutput.includes('--single') || !helpOutput.includes('127.0.0.1')) {
+  if (!helpOutput.includes('Commands:') || !helpOutput.includes('Cockpit Options:') || !helpOutput.includes('--single') || !helpOutput.includes('127.0.0.1')) {
     throw new Error('DEV-209 FAILED: node bin/gripm.js --help no incluye las secciones y opciones esperadas.');
   }
   console.log('✅ DEV-209: node bin/gripm.js --help verificado con éxito');
 
   const mcpHelpOutput = execSync('node bin/gripm.js mcp --help', { encoding: 'utf8' });
-  if (!mcpHelpOutput.includes('gripm mcp - Servidor Model Context Protocol')) {
+  if (!mcpHelpOutput.includes('gripm mcp - Model Context Protocol')) {
     throw new Error('DEV-209 FAILED: node bin/gripm.js mcp --help falló.');
   }
   console.log('✅ DEV-209: node bin/gripm.js mcp --help verificado con éxito');
 
   const standaloneMcpHelp = execSync('node bin/gripm-mcp.js --help', { encoding: 'utf8' });
-  if (!standaloneMcpHelp.includes('gripm-mcp - Servidor Model Context Protocol')) {
+  if (!standaloneMcpHelp.includes('gripm-mcp - Servidor Model Context Protocol') && !standaloneMcpHelp.includes('gripm-mcp - Model Context Protocol')) {
     throw new Error('DEV-209 FAILED: node bin/gripm-mcp.js --help falló.');
   }
   console.log('✅ DEV-209: node bin/gripm-mcp.js --help verificado con éxito');
 
   const playbookHelp = execSync('node bin/gripm.js playbook --help', { encoding: 'utf8' });
-  if (!playbookHelp.includes('gripm playbook - Herramientas y sincronización')) {
+  if (!playbookHelp.includes('gripm playbook - Gripm Playbook tools')) {
     throw new Error('DEV-209 FAILED: node bin/gripm.js playbook --help falló.');
   }
   console.log('✅ DEV-209: node bin/gripm.js playbook --help verificado con éxito');
 
   const playbookSyncHelp = execSync('node bin/gripm.js playbook sync --help', { encoding: 'utf8' });
-  if (!playbookSyncHelp.includes('gripm playbook sync [opciones]')) {
+  if (!playbookSyncHelp.includes('gripm playbook sync [options]')) {
     throw new Error('DEV-209 FAILED: node bin/gripm.js playbook sync --help falló.');
   }
   console.log('✅ DEV-209: node bin/gripm.js playbook sync --help verificado con éxito');
@@ -108,26 +108,26 @@ try {
   // 6. DEV-215: Verificar tolerancia de flags variantes (--h, -help) y separación de binario MCP
   for (const flag of ['--h', '-help', '-h']) {
     const mainHelpVariant = execSync(`node bin/gripm.js ${flag}`, { encoding: 'utf8' });
-    if (!mainHelpVariant.includes('gripm CLI - productos locales')) {
+    if (!mainHelpVariant.includes('gripm CLI - Local-first Git backlog')) {
       throw new Error(`DEV-215 FAILED: node bin/gripm.js ${flag} no desplegó la ayuda esperada.`);
     }
     const mcpHelpVariant = execSync(`node bin/gripm.js mcp ${flag}`, { encoding: 'utf8' });
-    if (!mcpHelpVariant.includes('gripm mcp - Servidor Model Context Protocol')) {
+    if (!mcpHelpVariant.includes('gripm mcp - Model Context Protocol')) {
       throw new Error(`DEV-215 FAILED: node bin/gripm.js mcp ${flag} no desplegó la ayuda esperada.`);
     }
     const standaloneMcpVariant = execSync(`node bin/gripm-mcp.js ${flag}`, { encoding: 'utf8' });
-    if (!standaloneMcpVariant.includes('gripm-mcp - Servidor Model Context Protocol')) {
+    if (!standaloneMcpVariant.includes('gripm-mcp - Servidor Model Context Protocol') && !standaloneMcpVariant.includes('gripm-mcp - Model Context Protocol')) {
       throw new Error(`DEV-215 FAILED: node bin/gripm-mcp.js ${flag} no desplegó la ayuda esperada.`);
     }
   }
 
   const playbookVariant = execSync('node bin/gripm.js playbook --h', { encoding: 'utf8' });
-  if (!playbookVariant.includes('gripm playbook - Herramientas y sincronización')) {
+  if (!playbookVariant.includes('gripm playbook - Gripm Playbook tools')) {
     throw new Error('DEV-215 FAILED: node bin/gripm.js playbook --h falló.');
   }
 
   const playbookSyncVariant = execSync('node bin/gripm.js playbook sync --h', { encoding: 'utf8' });
-  if (!playbookSyncVariant.includes('gripm playbook sync [opciones]')) {
+  if (!playbookSyncVariant.includes('gripm playbook sync [options]')) {
     throw new Error('DEV-215 FAILED: node bin/gripm.js playbook sync --h falló.');
   }
 

@@ -87,7 +87,7 @@ try {
       ...commandArgs
     ], { cwd: tempDir, encoding: 'utf8', timeout: 5000 });
     assert.equal(invalidCommand.status, 1, `${commandArgs.join(' ')} debe rechazarse explícitamente`);
-    assert.match(invalidCommand.stderr, /Comando desconocido|Uso: gripm playbook sync/,
+    assert.match(invalidCommand.stderr, /Unknown command|Usage: gripm playbook sync/,
       `${commandArgs.join(' ')} debe indicar el comando válido`);
   }
   console.log('✅ bin/gripm.js --help ejecutó exitosamente desde el paquete empaquetado.');

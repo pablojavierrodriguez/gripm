@@ -28,21 +28,21 @@ export interface ExportCommandOptions {
 
 export function printExportHelp(): void {
   console.log(`
-  gripm export - Genera el reporte consolidado BACKLOG.md bajo demanda
+  gripm export - Generate consolidated BACKLOG.md report on demand
 
-  Uso:
-    gripm export [opciones]
+  Usage:
+    gripm export [options]
 
-  Descripción:
-    Exporta las tareas del backlog (Markdown o JSON) a un único archivo Markdown
-    consolidado (por defecto BACKLOG.md en la raíz del repositorio).
+  Description:
+    Exports backlog tasks (Markdown or JSON) into a single consolidated
+    Markdown file (default: BACKLOG.md in the repository root).
 
-  Opciones:
-    --repo, -r <ruta>              Repositorio de destino (por defecto: directorio actual)
-    --out, -o <ruta>               Archivo de salida (por defecto: <repo>/BACKLOG.md)
-    --check                        Verifica si el archivo de salida coincide con las tareas sin escribir
-    --staged                       Lee las tareas desde el índice staged de Git
-    --help, -h                     Muestra esta ayuda
+  Options:
+    --repo, -r <path>              Target repository (default: current directory)
+    --out, -o <path>               Output file path (default: <repo>/BACKLOG.md)
+    --check                        Verify whether output matches tasks without writing
+    --staged                       Read tasks from the Git staged index
+    --help, -h                     Show this help
 `);
 }
 
@@ -134,15 +134,15 @@ export async function runExportCommand(rawArgs: string[]): Promise<void> {
 
   const targetRepo = opts.repo ? path.resolve(opts.repo) : process.cwd();
   if (!fs.existsSync(targetRepo)) {
-    console.error(`\n  ${c.red('✖')} Error: El directorio especificado no existe: "${targetRepo}".\n`);
+    console.error(`\n  ${c.red('✖')} Error: Specified directory does not exist: "${targetRepo}".\n`);
     process.exitCode = 1;
     return;
   }
 
   const project = resolveProjectForCli(targetRepo);
   if (!project) {
-    console.error(`\n  ${c.red('✖')} Error: No se encontró un proyecto de gripm inicializado en "${targetRepo}".`);
-    console.error(`    Ejecuta 'gripm --init' en este directorio para inicializarlo.\n`);
+    console.error(`\n  ${c.red('✖')} Error: No initialized gripm project found in "${targetRepo}".`);
+    console.error(`    Run 'gripm --init' in this directory to initialize it.\n`);
     process.exitCode = 1;
     return;
   }
@@ -177,7 +177,7 @@ export async function runExportCommand(rawArgs: string[]): Promise<void> {
           stdio: ['pipe', 'pipe', 'pipe'],
         });
       } catch {
-        console.error(`  ${c.red('✖')} BACKLOG.md no está presente en el índice de Git (stage).`);
+        console.error(`  ${c.red('✖')} BACKLOG.md is not present in the Git staged index.`);
         process.exitCode = 1;
         return;
       }
@@ -190,16 +190,16 @@ export async function runExportCommand(rawArgs: string[]): Promise<void> {
       s.replace(/^> Consolidado generado el \d{4}-\d{2}-\d{2} por gripm( ⚡)?\n?/m, '');
 
     if (stripDateHeader(normalizeLf(existing)) !== stripDateHeader(normalizeLf(md))) {
-      console.error(`  ${c.red('✖')} ${path.basename(exportPath)} no coincide con el estado actual de las tareas.`);
-      console.error(`    ${c.yellow('▲')} Ejecuta "gripm export" para regenerarlo.\n`);
+      console.error(`  ${c.red('✖')} ${path.basename(exportPath)} is out of sync with current tasks.`);
+      console.error(`    ${c.yellow('▲')} Run "gripm export" to regenerate it.\n`);
       process.exitCode = 1;
       return;
     }
 
-    console.log(`  ${c.green('✔')} ${path.basename(exportPath)} sincronizado (modo solo lectura).`);
+    console.log(`  ${c.green('✔')} ${path.basename(exportPath)} synchronized (read-only check).`);
     return;
   }
 
   atomicWriteFileSync(exportPath, md, 'utf8');
-  console.log(`  ${c.green('✔')} Backlog consolidado exportado a: ${exportPath} (${tasks.length} tareas)`);
+  console.log(`  ${c.green('✔')} Consolidated backlog exported to: ${exportPath} (${tasks.length} tasks)`);
 }

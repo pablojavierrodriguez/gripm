@@ -207,7 +207,7 @@ try {
   );
   assert.strictEqual(cliResSuccess.status, 0, 'CLI con --force debe salir con código 0');
   const successCombined = (cliResSuccess.stdout || '') + (cliResSuccess.stderr || '');
-  assert.ok(successCombined.includes('Actualización masiva completada'), 'CLI con --force debe completar exitosamente');
+  assert.ok(successCombined.includes('Bulk update complete'), 'CLI con --force debe completar exitosamente');
   assert.ok(successCombined.includes('Gatekeeper Audit'), 'CLI debe mostrar advertencia de auditoría');
   console.log('✅ Test 5 aprobado: Gatekeeper activo y auditado en CLI.');
 

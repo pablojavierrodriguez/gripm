@@ -45,29 +45,27 @@ export interface AddCliOptions {
 
 export function printAddHelp(): void {
   console.log(`
-  gripm add - Captura rápida de tareas desde la terminal sin abrir el navegador
+  gripm add - Quick task capture from the terminal without opening the browser
 
-  Uso:
-    gripm add "<título>" [opciones]
-    gripm add --title "<título>" [opciones]
+  Usage:
+    gripm add "<title>" [options]
+    gripm add --title "<title>" [options]
 
-  Descripción:
-    Crea una nueva tarea en el proyecto de forma instantánea y local,
-    utilizando el motor de almacenamiento configurado (Markdown o JSON).
-    Sincroniza automáticamente BACKLOG.md si corresponde.
+  Description:
+    Creates a new task locally using the configured storage engine (Markdown or JSON).
 
-  Opciones:
-    --title, -t <texto>            Título de la tarea (o como argumento posicional)
-    --priority, -p <prioridad>     Prioridad: low, medium, high, urgent, p0, p1, p2, p3 (defecto: medium)
-    --type <tipo>                  Tipo: feature, bug, spike, chore, task (defecto: feature)
-    --due, --due-date <YYYY-MM-DD> Fecha de vencimiento
-    --description, -d <texto>      Descripción o notas de la tarea
-    --estimate, -e <valor>         Estimación (puntos de historia o valor libre)
-    --labels, -l <etiquetas>       Etiquetas separadas por comas (ej: "cli,ux")
-    --sprint, -s <sprint>          Nombre del sprint asignado (ej: "Sprint 1")
-    --repo, -r <ruta>              Ruta al proyecto destino (defecto: directorio actual)
-    --json                         Emite el resultado en formato JSON estructurado
-    --help, -h                     Muestra esta ayuda
+  Options:
+    --title, -t <text>             Task title (or positional argument)
+    --priority, -p <priority>      Priority: low, medium, high, urgent, p0, p1, p2, p3 (default: medium)
+    --type <type>                  Type: feature, bug, spike, chore, task (default: feature)
+    --due, --due-date <YYYY-MM-DD> Due date
+    --description, -d <text>       Task description or notes
+    --estimate, -e <value>         Estimate (story points or free value)
+    --labels, -l <labels>          Comma-separated labels (e.g., "cli,ux")
+    --sprint, -s <sprint>          Target sprint name (e.g., "Sprint 1")
+    --repo, -r <path>              Target project directory (default: current directory)
+    --json                         Emit structured JSON output
+    --help, -h                     Show this help
 `);
 }
 
@@ -183,9 +181,9 @@ export async function runAddCommand(rawArgs: string[]): Promise<void> {
   }
 
   if (!opts.title || !opts.title.trim()) {
-    console.error(`\n  ${c.red('✖')} Error: Debes especificar el título de la tarea.`);
-    console.error(`    Uso: gripm add "<título>" [--priority high] [--type bug] [--due YYYY-MM-DD]`);
-    console.error(`    Ejecuta "gripm add --help" para ver todas las opciones disponibles.\n`);
+    console.error(`\n  ${c.red('✖')} Error: Task title is required.`);
+    console.error(`    Usage: gripm add "<title>" [--priority high] [--type bug] [--due YYYY-MM-DD]`);
+    console.error(`    Run "gripm add --help" to see all available options.\n`);
     process.exitCode = 1;
     return;
   }
@@ -194,8 +192,8 @@ export async function runAddCommand(rawArgs: string[]): Promise<void> {
     const isFormatValid = /^\d{4}-\d{2}-\d{2}$/.test(opts.due);
     const parsedTime = Date.parse(opts.due);
     if (!isFormatValid || isNaN(parsedTime)) {
-      console.error(`\n  ${c.red('✖')} Error: Formato de fecha inválido para --due: "${opts.due}".`);
-      console.error(`    Debe seguir el formato YYYY-MM-DD (ej: 2026-12-31).\n`);
+      console.error(`\n  ${c.red('✖')} Error: Invalid date format for --due: "${opts.due}".`);
+      console.error(`    Expected format: YYYY-MM-DD (e.g., 2026-12-31).\n`);
       process.exitCode = 1;
       return;
     }
@@ -203,15 +201,15 @@ export async function runAddCommand(rawArgs: string[]): Promise<void> {
 
   const targetRepo = opts.repo ? path.resolve(opts.repo) : process.cwd();
   if (!fs.existsSync(targetRepo)) {
-    console.error(`\n  ${c.red('✖')} Error: El directorio especificado no existe: "${targetRepo}".\n`);
+    console.error(`\n  ${c.red('✖')} Error: Specified directory does not exist: "${targetRepo}".\n`);
     process.exitCode = 1;
     return;
   }
 
   const project = resolveProjectForCli(targetRepo);
   if (!project) {
-    console.error(`\n  ${c.red('✖')} Error: No se encontró un proyecto de gripm inicializado en "${targetRepo}".`);
-    console.error(`    Ejecuta 'gripm --init' en este directorio para inicializarlo.\n`);
+    console.error(`\n  ${c.red('✖')} Error: No initialized gripm project found in "${targetRepo}".`);
+    console.error(`    Run 'gripm --init' in this directory to initialize it.\n`);
     process.exitCode = 1;
     return;
   }
@@ -230,7 +228,7 @@ export async function runAddCommand(rawArgs: string[]): Promise<void> {
 
   const result = BacklogService.createTask(project, taskPayload);
   if (!result.ok || !result.task) {
-    console.error(`\n  ${c.red('✖')} Error: No se pudo crear la tarea en el storage.`);
+    console.error(`\n  ${c.red('✖')} Error: Failed to create task in storage.`);
     process.exitCode = 1;
     return;
   }
@@ -250,22 +248,22 @@ export async function runAddCommand(rawArgs: string[]): Promise<void> {
   const code = created.code || created.id;
   const relFile = result.savedFile ? path.relative(targetRepo, result.savedFile) : '';
 
-  console.log(`\n  ${c.green('✔')} Tarea creada exitosamente: ${c.bold(`[${code}]`)} ${c.dim(`(${created.priority} / ${created.type})`)}`);
-  console.log(`    ${c.bold('Título:')}      ${created.title}`);
+  console.log(`\n  ${c.green('✔')} Task created: ${c.bold(`[${code}]`)} ${c.dim(`(${created.priority} / ${created.type})`)}`);
+  console.log(`    ${c.bold('Title:')}       ${created.title}`);
   if (created.dueDate) {
-    console.log(`    ${c.bold('Vencimiento:')} ${created.dueDate}`);
+    console.log(`    ${c.bold('Due:')}         ${created.dueDate}`);
   }
   if (created.estimate !== undefined && created.estimate !== null && created.estimate !== '') {
-    console.log(`    ${c.bold('Estimación:')}  ${created.estimate}`);
+    console.log(`    ${c.bold('Estimate:')}    ${created.estimate}`);
   }
   if (created.labels && created.labels.length > 0) {
-    console.log(`    ${c.bold('Etiquetas:')}   ${created.labels.join(', ')}`);
+    console.log(`    ${c.bold('Labels:')}      ${created.labels.join(', ')}`);
   }
   if (created.sprint) {
     console.log(`    ${c.bold('Sprint:')}      ${created.sprint}`);
   }
   if (relFile) {
-    console.log(`    ${c.bold('Archivo:')}     ${relFile}`);
+    console.log(`    ${c.bold('File:')}        ${relFile}`);
   }
   console.log('');
 }

@@ -158,30 +158,30 @@ const c = {
 
 function printUsage() {
   console.log(`
-  ${c.bold('gripm')} ${c.dim('·')} Gestión, Auditoría y Mutaciones de Backlog
+  ${c.bold('gripm')} ${c.dim('·')} Backlog Management, Audit & Mutations
 
-${c.bold('Uso:')}
-  gripm [comando] [opciones]
-  npm run tasks -- [opciones]
+${c.bold('Usage:')}
+  gripm [command] [options]
+  npm run tasks -- [options]
 
-${c.bold('Comandos / Modos:')}
-  list                 (Por defecto) Lista las tareas con filtros aplicados
-  audit                Ejecuta auditoría estática de salud, límites LOC y calidad
-  --stats              Muestra un panel consolidado de métricas y agrupación por prefijo
-  --update-status <s>  Actualiza masivamente el estado de todas las tareas filtradas
+${c.bold('Commands / Modes:')}
+  list                 (Default) List tasks with applied filters
+  audit                Run static code health, LOC budget, and quality audit
+  --stats              Show consolidated metrics and grouping by task prefix
+  --update-status <s>  Bulk-update status for all filtered tasks
 
-${c.bold('Filtros:')}
-  --open, -o           Muestra solo tareas abiertas (excluye done, dismissed, released)
-  --prefix <prefijo>   Filtra por prefijo de código (ej: FEAT, BUG, DEV)
-  --ids <id1,id2>      Filtra por lista explícita de IDs separados por coma
-  --status <estado>    Filtra por estado (draft, doing, review, ready, done)
-  --priority <prio>    Filtra por prioridad (urgent, high, medium, low)
-  --sprint <milestone> Filtra por sprint / milestone (ej: v1.1.0)
-  --project <id>       ID del proyecto (por defecto el activo)
-  --limit <n>          Cantidad máxima a mostrar (por defecto 30)
-  --search <texto>     Filtra por texto en título o etiquetas
-  --json               Emite la salida en formato JSON
-  --help, -h           Muestra esta ayuda
+${c.bold('Filters:')}
+  --open, -o           Show open tasks only (excludes done, dismissed, released)
+  --prefix <prefix>    Filter by code prefix (e.g., FEAT, BUG, DEV)
+  --ids <id1,id2>      Filter by comma-separated list of task IDs
+  --status <status>    Filter by status (draft, doing, review, ready, done)
+  --priority <prio>    Filter by priority (urgent, high, medium, low)
+  --sprint <milestone> Filter by sprint / milestone (e.g., v1.1.0)
+  --project <id>       Project ID (defaults to active project)
+  --limit <n>          Maximum items to display (default: 30)
+  --search <text>      Filter by text in title or labels
+  --json               Emit output as JSON
+  --help, -h           Show this help
 `);
 }
 
@@ -223,7 +223,7 @@ async function main() {
 
   const project = getProject(projectId);
   if (!project) {
-    console.error(`  ${c.red('✖')} No se encontró ningún proyecto registrado en gripm.`);
+    console.error(`  ${c.red('✖')} No registered gripm project found.`);
     process.exit(1);
   }
 
@@ -255,7 +255,7 @@ async function main() {
             stdio: ['pipe', 'pipe', 'pipe']
           });
         } catch {
-          console.error(`  ${c.red('✖')} BACKLOG.md no está presente en el índice de Git (stage).`);
+          console.error(`  ${c.red('✖')} BACKLOG.md is not present in the Git staged index.`);
           process.exit(1);
         }
       } else {
@@ -279,23 +279,23 @@ async function main() {
         }
 
         if (differingFiles.length > 0) {
-          console.error(`  ${c.red('✖')} BACKLOG.md ${isStaged ? 'en el índice de Git ' : ''}no coincide con el estado de las tareas:`);
+          console.error(`  ${c.red('✖')} BACKLOG.md ${isStaged ? 'in the Git index ' : ''}is out of sync with task files:`);
           differingFiles.slice(0, 5).forEach(f => console.error(`    ${c.dim('•')} ${f}`));
           if (differingFiles.length > 5) {
-            console.error(`    ${c.dim('...')} y ${differingFiles.length - 5} tarea(s) más.`);
+            console.error(`    ${c.dim('...')} and ${differingFiles.length - 5} more task(s).`);
           }
-          console.error(`    ${c.yellow('▲')} Acción requerida: Regenera BACKLOG.md ${isStaged ? 'desde el índice y stagealo' : 'con npm run backlog:sync'}.\n`);
+          console.error(`    ${c.yellow('▲')} Action required: Regenerate BACKLOG.md ${isStaged ? 'from staged files and stage it' : 'with npm run backlog:sync'}.\n`);
         } else {
-          console.error(`  ${c.red('✖')} BACKLOG.md ${isStaged ? 'en el índice de Git ' : ''}está desactualizado respecto a las tareas en backlog/tasks/. Ejecuta: npm run backlog:sync`);
+          console.error(`  ${c.red('✖')} BACKLOG.md ${isStaged ? 'in the Git index ' : ''}is out of sync with backlog/tasks/. Run: npm run backlog:sync`);
         }
         process.exit(1);
       }
-      console.log(`  ${c.green('✔')} BACKLOG.md ${isStaged ? '(índice Git) ' : ''}100% sincronizado (modo solo lectura).`);
+      console.log(`  ${c.green('✔')} BACKLOG.md ${isStaged ? '(Git index) ' : ''}100% synchronized (read-only check).`);
       return;
     }
 
     atomicWriteFileSync(exportPath, md, 'utf8');
-    console.log(`  ${c.green('✔')} Backlog consolidado exportado exitosamente a: ${exportPath}`);
+    console.log(`  ${c.green('✔')} Consolidated backlog exported successfully to: ${exportPath}`);
     return;
   }
 
@@ -340,19 +340,19 @@ async function main() {
       return;
     }
 
-    console.log(`\n  ${c.bold('gripm')} ${c.dim('·')} Métricas de Backlog: ${c.bold(project.name)} ${c.dim(`[${project.storageType.toUpperCase()}]`)}\n`);
-    console.log(`  Total Ítems:       ${c.bold(String(total))}`);
-    console.log(`  Abiertos:          ${openCount} ${c.dim(`(${total > 0 ? Math.round((openCount / total) * 100) : 0}%)`)}`);
-    console.log(`  Terminados:        ${doneCount} ${c.dim(`(${completionRate}%)`)}`);
-    console.log(`  Tasa de Avance:    [${c.green('█'.repeat(Math.round(completionRate / 5)))}${c.dim('░'.repeat(20 - Math.round(completionRate / 5)))}] ${completionRate}%\n`);
+    console.log(`\n  ${c.bold('gripm')} ${c.dim('·')} Backlog Metrics: ${c.bold(project.name)} ${c.dim(`[${project.storageType.toUpperCase()}]`)}\n`);
+    console.log(`  Total Items:       ${c.bold(String(total))}`);
+    console.log(`  Open:              ${openCount} ${c.dim(`(${total > 0 ? Math.round((openCount / total) * 100) : 0}%)`)}`);
+    console.log(`  Completed:         ${doneCount} ${c.dim(`(${completionRate}%)`)}`);
+    console.log(`  Completion Rate:   [${c.green('█'.repeat(Math.round(completionRate / 5)))}${c.dim('░'.repeat(20 - Math.round(completionRate / 5)))}] ${completionRate}%\n`);
 
-    console.log(`  ${c.bold('Por Estado:')}`);
+    console.log(`  ${c.bold('By Status:')}`);
     for (const [st, cnt] of Object.entries(byStatus)) {
       console.log(`    ${c.dim('•')} ${st.padEnd(12, ' ')} : ${cnt}`);
     }
 
-    console.log(`\n  ${c.bold('Agrupación por Prefijo de Tarea:')}`);
-    console.log(`    Prefijo          Total      Abiertas   Terminadas`);
+    console.log(`\n  ${c.bold('By Task Prefix:')}`);
+    console.log(`    Prefix           Total      Open       Completed`);
     console.log(`    ${c.dim('───────────────  ─────────  ─────────  ──────────')}`);
     for (const [pfx, data] of Object.entries(byPrefix)) {
       console.log(`    ${pfx.padEnd(15, ' ')}  ${String(data.total).padEnd(9, ' ')}  ${String(data.open).padEnd(9, ' ')}  ${data.done}`);
@@ -411,7 +411,7 @@ async function main() {
     const newStatus = normalizeStatus(updateStatus);
 
     if (tasks.length === 0) {
-      console.log(`  ${c.yellow('▲')} No hay tareas que coincidan con los filtros para actualizar.`);
+      console.log(`  ${c.yellow('▲')} No tasks matched the filters to update.`);
       return;
     }
 
@@ -430,9 +430,9 @@ async function main() {
         console.warn(`\n  ${c.yellow('▲')} ${res.warning}`);
       }
 
-      console.log(`\n  ${c.green('✔')} Actualización masiva completada: ${res.updatedCount} tareas pasadas a estado '${newStatus}'.\n`);
+      console.log(`\n  ${c.green('✔')} Bulk update complete: ${res.updatedCount} tasks moved to '${newStatus}'.\n`);
     } catch (err: any) {
-      console.error(`\n  ${c.red('✖')} Error al actualizar tareas: ${err.message}\n`);
+      console.error(`\n  ${c.red('✖')} Failed to update tasks: ${err.message}\n`);
       process.exit(1);
     }
     return;
@@ -452,10 +452,10 @@ async function main() {
   }
 
   console.log(`\n  ${c.bold('gripm')} ${c.dim('·')} Backlog: ${project.name} ${c.dim(`(${project.storageType.toUpperCase()})`)}`);
-  console.log(`  Mostrando ${sliced.length} de ${totalFiltered} tareas ${openOnly ? 'abiertas' : ''}:\n`);
+  console.log(`  Showing ${sliced.length} of ${totalFiltered} ${openOnly ? 'open ' : ''}tasks:\n`);
 
   if (sliced.length === 0) {
-    console.log('  (No hay tareas que coincidan con los filtros)\n');
+    console.log('  (No tasks match the current filters)\n');
     return;
   }
 
@@ -471,7 +471,7 @@ async function main() {
   });
 
   if (totalFiltered > limit) {
-    console.log(`\n  ... y ${totalFiltered - limit} tareas más (usa --limit ${totalFiltered} para ver todas)`);
+    console.log(`\n  ... and ${totalFiltered - limit} more task(s) (use --limit ${totalFiltered} to view all)`);
   }
   console.log('');
 }

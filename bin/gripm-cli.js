@@ -4558,30 +4558,30 @@ var c4 = {
 };
 function printUsage() {
   console.log(`
-  ${c4.bold("gripm")} ${c4.dim("\xB7")} Gesti\xF3n, Auditor\xEDa y Mutaciones de Backlog
+  ${c4.bold("gripm")} ${c4.dim("\xB7")} Backlog Management, Audit & Mutations
 
-${c4.bold("Uso:")}
-  gripm [comando] [opciones]
-  npm run tasks -- [opciones]
+${c4.bold("Usage:")}
+  gripm [command] [options]
+  npm run tasks -- [options]
 
-${c4.bold("Comandos / Modos:")}
-  list                 (Por defecto) Lista las tareas con filtros aplicados
-  audit                Ejecuta auditor\xEDa est\xE1tica de salud, l\xEDmites LOC y calidad
-  --stats              Muestra un panel consolidado de m\xE9tricas y agrupaci\xF3n por prefijo
-  --update-status <s>  Actualiza masivamente el estado de todas las tareas filtradas
+${c4.bold("Commands / Modes:")}
+  list                 (Default) List tasks with applied filters
+  audit                Run static code health, LOC budget, and quality audit
+  --stats              Show consolidated metrics and grouping by task prefix
+  --update-status <s>  Bulk-update status for all filtered tasks
 
-${c4.bold("Filtros:")}
-  --open, -o           Muestra solo tareas abiertas (excluye done, dismissed, released)
-  --prefix <prefijo>   Filtra por prefijo de c\xF3digo (ej: FEAT, BUG, DEV)
-  --ids <id1,id2>      Filtra por lista expl\xEDcita de IDs separados por coma
-  --status <estado>    Filtra por estado (draft, doing, review, ready, done)
-  --priority <prio>    Filtra por prioridad (urgent, high, medium, low)
-  --sprint <milestone> Filtra por sprint / milestone (ej: v1.1.0)
-  --project <id>       ID del proyecto (por defecto el activo)
-  --limit <n>          Cantidad m\xE1xima a mostrar (por defecto 30)
-  --search <texto>     Filtra por texto en t\xEDtulo o etiquetas
-  --json               Emite la salida en formato JSON
-  --help, -h           Muestra esta ayuda
+${c4.bold("Filters:")}
+  --open, -o           Show open tasks only (excludes done, dismissed, released)
+  --prefix <prefix>    Filter by code prefix (e.g., FEAT, BUG, DEV)
+  --ids <id1,id2>      Filter by comma-separated list of task IDs
+  --status <status>    Filter by status (draft, doing, review, ready, done)
+  --priority <prio>    Filter by priority (urgent, high, medium, low)
+  --sprint <milestone> Filter by sprint / milestone (e.g., v1.1.0)
+  --project <id>       Project ID (defaults to active project)
+  --limit <n>          Maximum items to display (default: 30)
+  --search <text>      Filter by text in title or labels
+  --json               Emit output as JSON
+  --help, -h           Show this help
 `);
 }
 async function main() {
@@ -4615,7 +4615,7 @@ async function main() {
   const limit = limitStr ? parseInt(limitStr, 10) : showStats ? 999999 : 30;
   const project = getProject(projectId);
   if (!project) {
-    console.error(`  ${c4.red("\u2716")} No se encontr\xF3 ning\xFAn proyecto registrado en gripm.`);
+    console.error(`  ${c4.red("\u2716")} No registered gripm project found.`);
     process.exit(1);
   }
   let tasks = loadTasks(project);
@@ -4643,7 +4643,7 @@ async function main() {
             stdio: ["pipe", "pipe", "pipe"]
           });
         } catch {
-          console.error(`  ${c4.red("\u2716")} BACKLOG.md no est\xE1 presente en el \xEDndice de Git (stage).`);
+          console.error(`  ${c4.red("\u2716")} BACKLOG.md is not present in the Git staged index.`);
           process.exit(1);
         }
       } else {
@@ -4664,23 +4664,23 @@ async function main() {
           }
         }
         if (differingFiles.length > 0) {
-          console.error(`  ${c4.red("\u2716")} BACKLOG.md ${isStaged ? "en el \xEDndice de Git " : ""}no coincide con el estado de las tareas:`);
+          console.error(`  ${c4.red("\u2716")} BACKLOG.md ${isStaged ? "in the Git index " : ""}is out of sync with task files:`);
           differingFiles.slice(0, 5).forEach((f) => console.error(`    ${c4.dim("\u2022")} ${f}`));
           if (differingFiles.length > 5) {
-            console.error(`    ${c4.dim("...")} y ${differingFiles.length - 5} tarea(s) m\xE1s.`);
+            console.error(`    ${c4.dim("...")} and ${differingFiles.length - 5} more task(s).`);
           }
-          console.error(`    ${c4.yellow("\u25B2")} Acci\xF3n requerida: Regenera BACKLOG.md ${isStaged ? "desde el \xEDndice y stagealo" : "con npm run backlog:sync"}.
+          console.error(`    ${c4.yellow("\u25B2")} Action required: Regenerate BACKLOG.md ${isStaged ? "from staged files and stage it" : "with npm run backlog:sync"}.
 `);
         } else {
-          console.error(`  ${c4.red("\u2716")} BACKLOG.md ${isStaged ? "en el \xEDndice de Git " : ""}est\xE1 desactualizado respecto a las tareas en backlog/tasks/. Ejecuta: npm run backlog:sync`);
+          console.error(`  ${c4.red("\u2716")} BACKLOG.md ${isStaged ? "in the Git index " : ""}is out of sync with backlog/tasks/. Run: npm run backlog:sync`);
         }
         process.exit(1);
       }
-      console.log(`  ${c4.green("\u2714")} BACKLOG.md ${isStaged ? "(\xEDndice Git) " : ""}100% sincronizado (modo solo lectura).`);
+      console.log(`  ${c4.green("\u2714")} BACKLOG.md ${isStaged ? "(Git index) " : ""}100% synchronized (read-only check).`);
       return;
     }
     atomicWriteFileSync(exportPath, md, "utf8");
-    console.log(`  ${c4.green("\u2714")} Backlog consolidado exportado exitosamente a: ${exportPath}`);
+    console.log(`  ${c4.green("\u2714")} Consolidated backlog exported successfully to: ${exportPath}`);
     return;
   }
   if (showStats) {
@@ -4719,20 +4719,20 @@ async function main() {
       return;
     }
     console.log(`
-  ${c4.bold("gripm")} ${c4.dim("\xB7")} M\xE9tricas de Backlog: ${c4.bold(project.name)} ${c4.dim(`[${project.storageType.toUpperCase()}]`)}
+  ${c4.bold("gripm")} ${c4.dim("\xB7")} Backlog Metrics: ${c4.bold(project.name)} ${c4.dim(`[${project.storageType.toUpperCase()}]`)}
 `);
-    console.log(`  Total \xCDtems:       ${c4.bold(String(total))}`);
-    console.log(`  Abiertos:          ${openCount} ${c4.dim(`(${total > 0 ? Math.round(openCount / total * 100) : 0}%)`)}`);
-    console.log(`  Terminados:        ${doneCount} ${c4.dim(`(${completionRate}%)`)}`);
-    console.log(`  Tasa de Avance:    [${c4.green("\u2588".repeat(Math.round(completionRate / 5)))}${c4.dim("\u2591".repeat(20 - Math.round(completionRate / 5)))}] ${completionRate}%
+    console.log(`  Total Items:       ${c4.bold(String(total))}`);
+    console.log(`  Open:              ${openCount} ${c4.dim(`(${total > 0 ? Math.round(openCount / total * 100) : 0}%)`)}`);
+    console.log(`  Completed:         ${doneCount} ${c4.dim(`(${completionRate}%)`)}`);
+    console.log(`  Completion Rate:   [${c4.green("\u2588".repeat(Math.round(completionRate / 5)))}${c4.dim("\u2591".repeat(20 - Math.round(completionRate / 5)))}] ${completionRate}%
 `);
-    console.log(`  ${c4.bold("Por Estado:")}`);
+    console.log(`  ${c4.bold("By Status:")}`);
     for (const [st, cnt] of Object.entries(byStatus)) {
       console.log(`    ${c4.dim("\u2022")} ${st.padEnd(12, " ")} : ${cnt}`);
     }
     console.log(`
-  ${c4.bold("Agrupaci\xF3n por Prefijo de Tarea:")}`);
-    console.log(`    Prefijo          Total      Abiertas   Terminadas`);
+  ${c4.bold("By Task Prefix:")}`);
+    console.log(`    Prefix           Total      Open       Completed`);
     console.log(`    ${c4.dim("\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500  \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500  \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500  \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500")}`);
     for (const [pfx, data] of Object.entries(byPrefix)) {
       console.log(`    ${pfx.padEnd(15, " ")}  ${String(data.total).padEnd(9, " ")}  ${String(data.open).padEnd(9, " ")}  ${data.done}`);
@@ -4779,7 +4779,7 @@ async function main() {
   if (updateStatus) {
     const newStatus = normalizeStatus(updateStatus);
     if (tasks.length === 0) {
-      console.log(`  ${c4.yellow("\u25B2")} No hay tareas que coincidan con los filtros para actualizar.`);
+      console.log(`  ${c4.yellow("\u25B2")} No tasks matched the filters to update.`);
       return;
     }
     const force = args.includes("--force") || args.includes("-f");
@@ -4796,11 +4796,11 @@ async function main() {
   ${c4.yellow("\u25B2")} ${res.warning}`);
       }
       console.log(`
-  ${c4.green("\u2714")} Actualizaci\xF3n masiva completada: ${res.updatedCount} tareas pasadas a estado '${newStatus}'.
+  ${c4.green("\u2714")} Bulk update complete: ${res.updatedCount} tasks moved to '${newStatus}'.
 `);
     } catch (err) {
       console.error(`
-  ${c4.red("\u2716")} Error al actualizar tareas: ${err.message}
+  ${c4.red("\u2716")} Failed to update tasks: ${err.message}
 `);
       process.exit(1);
     }
@@ -4819,10 +4819,10 @@ async function main() {
   }
   console.log(`
   ${c4.bold("gripm")} ${c4.dim("\xB7")} Backlog: ${project.name} ${c4.dim(`(${project.storageType.toUpperCase()})`)}`);
-  console.log(`  Mostrando ${sliced.length} de ${totalFiltered} tareas ${openOnly ? "abiertas" : ""}:
+  console.log(`  Showing ${sliced.length} of ${totalFiltered} ${openOnly ? "open " : ""}tasks:
 `);
   if (sliced.length === 0) {
-    console.log("  (No hay tareas que coincidan con los filtros)\n");
+    console.log("  (No tasks match the current filters)\n");
     return;
   }
   sliced.forEach((t, i) => {
@@ -4834,7 +4834,7 @@ async function main() {
   });
   if (totalFiltered > limit) {
     console.log(`
-  ... y ${totalFiltered - limit} tareas m\xE1s (usa --limit ${totalFiltered} para ver todas)`);
+  ... and ${totalFiltered - limit} more task(s) (use --limit ${totalFiltered} to view all)`);
   }
   console.log("");
 }

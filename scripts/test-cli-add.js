@@ -56,7 +56,7 @@ console.log('--- Test 1: Ayuda del comando (gripm add --help) ---');
 {
   const res = runGripm(['add', '--help']);
   assert.strictEqual(res.status, 0, 'gripm add --help debe salir con código 0');
-  assert.ok(res.stdout.includes('gripm add - Captura rápida de tareas'), 'Debe mostrar descripción del comando');
+  assert.ok(res.stdout.includes('gripm add - Quick task capture'), 'Debe mostrar descripción del comando');
   assert.ok(res.stdout.includes('--priority'), 'Debe documentar --priority');
   assert.ok(res.stdout.includes('--due'), 'Debe documentar --due');
   assert.ok(res.stdout.includes('--type'), 'Debe documentar --type');
@@ -69,7 +69,7 @@ console.log('--- Test 2: Validación de título obligatorio ---');
 {
   const res = runGripm(['add']);
   assert.strictEqual(res.status, 1, 'gripm add sin argumentos debe fallar con código 1');
-  assert.ok(res.stderr.includes('Debes especificar el título de la tarea'), 'Debe emitir mensaje de error de título');
+  assert.ok(res.stderr.includes('Task title is required'), 'Debe emitir mensaje de error de título');
   console.log('✅ Test 2 aprobado: Título obligatorio validado correctamente.\n');
 }
 
@@ -80,8 +80,8 @@ console.log('--- Test 3: Rechazo accionable en directorio no inicializado (AC #3
   try {
     const res = runGripm(['add', 'Tarea no inicializada', '--repo', tempDir]);
     assert.strictEqual(res.status, 1, 'Debe salir con código 1 si el directorio no es un proyecto gripm');
-    assert.ok(res.stderr.includes('No se encontró un proyecto de gripm inicializado'), 'Debe indicar que no es proyecto gripm');
-    assert.ok(res.stderr.includes("Ejecuta 'gripm --init'"), 'Debe sugerir ejecutar gripm --init como acción correctiva');
+    assert.ok(res.stderr.includes('No initialized gripm project found'), 'Debe indicar que no es proyecto gripm');
+    assert.ok(res.stderr.includes("Run 'gripm --init'"), 'Debe sugerir ejecutar gripm --init como acción correctiva');
     console.log('✅ Test 3 aprobado: Falla con mensaje accionable en proyecto no inicializado.\n');
   } finally {
     fs.rmSync(tempDir, { recursive: true, force: true });
@@ -102,7 +102,7 @@ console.log('--- Test 4: Validación de formato de fecha inválida ---');
 
     const res = runGripm(['add', 'Tarea fecha rota', '--due', 'fecha-invalida', '--repo', tempDir]);
     assert.strictEqual(res.status, 1, 'Debe fallar ante fecha con formato inválido');
-    assert.ok(res.stderr.includes('Formato de fecha inválido para --due'), 'Debe explicar el formato esperado YYYY-MM-DD');
+    assert.ok(res.stderr.includes('Invalid date format for --due'), 'Debe explicar el formato esperado YYYY-MM-DD');
     console.log('✅ Test 4 aprobado: Fecha de vencimiento validada con rigor.\n');
   } finally {
     fs.rmSync(tempDir, { recursive: true, force: true });
@@ -256,7 +256,7 @@ console.log('--- Test 8: Ayuda de gripm audit (gripm audit --help) ---');
 {
   const res = runGripm(['audit', '--help']);
   assert.strictEqual(res.status, 0, 'gripm audit --help debe salir con código 0');
-  assert.ok(res.stdout.includes('gripm audit - Auditoría estática de salud'), 'Debe documentar descripción');
+  assert.ok(res.stdout.includes('gripm audit - Static code health'), 'Debe documentar descripción');
   assert.ok(res.stdout.includes('--format json'), 'Debe documentar --format json');
   assert.ok(res.stdout.includes('--strict'), 'Debe documentar --strict');
   assert.ok(res.stdout.includes('--quiet'), 'Debe documentar --quiet');
