@@ -95,9 +95,13 @@ function cleanUnexpectedSkills(skillsRoot) {
 
 export function buildPluginBundle(root = REPO_ROOT) {
   const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
-  const sourceSkillPath = path.join(root, '.agents/skills/gripm/SKILL.md');
+  const canonicalSkillPath = path.join(root, '.agents/skills/gripm/SKILL.md');
+  const bundledSkillPath = path.join(root, 'skills/gripm/SKILL.md');
+  // Vercel excludes .agents/ from the upload, so production builds use the
+  // tracked plugin skill as the source. Local builds still prefer the canonical copy.
+  const sourceSkillPath = fs.existsSync(canonicalSkillPath) ? canonicalSkillPath : bundledSkillPath;
   if (!fs.existsSync(sourceSkillPath)) {
-    throw new Error('Missing canonical skill at .agents/skills/gripm/SKILL.md');
+    throw new Error('Missing canonical skill at .agents/skills/gripm/SKILL.md or skills/gripm/SKILL.md');
   }
   cleanUnexpectedSkills(path.join(root, 'skills'));
   const changed = [

@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import {
   ALLOWED_MANIFEST_FIELDS,
   REPO_ROOT,
+  buildPluginBundle,
   validatePluginBundle,
 } from './build-antigravity-plugin.js';
 
@@ -46,6 +47,30 @@ assert.ok(
 const canonicalSkill = fs.readFileSync(path.join(REPO_ROOT, '.agents/skills/gripm/SKILL.md'), 'utf8');
 const bundledSkill = fs.readFileSync(path.join(REPO_ROOT, 'skills/gripm/SKILL.md'), 'utf8');
 assert.equal(bundledSkill, canonicalSkill, 'skills/gripm/SKILL.md must match .agents/skills/gripm/SKILL.md');
+
+// 4b. Vercel excludes .agents/, so the builder must fall back to the tracked plugin skill (DEV-408)
+const fallbackRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'gripm-plugin-fallback-'));
+try {
+  fs.mkdirSync(path.join(fallbackRoot, 'skills/gripm'), { recursive: true });
+  fs.copyFileSync(path.join(REPO_ROOT, 'package.json'), path.join(fallbackRoot, 'package.json'));
+  fs.copyFileSync(path.join(REPO_ROOT, 'skills/gripm/SKILL.md'), path.join(fallbackRoot, 'skills/gripm/SKILL.md'));
+  const fallbackResult = buildPluginBundle(fallbackRoot);
+  assert.equal(fallbackResult.version, pkg.version);
+  assert.equal(
+    fs.readFileSync(path.join(fallbackRoot, 'skills/gripm/SKILL.md'), 'utf8'),
+    bundledSkill,
+    'Fallback build must preserve the tracked plugin skill'
+  );
+
+  fs.rmSync(path.join(fallbackRoot, 'skills'), { recursive: true, force: true });
+  assert.throws(
+    () => buildPluginBundle(fallbackRoot),
+    /Missing canonical skill/,
+    'Builder must still fail when neither skill source exists'
+  );
+} finally {
+  fs.rmSync(fallbackRoot, { recursive: true, force: true });
+}
 
 // 5. Clean-room ${PLUGIN_ROOT} resolution + stdio MCP spawn test
 const tmpBase = fs.mkdtempSync(path.join(os.tmpdir(), 'gripm-plugin-test-'));
