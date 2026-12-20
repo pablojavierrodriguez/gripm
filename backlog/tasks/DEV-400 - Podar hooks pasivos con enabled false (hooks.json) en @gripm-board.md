@@ -1,9 +1,9 @@
 ---
 id: DEV-400
 title: "Podar hooks pasivos con enabled false (hooks.json) en @gripm/board"
-status: ready
+status: done
 created_date: '2026-12-13'
-updated_date: '2026-12-13'
+updated_date: '2026-12-20'
 labels: ["phase-1", "friction-pruning", "plugin", "cleanup"]
 dependencies: []
 priority: medium

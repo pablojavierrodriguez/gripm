@@ -1,9 +1,9 @@
 ---
 id: DEV-403
 title: "Soportar Criterios de Aceptación ejecutables (v1) con referencias declarativas seguras (SEC-01)"
-status: ready
+status: done
 created_date: '2026-12-13'
-updated_date: '2026-12-14'
+updated_date: '2026-12-20'
 labels: ["phase-2", "living-specs", "security", "cockpit"]
 dependencies: ["DEV-401", "DEV-402"]
 priority: high

@@ -1,9 +1,9 @@
 ---
 id: DEV-398
 title: "Simplificar onboarding en 2 presets (Solo Minimal y Hybrid Team Agile)"
-status: ready
+status: done
 created_date: '2026-12-13'
-updated_date: '2026-12-13'
+updated_date: '2026-12-20'
 labels: ["phase-1", "onboarding", "cli", "ux"]
 dependencies: []
 priority: high

@@ -1,9 +1,9 @@
 ---
 id: DEV-385
 title: "Eliminar rules/AGENTS.md en plugin Antigravity, blindar prepack restore y alinear Playbook v3"
-status: ready
+status: done
 created_date: '2026-11-26'
-updated_date: '2026-12-01'
+updated_date: '2026-12-20'
 labels:
   - "antigravity"
   - "plugin"

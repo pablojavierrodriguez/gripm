@@ -11,7 +11,35 @@ entrada, modificar `releases.json` y ejecutar `npm run changelog`.
 
 ## [Unreleased]
 
-En preparación: `1.13.0`.
+---
+
+## [1.13.0] - 2026-12-14 - Verified Delivery Cockpit, Review Evidence, Executable ACs, Living Product Context, and Embedded MCP App
+
+### Highlights
+*Version 1.13.0 transforms Gripm Board into a Verified Delivery Cockpit for Tech Leads and AI Builders: inspect verifiable review evidence per task, run declarative executable acceptance criteria, approve or request changes with structured feedback directly from the Cockpit or embedded MCP App, share living product context with agents, bridge GitHub Issues and PRs, and onboard in seconds with zero commit clutter.*
+
+### Review Workflow & Verifiable Delivery
+- **Verifiable Review Evidence per Task:** Task cards in review now surface diff summaries, quality gate results, active agent ownership (`claimed_by`), and worktree context so reviewers can verify agent output without leaving the board.
+- **Structured Review Actions (Approve & Request Changes):** Tech leads can approve items directly into `ready` or request changes back to `doing` with structured feedback across both the web Cockpit and the embedded MCP App.
+- **Executable Acceptance Criteria (v1):** Tasks support declarative, allowlisted acceptance check references validated safely without arbitrary shell execution.
+
+### Living Product Context & GitHub Bridge
+- **Living Product Context (`DOMAIN.md`, Invariants & ADRs):** Surface project domain terms, business invariants, and architectural decision records directly in the Cockpit and over MCP so agents stay aligned with product rules.
+- **Lightweight GitHub Bridge:** Import GitHub Issues into the local-first backlog and publish structured review evidence directly onto GitHub Pull Requests.
+
+### Antigravity Plugin, Embedded MCP App & Multi-Workspace
+- **Native Antigravity Plugin & Embedded MCP App:** Package Gripm as a native Antigravity plugin with an interactive side-pane MCP App board (`ui://`) and opt-in cross-platform hooks.
+- **Dynamic Multi-Workspace MCP Resolution:** Resolve workspaces dynamically through MCP `roots` and explicit `repoPath` parameters from a single global MCP server.
+- **AI Directory Discovery (`llms.txt` & Skills):** Expose `llms.txt` in both the repository and web demo alongside clean skill packaging.
+
+### Frictionless Onboarding & CLI
+- **On-Demand `gripm export` (Zero Commit Noise):** Decoupled `BACKLOG.md` from mandatory pre-commit hooks and exposed `gripm export` on demand to keep diffs clean.
+- **2-Preset Onboarding (`Solo Minimal` & `Hybrid Team Agile`):** Simplified `gripm --init` into two clear presets aligned with `@gripm/playbook` v3.0.0, pruning passive disabled hooks.
+
+### Roadmap, Sandbox & Codebase Health
+- **Hierarchical Timeline Grouping:** Resolved epic/initiative grouping, collapse/expand behavior, and unscheduled item handling in the Timeline view.
+- **Renewed Public Sandbox:** Updated the live demo at `gripm.vercel.app` to showcase the end-to-end Agent -> Evidence -> Approval -> Release workflow.
+- **Codebase Health Score >= 85/100:** Eliminated type-suppression debt, split oversized test suites under 600 LOC, and cleared hidden debt markers.
 
 ---
 

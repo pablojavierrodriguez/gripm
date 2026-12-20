@@ -1,9 +1,9 @@
 ---
 id: DEV-402
 title: "Agregar acciones de Aprobar (a ready) y Pedir cambios (a doing) con feedback estructurado en Cockpit y MCP App"
-status: ready
+status: done
 created_date: '2026-12-13'
-updated_date: '2026-12-14'
+updated_date: '2026-12-20'
 labels: ["phase-2", "review", "cockpit", "mcp-app"]
 dependencies: ["DEV-401"]
 priority: high

@@ -5,7 +5,7 @@
     "version": "1.13.0",
     "date": "2026-12-14",
     "targetDate": "2026-12-14",
-    "status": "unreleased",
+    "status": "released",
     "title": "v1.13.0 - Verified Delivery Cockpit, Review Evidence, Executable ACs, Living Product Context, and Embedded MCP App",
     "summary": "Version 1.13.0 of Gripm Board: verifiable review evidence per task card, structured Approve and Request Changes review actions in both the web Cockpit and embedded MCP App, executable acceptance criteria with safe declarative checks, living product context for DOMAIN.md invariants and ADRs, lightweight GitHub Issue import and PR evidence bridge, native Antigravity plugin with multi-workspace MCP roots and embedded side-pane board, streamlined 2-preset onboarding with on-demand gripm export, hierarchical roadmap grouping, renewed public sandbox, and codebase health raised to 85/100.",
     "scopeNotes": "Minor release 1.13.0: verified review workflow (evidence, structured review actions, executable ACs), living product context, GitHub bridge, Antigravity plugin and embedded MCP App, frictionless onboarding and on-demand export, hierarchical timeline grouping, renewed public sandbox, Playbook v3.0.0 alignment, and health score >= 85/100.",

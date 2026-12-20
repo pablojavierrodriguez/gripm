@@ -1,7 +1,7 @@
 ---
 id: DEV-408
 title: "Corregir build del plugin Antigravity en Vercel cuando .agents queda excluido"
-status: doing
+status: done
 created_date: '2026-12-20'
 updated_date: '2026-12-20'
 milestone: "1.13.0"
@@ -24,7 +24,7 @@ El build de producción en Vercel falla porque `.vercelignore` excluye `.agents/
 ## Acceptance Criteria
 
 <!-- AC:BEGIN -->
-- [ ] `buildPluginBundle` usa `skills/gripm/SKILL.md` como fuente cuando `.agents/skills/gripm/SKILL.md` no existe y falla si faltan ambas.
-- [ ] `npm run build` y las pruebas del plugin Antigravity pasan en local sin regresiones.
-- [ ] `npm run deploy:prod` completa en Vercel y `https://gripm.vercel.app` sirve los assets del bundle 1.13.0.
+- [x] `buildPluginBundle` usa `skills/gripm/SKILL.md` como fuente cuando `.agents/skills/gripm/SKILL.md` no existe y falla si faltan ambas.
+- [x] `npm run build` y las pruebas del plugin Antigravity pasan en local sin regresiones.
+- [x] `npm run deploy:prod` completa en Vercel y `https://gripm.vercel.app` sirve los assets del bundle 1.13.0.
 <!-- AC:END -->

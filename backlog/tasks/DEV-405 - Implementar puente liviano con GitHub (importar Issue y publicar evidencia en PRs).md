@@ -1,9 +1,9 @@
 ---
 id: DEV-405
 title: "Implementar puente liviano con GitHub (importar Issue y publicar evidencia en PRs)"
-status: ready
+status: done
 created_date: '2026-12-14'
-updated_date: '2026-12-14'
+updated_date: '2026-12-20'
 labels: ["phase-3", "github", "evidence", "mcp", "local-first"]
 dependencies: ["DEV-401"]
 priority: high

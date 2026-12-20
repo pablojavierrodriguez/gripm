@@ -1,9 +1,9 @@
 ---
 id: DEV-397
 title: "Desacoplar BACKLOG.md del pre-commit obligatorio y exponer gripm export bajo demanda"
-status: ready
+status: done
 created_date: '2026-12-13'
-updated_date: '2026-12-13'
+updated_date: '2026-12-20'
 labels: ["phase-1", "cli", "friction-pruning", "dx"]
 dependencies: []
 priority: high

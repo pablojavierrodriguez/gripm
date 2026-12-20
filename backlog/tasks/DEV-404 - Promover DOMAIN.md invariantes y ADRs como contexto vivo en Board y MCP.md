@@ -1,9 +1,9 @@
 ---
 id: DEV-404
 title: "Promover DOMAIN.md, invariantes de negocio y ADRs como contexto vivo en Board y MCP"
-status: ready
+status: done
 created_date: '2026-12-14'
-updated_date: '2026-12-14'
+updated_date: '2026-12-20'
 labels: ["phase-3", "product-context", "domain", "mcp", "cockpit"]
 dependencies: []
 priority: high

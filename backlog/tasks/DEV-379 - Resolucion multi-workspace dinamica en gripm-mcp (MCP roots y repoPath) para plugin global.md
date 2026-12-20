@@ -1,9 +1,9 @@
 ---
 id: DEV-379
 title: "Resolucion multi-workspace dinamica en gripm-mcp (MCP roots y repoPath) para plugin global"
-status: ready
+status: done
 created_date: '2026-11-24'
-updated_date: '2026-11-24'
+updated_date: '2026-12-20'
 labels:
   - "mcp"
   - "antigravity"

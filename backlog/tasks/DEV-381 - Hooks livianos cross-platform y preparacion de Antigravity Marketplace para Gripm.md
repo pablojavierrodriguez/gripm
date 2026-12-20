@@ -1,9 +1,9 @@
 ---
 id: DEV-381
 title: "Hooks livianos cross-platform (hooks.json) y preparacion de Antigravity Marketplace para Gripm"
-status: ready
+status: done
 created_date: '2026-11-24'
-updated_date: '2026-11-24'
+updated_date: '2026-12-20'
 labels:
   - "antigravity"
   - "hooks"
