@@ -29,7 +29,7 @@
   <img src="docs/screenshots/01-kanban-dark.png" alt="Gripm Board Kanban view in dark mode" width="100%" />
 </p>
 
-> **Agents ship to `ready`; humans ship to `done`.** The bottleneck in AI-assisted engineering is no longer writing code - it is trusting what 1 or more autonomous agents built without reading thousands of lines of diff blind. Gripm keeps your backlog versioned alongside your code in Git, connects directly to your AI agents (Cursor, Claude Code, Antigravity) over native MCP, and enforces mechanical verification gates before anything ships.
+> **Agents ship to `ready`; humans ship to `done`.** The bottleneck in AI-assisted engineering is no longer writing code - it is trusting what 1 or more autonomous agents built without reading thousands of lines of diff blind. Gripm keeps your backlog versioned alongside your code in Git, connects directly to your AI agents (Cursor, Claude Code, Antigravity) over native MCP, and enforces mechanical verification gates before anything ships. Read the full thesis in **[docs/VISION.md](docs/VISION.md)**.
 
 ---
 
@@ -296,6 +296,7 @@ npm run build         # Bundle Vite assets and package binaries
 ```
 
 Guides:
+- **[docs/VISION.md](docs/VISION.md)** - Product thesis, principles, ecosystem boundaries, and non-goals.
 - **[CONTRIBUTING.md](CONTRIBUTING.md)** - Verification pyramid, coding standards, and branch conventions.
 - **[CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)** - Contributor Covenant v2.1.
 - **[SECURITY.md](SECURITY.md)** - Vulnerability reporting policy.
