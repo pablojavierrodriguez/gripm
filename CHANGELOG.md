@@ -13,6 +13,20 @@ entrada, modificar `releases.json` y ejecutar `npm run changelog`.
 
 ---
 
+## [1.13.1] - 2026-12-20 - Build-Time UI Version Parity, Unified English CLI, and Product Vision
+
+### Highlights
+*Patch release 1.13.1 eliminates UI version drift, unifies the CLI developer experience in English, publishes the product thesis in `docs/VISION.md`, and updates all product screenshots to match the live cockpit.*
+
+### Fixed
+- **Build-Time UI Version Injection:** Replaced the hardcoded `APP_VERSION` literal with build-time Vite injection from `package.json` (both in the web cockpit and embedded MCP App) and added automated parity checks so the Keyboard Shortcuts footer always reflects the exact installed version.
+
+### Improved
+- **Unified English CLI Experience:** Aligned all default help screens, startup banners, error messages, and export/bulk-update outputs across `gripm`, `gripm add`, `gripm export`, `gripm import`, `gripm audit`, `gripm mcp`, and `gripm-cli` to clear English while preserving `--language es` for scaffolded project templates.
+- **Product Vision & Fresh Screenshots:** Published `docs/VISION.md` articulating the Verified Delivery Cockpit thesis, linked it from `README.md`, and regenerated all four product screenshots from the live cockpit build.
+
+---
+
 ## [1.13.0] - 2026-12-14 - Verified Delivery Cockpit, Review Evidence, Executable ACs, Living Product Context, and Embedded MCP App
 
 ### Highlights

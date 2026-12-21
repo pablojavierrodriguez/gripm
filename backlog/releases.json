@@ -1,5 +1,23 @@
 [
   {
+    "id": "rel-1-13-1",
+    "projectId": "gripm",
+    "version": "1.13.1",
+    "date": "2026-12-20",
+    "targetDate": "2026-12-20",
+    "status": "released",
+    "title": "v1.13.1 - Build-Time UI Version Parity, Unified English CLI, and Product Vision",
+    "summary": "Patch release 1.13.1 of Gripm Board: eliminates stale UI version drift by injecting APP_VERSION from package.json at build time with automated parity tests, unifies all default CLI help and runtime output to clean English, publishes docs/VISION.md, and refreshes product screenshots for v1.13.",
+    "scopeNotes": "Patch release 1.13.1: build-time APP_VERSION injection, unified English CLI help and runtime output, docs/VISION.md thesis, and refreshed v1.13 product screenshots.",
+    "itemCodes": [
+      "DEV-409",
+      "DEV-410",
+      "DEV-411"
+    ],
+    "markdownContent": "## [1.13.1] - 2026-12-20 - Build-Time UI Version Parity, Unified English CLI, and Product Vision\n\n### Highlights\n*Patch release 1.13.1 eliminates UI version drift, unifies the CLI developer experience in English, publishes the product thesis in `docs/VISION.md`, and updates all product screenshots to match the live cockpit.*\n\n### Fixed\n- **Build-Time UI Version Injection:** Replaced the hardcoded `APP_VERSION` literal with build-time Vite injection from `package.json` (both in the web cockpit and embedded MCP App) and added automated parity checks so the Keyboard Shortcuts footer always reflects the exact installed version.\n\n### Improved\n- **Unified English CLI Experience:** Aligned all default help screens, startup banners, error messages, and export/bulk-update outputs across `gripm`, `gripm add`, `gripm export`, `gripm import`, `gripm audit`, `gripm mcp`, and `gripm-cli` to clear English while preserving `--language es` for scaffolded project templates.\n- **Product Vision & Fresh Screenshots:** Published `docs/VISION.md` articulating the Verified Delivery Cockpit thesis, linked it from `README.md`, and regenerated all four product screenshots from the live cockpit build.",
+    "createdAt": "2026-12-20T21:40:00.000Z"
+  },
+  {
     "id": "rel-1-13-0",
     "projectId": "gripm",
     "version": "1.13.0",

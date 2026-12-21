@@ -1,6 +1,6 @@
 {
   "name": "@gripm/board",
-  "version": "1.13.0",
+  "version": "1.13.1",
   "description": "The Verified Delivery Cockpit for Tech Leads & AI Builders: local-first Git backlog, embedded MCP App, mechanical quality gates, and CLI.",
   "keywords": [
     "gripm",

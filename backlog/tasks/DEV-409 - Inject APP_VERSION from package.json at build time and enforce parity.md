@@ -1,7 +1,8 @@
 ---
 id: DEV-409
 title: "Inject APP_VERSION from package.json at build time and enforce parity"
-status: ready
+status: done
+releasedAt: "v1.13.1"
 priority: high
 type: fix
 labels:

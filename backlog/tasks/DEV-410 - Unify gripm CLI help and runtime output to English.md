@@ -1,7 +1,8 @@
 ---
 id: DEV-410
 title: "Unify gripm CLI help and runtime output to English"
-status: ready
+status: done
+releasedAt: "v1.13.1"
 priority: high
 type: chore
 labels:

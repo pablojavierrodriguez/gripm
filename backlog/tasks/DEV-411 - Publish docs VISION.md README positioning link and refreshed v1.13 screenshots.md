@@ -1,7 +1,8 @@
 ---
 id: DEV-411
 title: "Publish docs/VISION.md, README positioning link, and refreshed v1.13 screenshots"
-status: ready
+status: done
+releasedAt: "v1.13.1"
 priority: medium
 type: chore
 labels:
