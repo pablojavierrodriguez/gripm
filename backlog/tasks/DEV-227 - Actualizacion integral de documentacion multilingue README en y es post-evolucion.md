@@ -2,6 +2,7 @@
 id: DEV-227
 title: "Actualización integral de documentación multilingüe README en y es post-evolución"
 status: done
+releasedAt: "v1.1.0"
 created_date: '2026-10-09'
 updated_date: '2026-10-09'
 labels:

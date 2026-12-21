@@ -2,6 +2,7 @@
 id: DEV-357
 title: "MCP y Gatekeeper: Herramienta repo_health y Guardrails Arquitectonicos en Transiciones de Tarea"
 status: done
+releasedAt: "v1.11.0"
 created_date: '2026-10-31'
 updated_date: '2026-11-02'
 labels:

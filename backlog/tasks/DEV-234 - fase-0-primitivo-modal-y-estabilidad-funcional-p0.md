@@ -2,6 +2,7 @@
 id: DEV-234
 title: "Fase 0: Primitivo Modal accesible y Estabilidad Funcional P0"
 status: done
+releasedAt: "v1.2.0"
 created_date: '2026-10-10'
 updated_date: '2026-10-10'
 labels:

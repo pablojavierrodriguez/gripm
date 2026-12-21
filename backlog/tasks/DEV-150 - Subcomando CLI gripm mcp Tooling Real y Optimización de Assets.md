@@ -2,6 +2,7 @@
 id: DEV-150
 title: "Subcomando CLI gripm mcp, Tooling Real de Calidad y Optimización de Assets"
 status: done
+releasedAt: "v1.0.0"
 created_date: '2026-10-03'
 updated_date: '2026-10-03 19:48'
 labels:

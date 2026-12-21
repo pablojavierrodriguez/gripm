@@ -2,6 +2,7 @@
 id: DEV-103
 title: "Compatibilidad canónica de sincronización y exportación con estándar Backlog.md"
 status: done
+releasedAt: "v0.6.0"
 created_date: '2026-09-25'
 updated_date: '2026-09-25 01:30'
 labels: []

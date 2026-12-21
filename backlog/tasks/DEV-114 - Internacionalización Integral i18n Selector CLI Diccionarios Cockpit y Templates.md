@@ -2,6 +2,7 @@
 id: DEV-114
 title: "Internacionalización Integral (i18n): Selector de Idioma en CLI (--init), Diccionarios Cockpit UI y Templates Bilingües"
 status: done
+releasedAt: "v0.7.0"
 created_date: '2026-09-26'
 updated_date: '2026-10-02 23:43'
 labels:

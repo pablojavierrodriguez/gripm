@@ -2,6 +2,7 @@
 id: DEV-251
 title: "Saneamiento de READMEs: retiro de badge y enlace a demo inexistente en Vercel"
 status: done
+releasedAt: "v1.3.0"
 created_date: '2026-10-12'
 updated_date: '2026-10-12'
 labels:

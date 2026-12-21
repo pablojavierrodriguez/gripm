@@ -2,6 +2,7 @@
 id: DEV-153
 title: "Cobertura Total de i18n y Erradicacion de 37 Strings Literales Restantes"
 status: done
+releasedAt: "v1.0.0"
 created_date: '2026-10-04'
 updated_date: '2026-10-04 04:58'
 labels:

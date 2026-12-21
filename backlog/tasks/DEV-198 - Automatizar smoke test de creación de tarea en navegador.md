@@ -2,6 +2,7 @@
 id: DEV-198
 title: "Automatizar smoke test de creación de tarea en navegador"
 status: done
+releasedAt: "v1.0.4"
 created_date: '2026-10-06'
 updated_date: '2026-10-07 23:29'
 labels:

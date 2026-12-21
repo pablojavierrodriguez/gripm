@@ -2,6 +2,7 @@
 id: DEV-266
 title: "Separar el requisito de runtime del consumidor del requisito de desarrollo"
 status: done
+releasedAt: "v1.4.0"
 created_date: '2026-10-14'
 updated_date: '2026-10-15'
 labels:

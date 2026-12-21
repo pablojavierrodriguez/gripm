@@ -2,6 +2,7 @@
 id: DEV-185
 title: "Corrección de Desacople Interactivo: Reemplazar node:readline por node:readline/promises en scripts/uninstall.js"
 status: done
+releasedAt: "v1.0.2"
 created_date: '2026-10-05'
 updated_date: '2026-10-05'
 labels:

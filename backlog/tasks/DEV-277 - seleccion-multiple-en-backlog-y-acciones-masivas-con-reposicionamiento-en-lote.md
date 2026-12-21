@@ -2,6 +2,7 @@
 id: DEV-277
 title: "Selección múltiple en Backlog y barra de acciones masivas con reposicionamiento en lote"
 status: done
+releasedAt: "v1.5.0"
 created_date: '2026-10-15'
 updated_date: '2026-10-15 23:26'
 labels:

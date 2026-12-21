@@ -2,6 +2,7 @@
 id: DEV-338
 title: "Aislar NODE_OPTIONS y sanitizar ExperimentalWarning en test clean-room y CI"
 status: done
+releasedAt: "v1.9.0"
 release: "1.9.0"
 created_date: '2026-10-25'
 updated_date: '2026-10-25'

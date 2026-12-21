@@ -7,6 +7,7 @@ milestone: "1.0.5"
 id: DEV-192
 title: "Normalizar los IDs de sprint: hay un prefijo duplicado y un ID basado en timestamp"
 status: done
+releasedAt: "v1.0.5"
 created_date: '2026-10-06'
 updated_date: '2026-10-09'
 labels:

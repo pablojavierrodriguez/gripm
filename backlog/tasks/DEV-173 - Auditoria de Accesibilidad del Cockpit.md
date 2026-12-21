@@ -2,6 +2,7 @@
 id: DEV-173
 title: "Auditoría de Accesibilidad del Cockpit: Foco, Navegación por Teclado y Contraste"
 status: done
+releasedAt: "v1.0.3"
 created_date: '2026-10-05'
 updated_date: '2026-10-06'
 labels:

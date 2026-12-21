@@ -2,6 +2,7 @@
 id: DEV-143
 title: "Investigación y Matriz de Naming para Rebranding: Análisis de Mercado, Storytelling y Disponibilidad"
 status: done
+releasedAt: "v0.7.0"
 created_date: '2026-10-01'
 updated_date: '2026-10-02 23:43'
 labels: []

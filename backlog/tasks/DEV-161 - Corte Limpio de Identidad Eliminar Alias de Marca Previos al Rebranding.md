@@ -2,6 +2,7 @@
 id: DEV-161
 title: "Corte Limpio de Identidad: Eliminar Alias de Marca Previos al Rebranding (gripm)"
 status: done
+releasedAt: "v1.0.0"
 created_date: '2026-10-04'
 updated_date: '2026-10-04 17:23'
 labels:

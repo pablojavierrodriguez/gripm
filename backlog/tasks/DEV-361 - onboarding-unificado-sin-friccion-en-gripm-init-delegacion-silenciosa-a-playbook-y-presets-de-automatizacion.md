@@ -2,6 +2,7 @@
 id: DEV-361
 title: "Onboarding unificado sin friccion en gripm --init: delegacion silenciosa a Playbook y presets de automatizacion"
 status: done
+releasedAt: "v1.12.0"
 created_date: '2026-11-02'
 updated_date: '2026-11-14'
 labels:

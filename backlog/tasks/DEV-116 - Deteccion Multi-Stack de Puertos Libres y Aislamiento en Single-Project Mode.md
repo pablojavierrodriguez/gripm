@@ -2,6 +2,7 @@
 id: DEV-116
 title: "Detección Multi-Stack de Puertos Libres y Aislamiento de Origen en Single-Project Mode"
 status: done
+releasedAt: "v0.7.0"
 created_date: '2026-09-26'
 updated_date: '2026-10-02 23:43'
 labels:

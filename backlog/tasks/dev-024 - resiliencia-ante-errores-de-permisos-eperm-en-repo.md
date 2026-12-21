@@ -2,6 +2,7 @@
 id: DEV-024
 title: "Resiliencia ante errores de permisos (EPERM) en repositorios locales y banner en UI"
 status: done
+releasedAt: "v0.2.0"
 created_date: '2026-09-17'
 updated_date: '2026-09-19 04:25'
 labels: []

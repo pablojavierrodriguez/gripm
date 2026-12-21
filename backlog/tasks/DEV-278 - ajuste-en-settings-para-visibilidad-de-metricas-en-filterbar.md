@@ -2,6 +2,7 @@
 id: DEV-278
 title: "Ajuste en Settings para alternar visibilidad del resumen de métricas en FilterBar"
 status: done
+releasedAt: "v1.4.0"
 created_date: '2026-10-15'
 updated_date: '2026-10-15'
 labels:

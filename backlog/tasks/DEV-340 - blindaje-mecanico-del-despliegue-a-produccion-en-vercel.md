@@ -2,6 +2,7 @@
 id: DEV-340
 title: "Blindaje mecanico del despliegue a produccion en Vercel (Anti-Dev-Production-Deploy)"
 status: done
+releasedAt: "v1.10.0"
 created_date: '2026-10-25'
 updated_date: '2026-10-26'
 labels:

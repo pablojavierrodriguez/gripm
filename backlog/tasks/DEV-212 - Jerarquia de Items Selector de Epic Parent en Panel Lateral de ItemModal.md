@@ -6,6 +6,7 @@ milestone: "1.0.5"
 id: DEV-212
 title: Jerarquía de Ítems Selector de Epic Parent en Panel Lateral de ItemModal
 status: done
+releasedAt: "v1.0.5"
 priority: p2
 type: ux
 module: UI / Modals

@@ -2,6 +2,7 @@
 id: DEV-347
 title: "Fix: Elevacion de capa y portal para AdvancedFiltersPopover sobre vistas de tablero y timeline"
 status: done
+releasedAt: "v1.11.0"
 created_date: '2026-10-27'
 updated_date: '2026-11-02'
 labels:

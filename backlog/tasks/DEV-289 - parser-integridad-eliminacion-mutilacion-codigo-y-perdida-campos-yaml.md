@@ -2,6 +2,7 @@
 id: DEV-289
 title: "Integridad del Parser: Eliminación de mutilación de código y pérdida de campos YAML en backlogMdParser"
 status: done
+releasedAt: "v1.5.0"
 created_date: '2026-10-15'
 updated_date: '2026-10-15 23:26'
 labels:

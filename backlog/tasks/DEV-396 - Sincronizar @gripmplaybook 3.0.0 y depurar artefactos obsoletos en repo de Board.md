@@ -2,6 +2,7 @@
 id: DEV-396
 title: "Sincronizar @gripm/playbook 3.0.0 y depurar artefactos obsoletos en repo de Board"
 status: done
+releasedAt: "v1.13.0"
 created_date: '2026-12-07'
 updated_date: '2026-12-20'
 labels: []

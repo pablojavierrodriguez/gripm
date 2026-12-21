@@ -2,6 +2,7 @@
 id: DEV-168
 title: "Migración de Claves de localStorage a Prefijo Canónico gripm con Retrocompatibilidad"
 status: done
+releasedAt: "v1.0.0"
 created_date: '2026-10-04'
 updated_date: '2026-10-05 10:00'
 labels:

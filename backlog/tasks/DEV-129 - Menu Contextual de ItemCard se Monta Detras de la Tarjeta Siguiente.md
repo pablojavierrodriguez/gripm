@@ -2,6 +2,7 @@
 id: DEV-129
 title: "Menú Contextual de ItemCard se Monta Detrás de la Tarjeta Siguiente"
 status: done
+releasedAt: "v0.7.0"
 created_date: '2026-09-29'
 updated_date: '2026-10-02 23:43'
 labels:

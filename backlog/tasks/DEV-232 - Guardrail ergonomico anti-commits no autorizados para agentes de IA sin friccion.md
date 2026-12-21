@@ -2,6 +2,7 @@
 id: DEV-232
 title: "Política pragmática de commits y gobernanza de Git respaldada por hooks pre-commit"
 status: done
+releasedAt: "v1.1.0"
 created_date: '2026-10-09'
 updated_date: '2026-10-09'
 labels:

@@ -2,6 +2,7 @@
 id: DEV-287
 title: "Refinamiento de etiqueta de filtro de estados: 'Estados activos' / 'Active statuses' para eliminar ambigüedad"
 status: done
+releasedAt: "v1.5.0"
 created_date: '2026-10-15'
 updated_date: '2026-10-15 23:26'
 labels:

@@ -2,6 +2,7 @@
 id: DEV-117
 title: "Resolución Canónica de Identidad de Proyecto y Ciclo de Vida de Sprints Temáticos"
 status: done
+releasedAt: "v0.7.0"
 created_date: '2026-09-26'
 updated_date: '2026-10-02 23:43'
 labels:

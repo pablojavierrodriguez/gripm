@@ -2,6 +2,7 @@
 id: DEV-009
 title: "Personalización de Columnas Kanban: Reordenar, Renombrar, Mapeo de Estados y WIP Limits"
 status: done
+releasedAt: "v0.3.0"
 created_date: '2026-09-16'
 updated_date: '2026-09-18 06:36'
 labels:

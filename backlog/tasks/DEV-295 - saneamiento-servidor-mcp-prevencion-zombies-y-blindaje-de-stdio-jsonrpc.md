@@ -2,6 +2,7 @@
 id: DEV-295
 title: "Saneamiento del Servidor MCP: Prevención de procesos zombies y blindaje de JSON-RPC"
 status: done
+releasedAt: "v1.5.0"
 created_date: '2026-10-15'
 updated_date: '2026-10-15 23:26'
 labels:

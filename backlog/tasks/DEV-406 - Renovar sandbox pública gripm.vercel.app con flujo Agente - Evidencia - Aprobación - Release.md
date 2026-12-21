@@ -2,6 +2,7 @@
 id: DEV-406
 title: "Renovar sandbox pública gripm.vercel.app con flujo Agente -> Evidencia -> Aprobación -> Release"
 status: done
+releasedAt: "v1.13.0"
 created_date: '2026-12-14'
 updated_date: '2026-12-20'
 labels: ["phase-3", "sandbox", "demo", "evidence", "release"]

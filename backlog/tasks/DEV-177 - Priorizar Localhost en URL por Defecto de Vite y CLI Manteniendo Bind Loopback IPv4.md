@@ -2,6 +2,7 @@
 id: DEV-177
 title: "Priorizar Localhost en URL por Defecto de Vite y CLI Manteniendo Bind Loopback IPv4"
 status: done
+releasedAt: "v1.0.0"
 created_date: '2026-10-05'
 updated_date: '2026-10-05 10:00'
 labels:

@@ -2,6 +2,7 @@
 id: DEV-155
 title: "Saneamiento de Artefactos de Distribucion Shims de Binarios DTS Obsoletos y Residuos de Marca"
 status: done
+releasedAt: "v1.0.0"
 created_date: '2026-10-04'
 updated_date: '2026-10-04 06:34'
 labels:

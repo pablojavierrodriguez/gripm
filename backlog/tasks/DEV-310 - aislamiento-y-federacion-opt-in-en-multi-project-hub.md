@@ -2,6 +2,7 @@
 id: DEV-310
 title: "Aislamiento y Federación Opt-In en Multi-Project Hub: Exclusión de Proyectos en Modo Single"
 status: done
+releasedAt: "v1.7.0"
 created_date: '2026-10-16'
 updated_date: '2026-10-17 17:20'
 labels:

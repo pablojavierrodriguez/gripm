@@ -2,6 +2,7 @@
 id: DEV-360
 title: "Consumo nativo de @gripm/playbook via npm y purga de scripts duplicados y archivos muertos"
 status: done
+releasedAt: "v1.12.0"
 created_date: '2026-11-02'
 updated_date: '2026-11-14'
 labels:

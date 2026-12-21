@@ -2,6 +2,7 @@
 id: DEV-341
 title: "Refactorizacion y alineacion de calidad de README.md y README.es.md con buenas practicas modernas"
 status: done
+releasedAt: "v1.10.0"
 created_date: '2026-10-26'
 updated_date: '2026-10-26'
 labels:

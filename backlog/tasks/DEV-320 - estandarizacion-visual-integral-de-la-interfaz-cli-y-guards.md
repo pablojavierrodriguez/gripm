@@ -2,6 +2,7 @@
 id: DEV-320
 title: "Estandarización visual integral de la interfaz CLI, guards y herramientas"
 status: done
+releasedAt: "v1.7.0"
 created_date: '2026-10-17'
 updated_date: '2026-10-17 17:20'
 labels:

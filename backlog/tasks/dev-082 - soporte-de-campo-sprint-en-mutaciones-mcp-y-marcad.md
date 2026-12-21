@@ -2,6 +2,7 @@
 id: DEV-082
 title: "Soporte de campo sprint en mutaciones MCP y marcado masivo de criterios de aceptación (ACs)"
 status: done
+releasedAt: "v0.5.0"
 created_date: '2026-09-24'
 updated_date: '2026-09-24 18:49'
 labels: []

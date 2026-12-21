@@ -2,6 +2,7 @@
 id: DEV-176
 title: "Adopción del Término Tablero en Español y Sustitución de Cockpit en UI y CLI"
 status: done
+releasedAt: "v1.0.0"
 created_date: '2026-10-05'
 updated_date: '2026-10-05 10:00'
 labels:

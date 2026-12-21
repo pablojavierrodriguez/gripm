@@ -2,6 +2,7 @@
 id: DEV-350
 title: "Resolucion de agrupamiento jerarquico, colapso/expansion y gestion de items sin fechas"
 status: done
+releasedAt: "v1.13.0"
 created_date: '2026-10-27'
 updated_date: '2026-12-20'
 labels:

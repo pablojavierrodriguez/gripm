@@ -2,6 +2,7 @@
 id: DEV-359
 title: "Configurabilidad y gobernanza granular de reglas de auditoria en config.json"
 status: done
+releasedAt: "v1.11.0"
 assignee:
   - ""
 created_date: '2026-11-02 05:33'

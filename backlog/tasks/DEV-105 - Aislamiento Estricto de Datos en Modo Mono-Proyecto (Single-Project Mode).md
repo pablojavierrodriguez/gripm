@@ -2,6 +2,7 @@
 id: DEV-105
 title: "Aislamiento Estricto de Datos en Modo Mono-Proyecto (Single-Project Mode)"
 status: done
+releasedAt: "v0.6.0"
 created_date: '2026-09-25'
 updated_date: '2026-09-25 15:06'
 labels: []

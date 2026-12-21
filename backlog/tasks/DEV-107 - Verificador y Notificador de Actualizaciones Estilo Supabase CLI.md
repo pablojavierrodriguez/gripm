@@ -2,6 +2,7 @@
 id: DEV-107
 title: "Verificador y Notificador de Actualizaciones Estilo Supabase CLI"
 status: done
+releasedAt: "v0.6.0"
 created_date: '2026-09-25'
 updated_date: '2026-09-25 15:20'
 labels: []

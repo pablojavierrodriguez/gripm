@@ -2,6 +2,7 @@
 id: DEV-367
 title: "Adopción de la skill release-management de Playbook y configuración de deploy hooks"
 status: done
+releasedAt: "v1.12.0"
 created_date: '2026-11-08'
 updated_date: '2026-11-14'
 labels: []

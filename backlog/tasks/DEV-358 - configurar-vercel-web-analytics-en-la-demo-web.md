@@ -2,6 +2,7 @@
 id: DEV-358
 title: "Configurar Vercel Web Analytics en la demo web estatica"
 status: done
+releasedAt: "v1.11.0"
 created_date: '2026-11-01'
 updated_date: '2026-11-02'
 labels:

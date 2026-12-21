@@ -7,6 +7,7 @@ milestone: "1.0.5"
 id: DEV-216
 title: "Eliminar creación preventiva y auto-regeneración no solicitada de directorios backlog tasks"
 status: done
+releasedAt: "v1.0.5"
 created_date: '2026-10-09'
 updated_date: '2026-10-09'
 labels:

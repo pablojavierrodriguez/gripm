@@ -2,6 +2,7 @@
 id: DEV-154
 title: "Reparacion y Conexion de Suite de Verificacion Huerfana a npm test"
 status: done
+releasedAt: "v1.0.0"
 created_date: '2026-10-04'
 updated_date: '2026-10-04 05:14'
 labels:

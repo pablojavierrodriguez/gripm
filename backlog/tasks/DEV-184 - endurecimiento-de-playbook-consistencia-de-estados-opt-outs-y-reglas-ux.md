@@ -2,6 +2,7 @@
 id: DEV-184
 title: "Endurecimiento del Playbook: Consistencia de Estados T0-T5, Opt-outs en audit:ux y Reglas Multilínea"
 status: done
+releasedAt: "v1.0.6"
 created_date: '2026-10-05'
 updated_date: '2026-10-09'
 labels:

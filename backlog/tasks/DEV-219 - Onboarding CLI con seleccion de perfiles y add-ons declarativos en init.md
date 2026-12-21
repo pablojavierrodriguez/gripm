@@ -2,6 +2,7 @@
 id: DEV-219
 title: "Onboarding CLI con selección de perfiles y add-ons declarativos en init"
 status: done
+releasedAt: "v1.1.0"
 created_date: '2026-10-09'
 updated_date: '2026-10-09'
 labels:

@@ -2,6 +2,7 @@
 id: DEV-091
 title: "Control formal de versiones en ItemModal y persistencia simétrica al desasignar releases"
 status: done
+releasedAt: "v0.5.0"
 created_date: '2026-09-24'
 updated_date: '2026-09-24 18:49'
 labels: []

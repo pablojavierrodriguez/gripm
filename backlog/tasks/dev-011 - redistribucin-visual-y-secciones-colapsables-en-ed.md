@@ -2,6 +2,7 @@
 id: DEV-011
 title: "Redistribución Visual y Secciones Colapsables en Editor de Card (ItemModal)"
 status: done
+releasedAt: "v0.3.0"
 created_date: '2026-09-16'
 updated_date: '2026-09-18 06:36'
 labels:

@@ -2,6 +2,7 @@
 id: DEV-189
 title: "Corregir el cuelgue del sondeo de puertos que bloqueaba npm test en CI"
 status: done
+releasedAt: "v1.0.3"
 created_date: '2026-10-06'
 updated_date: '2026-10-06'
 labels:

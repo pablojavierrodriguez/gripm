@@ -2,6 +2,7 @@
 id: DEV-115
 title: "Comando CLI de Desinstalación y Eject Seguro Inteligente (devboard --uninstall)"
 status: done
+releasedAt: "v0.7.0"
 created_date: '2026-09-26'
 updated_date: '2026-10-02 23:43'
 labels:

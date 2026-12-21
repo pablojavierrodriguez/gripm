@@ -2,6 +2,7 @@
 id: DEV-159
 title: "Validacion Condicional en Pre-Commit Hook por Archivos de Backlog en el Indice de Git"
 status: done
+releasedAt: "v1.0.0"
 created_date: '2026-10-04'
 updated_date: '2026-10-04 06:51'
 labels:

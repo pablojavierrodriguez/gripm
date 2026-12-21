@@ -2,6 +2,7 @@
 id: DEV-175
 title: "Automatizar Actualizaciones de Dependencias con Dependabot"
 status: done
+releasedAt: "v1.0.0"
 created_date: '2026-10-05'
 updated_date: '2026-10-05 10:00'
 labels:

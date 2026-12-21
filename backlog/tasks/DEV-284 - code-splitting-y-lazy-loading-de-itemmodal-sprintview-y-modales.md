@@ -2,6 +2,7 @@
 id: DEV-284
 title: "Code-splitting y lazy loading de ItemModal, SprintView y modales secundarios"
 status: done
+releasedAt: "v1.10.0"
 created_date: '2026-10-15'
 updated_date: '2026-10-26'
 labels:

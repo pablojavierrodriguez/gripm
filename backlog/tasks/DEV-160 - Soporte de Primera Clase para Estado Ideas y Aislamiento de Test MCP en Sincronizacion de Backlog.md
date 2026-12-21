@@ -2,6 +2,7 @@
 id: DEV-160
 title: "Soporte de Primera Clase para Estado Ideas y Aislamiento de Test MCP en Sincronizacion de Backlog"
 status: done
+releasedAt: "v1.0.0"
 created_date: '2026-10-04'
 updated_date: '2026-10-04'
 labels:

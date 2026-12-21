@@ -2,6 +2,7 @@
 id: DEV-146
 title: "Desacople Canónico de Sprint vs Release, Gobernanza de Ciclo de Vida y Release v0.7.0"
 status: done
+releasedAt: "v0.7.0"
 created_date: '2026-10-02'
 updated_date: '2026-10-02 23:51'
 labels: []

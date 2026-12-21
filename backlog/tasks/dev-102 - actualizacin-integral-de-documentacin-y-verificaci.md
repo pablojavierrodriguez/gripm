@@ -2,6 +2,7 @@
 id: DEV-102
 title: "Actualización integral de documentación y verificación automatizada de coherencia en releases"
 status: done
+releasedAt: "v0.6.0"
 created_date: '2026-09-25'
 updated_date: '2026-09-25 00:29'
 labels: []

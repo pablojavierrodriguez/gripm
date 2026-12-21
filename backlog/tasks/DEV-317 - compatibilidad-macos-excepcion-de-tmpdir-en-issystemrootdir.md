@@ -2,6 +2,7 @@
 id: DEV-317
 title: "Compatibilidad macOS: Excepción de directorio temporal en isSystemRootDir para fsExplorer"
 status: done
+releasedAt: "v1.6.1"
 created_date: '2026-10-17'
 updated_date: '2026-10-17'
 labels:

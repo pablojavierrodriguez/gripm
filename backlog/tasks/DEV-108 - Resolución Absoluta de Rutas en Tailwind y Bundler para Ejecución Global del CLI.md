@@ -2,6 +2,7 @@
 id: DEV-108
 title: "Resolución Absoluta de Rutas en Tailwind y Bundler para Ejecución Global del CLI"
 status: done
+releasedAt: "v0.6.0"
 created_date: '2026-09-25'
 updated_date: '2026-09-25 14:59'
 labels: []

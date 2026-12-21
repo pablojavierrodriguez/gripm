@@ -2,6 +2,7 @@
 id: DEV-229
 title: "Módulo Visual de Métricas de Flujo y Salud de Entregas (Analytics Tab)"
 status: done
+releasedAt: "v1.5.0"
 created_date: '2026-10-09'
 updated_date: '2026-10-15 23:26'
 labels:

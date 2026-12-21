@@ -2,6 +2,7 @@
 id: DEV-299
 title: "Arquitectura de Persistencia: Motor Unificado de Backlog (BacklogService) y Erradicación de Duplicación"
 status: done
+releasedAt: "v1.6.0"
 created_date: '2026-10-15'
 updated_date: '2026-10-16'
 labels:

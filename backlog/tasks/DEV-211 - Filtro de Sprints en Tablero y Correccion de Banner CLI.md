@@ -6,6 +6,7 @@ milestone: "1.0.5"
 id: DEV-211
 title: Filtro de Sprints en Tablero y Corrección de Banner CLI
 status: done
+releasedAt: "v1.0.5"
 priority: p2
 type: bug
 module: UI & CLI

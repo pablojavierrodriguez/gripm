@@ -7,6 +7,7 @@ milestone: "1.0.5"
 id: DEV-215
 title: "Tolerancia de flags de ayuda y clarificación de comandos y servidor MCP en CLI"
 status: done
+releasedAt: "v1.0.5"
 created_date: '2026-10-09'
 updated_date: '2026-10-09'
 labels:

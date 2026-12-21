@@ -2,6 +2,7 @@
 id: DEV-201
 title: "Corregir edición inmediata y visibilidad de relaciones en items"
 status: done
+releasedAt: "v1.0.4"
 created_date: '2026-10-07'
 updated_date: '2026-10-07 23:29'
 labels:

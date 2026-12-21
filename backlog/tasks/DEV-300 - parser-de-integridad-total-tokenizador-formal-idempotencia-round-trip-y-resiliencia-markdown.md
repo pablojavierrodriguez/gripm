@@ -2,6 +2,7 @@
 id: DEV-300
 title: "Parser de Integridad Total: Tokenizador Formal, Idempotencia Round-Trip y Resiliencia Markdown"
 status: done
+releasedAt: "v1.6.0"
 created_date: '2026-10-15'
 updated_date: '2026-10-16'
 labels:

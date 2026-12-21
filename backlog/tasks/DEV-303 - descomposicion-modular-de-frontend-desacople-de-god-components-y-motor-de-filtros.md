@@ -2,6 +2,7 @@
 id: DEV-303
 title: "Descomposición Modular de Frontend: Desacople de God Components y Motor de Filtros"
 status: done
+releasedAt: "v1.6.0"
 created_date: '2026-10-15'
 updated_date: '2026-10-16'
 labels:

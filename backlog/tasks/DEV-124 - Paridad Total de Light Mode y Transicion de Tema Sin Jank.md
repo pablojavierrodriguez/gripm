@@ -2,6 +2,7 @@
 id: DEV-124
 title: "Paridad Total de Light Mode y Transicion de Tema Sin Jank"
 status: done
+releasedAt: "v0.7.0"
 created_date: '2026-09-29'
 updated_date: '2026-10-02 23:43'
 labels:

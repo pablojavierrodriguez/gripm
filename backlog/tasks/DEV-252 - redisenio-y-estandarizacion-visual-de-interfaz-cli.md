@@ -2,6 +2,7 @@
 id: DEV-252
 title: "Rediseño y estandarización visual de interfaz CLI según lineamientos modernos"
 status: done
+releasedAt: "v1.3.0"
 created_date: '2026-10-12'
 updated_date: '2026-10-12'
 labels:

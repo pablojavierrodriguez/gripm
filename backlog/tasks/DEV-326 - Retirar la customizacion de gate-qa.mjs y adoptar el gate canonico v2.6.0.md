@@ -2,6 +2,7 @@
 id: DEV-326
 title: "Retirar la customizacion de gate-qa.mjs y adoptar el gate canonico v2.6.0"
 status: done
+releasedAt: "v1.9.0"
 release: "1.9.0"
 created_date: '2026-10-21'
 updated_date: '2026-10-22'

@@ -2,6 +2,7 @@
 id: DEV-314
 title: "Concurrencia inter-proceso: Lockfile atomico en asignacion de IDs correlativos y mutaciones compartidas"
 status: done
+releasedAt: "v1.8.0"
 priority: high
 type: enhancement
 owner: Antigravity

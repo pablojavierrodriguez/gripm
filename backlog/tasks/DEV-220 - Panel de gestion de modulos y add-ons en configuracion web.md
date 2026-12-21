@@ -2,6 +2,7 @@
 id: DEV-220
 title: "Panel de gestión de módulos y add-ons en configuración web"
 status: done
+releasedAt: "v1.1.0"
 created_date: '2026-10-09'
 updated_date: '2026-10-09'
 labels:

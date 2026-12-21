@@ -2,6 +2,7 @@
 id: DEV-316
 title: "Erradicacion de remanentes anti-em-dash en generadores automaticos y documentacion de arquitectura"
 status: done
+releasedAt: "v1.7.0"
 created_date: '2026-10-17 17:20'
 updated_date: '2026-10-17 17:20'
 labels: []

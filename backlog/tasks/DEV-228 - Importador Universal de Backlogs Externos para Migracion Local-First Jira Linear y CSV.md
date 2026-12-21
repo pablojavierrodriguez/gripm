@@ -2,6 +2,7 @@
 id: DEV-228
 title: "Importador Universal de Backlogs Externos para Migración Local-First (Jira, Linear y CSV)"
 status: done
+releasedAt: "v1.5.0"
 created_date: '2026-10-09'
 updated_date: '2026-10-15 23:26'
 labels:

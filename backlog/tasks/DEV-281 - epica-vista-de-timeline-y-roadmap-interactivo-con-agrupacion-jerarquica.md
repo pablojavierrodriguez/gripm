@@ -2,6 +2,7 @@
 id: DEV-281
 title: "Épica: Vista interactiva de Timeline y Roadmap con agrupación jerárquica y fechas"
 status: done
+releasedAt: "v1.5.0"
 created_date: '2026-10-15'
 updated_date: '2026-10-15 23:26'
 labels:

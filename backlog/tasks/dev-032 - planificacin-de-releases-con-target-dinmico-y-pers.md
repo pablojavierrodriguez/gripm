@@ -2,6 +2,7 @@
 id: DEV-032
 title: "Planificación de Releases con Target Dinámico y Personalizable"
 status: done
+releasedAt: "v0.3.0"
 created_date: '2026-09-17'
 updated_date: '2026-09-18 06:36'
 labels:

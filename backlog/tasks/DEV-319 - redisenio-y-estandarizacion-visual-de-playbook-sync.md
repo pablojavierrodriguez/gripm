@@ -2,6 +2,7 @@
 id: DEV-319
 title: "Rediseño y estandarización visual de interfaz CLI en sync-playbook"
 status: done
+releasedAt: "v1.7.0"
 created_date: '2026-10-17'
 updated_date: '2026-10-17 17:20'
 labels:

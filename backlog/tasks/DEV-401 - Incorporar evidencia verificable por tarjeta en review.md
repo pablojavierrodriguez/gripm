@@ -2,6 +2,7 @@
 id: DEV-401
 title: "Incorporar evidencia verificable por tarjeta en review (diff, gates, claimed_by y worktree)"
 status: done
+releasedAt: "v1.13.0"
 created_date: '2026-12-13'
 updated_date: '2026-12-20'
 labels: ["phase-2", "evidence", "cockpit", "mcp"]

@@ -2,6 +2,7 @@
 id: DEV-306
 title: "Gobernanza Documental: ADRs, Alineación con Playbook y Saneamiento de Normas"
 status: done
+releasedAt: "v1.7.0"
 created_date: '2026-10-15'
 updated_date: '2026-10-17 17:20'
 labels:

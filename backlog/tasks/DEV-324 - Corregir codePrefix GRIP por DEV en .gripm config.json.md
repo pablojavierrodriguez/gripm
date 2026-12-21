@@ -2,6 +2,7 @@
 id: DEV-324
 title: "Corregir codePrefix GRIP por DEV en .gripm/config.json"
 status: done
+releasedAt: "v1.9.0"
 release: "1.9.0"
 created_date: '2026-10-21'
 updated_date: '2026-10-25'

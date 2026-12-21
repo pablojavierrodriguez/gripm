@@ -2,6 +2,7 @@
 id: DEV-407
 title: "Elevar health score propio de gripm de 32/100 a >= 85/100"
 status: done
+releasedAt: "v1.13.0"
 created_date: '2026-12-14'
 updated_date: '2026-12-20'
 labels: ["health", "tech-debt", "modularity", "quality"]

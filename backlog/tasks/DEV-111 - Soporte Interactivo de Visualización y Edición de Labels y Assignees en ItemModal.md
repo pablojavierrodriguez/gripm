@@ -2,6 +2,7 @@
 id: DEV-111
 title: "Soporte Interactivo de Visualización y Edición de Labels y Assignees en ItemModal"
 status: done
+releasedAt: "v0.6.0"
 created_date: '2026-09-25'
 updated_date: '2026-09-25 16:30'
 labels: []

@@ -2,6 +2,7 @@
 id: DEV-218
 title: "Desacople de Sprints y defaults minimalistas para Gripm Core"
 status: done
+releasedAt: "v1.1.0"
 created_date: '2026-10-09'
 updated_date: '2026-10-09'
 labels:

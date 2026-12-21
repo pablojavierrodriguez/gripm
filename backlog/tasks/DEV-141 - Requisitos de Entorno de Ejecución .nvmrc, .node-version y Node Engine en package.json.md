@@ -2,6 +2,7 @@
 id: DEV-141
 title: "Requisitos de Entorno de Ejecución: .nvmrc, .node-version y Node Engine en package.json"
 status: done
+releasedAt: "v0.7.0"
 created_date: '2026-10-01'
 updated_date: '2026-10-02 23:43'
 labels: []

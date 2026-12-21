@@ -2,6 +2,7 @@
 id: DEV-112
 title: "Resiliencia en Script Prepare de Package.json para npx e Instalación Directa"
 status: done
+releasedAt: "v0.6.1"
 created_date: '2026-09-25'
 updated_date: '2026-09-26 00:29'
 labels:

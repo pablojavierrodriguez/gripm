@@ -2,6 +2,7 @@
 id: DEV-348
 title: "Descomposicion modular de TimelineView y desacople de submódulos por debajo de 500 LOC"
 status: done
+releasedAt: "v1.11.0"
 created_date: '2026-10-27'
 updated_date: '2026-11-02'
 labels:

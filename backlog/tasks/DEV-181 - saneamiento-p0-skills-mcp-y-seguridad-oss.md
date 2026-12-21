@@ -2,6 +2,7 @@
 id: DEV-181
 title: "Saneamiento P0 de Frontera OSS: Fugas en Skills, Contrato MCP y Endurecimiento de Seguridad"
 status: done
+releasedAt: "v1.0.1"
 created_date: '2026-10-05'
 updated_date: '2026-10-05'
 labels:

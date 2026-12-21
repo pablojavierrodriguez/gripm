@@ -2,6 +2,7 @@
 id: DEV-090
 title: "Sincronización bidireccional de tareas en releases y rediseño UX/UI del drawer"
 status: done
+releasedAt: "v0.5.0"
 created_date: '2026-09-24'
 updated_date: '2026-09-24 18:49'
 labels: []

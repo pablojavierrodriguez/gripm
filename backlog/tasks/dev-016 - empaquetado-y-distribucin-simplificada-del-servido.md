@@ -2,6 +2,7 @@
 id: DEV-016
 title: "Empaquetado y distribución simplificada del servidor MCP (npx devboard-mcp)"
 status: done
+releasedAt: "v0.2.0"
 created_date: '2026-09-16'
 updated_date: '2026-09-19 04:25'
 labels: []

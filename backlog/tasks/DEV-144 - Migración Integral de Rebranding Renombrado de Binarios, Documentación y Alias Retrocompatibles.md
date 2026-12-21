@@ -2,6 +2,7 @@
 id: DEV-144
 title: "Migración Integral de Rebranding: Renombrado de Binarios, Documentación y Alias Retrocompatibles"
 status: done
+releasedAt: "v1.0.0"
 created_date: '2026-10-01'
 updated_date: '2026-10-03 21:38'
 labels: []

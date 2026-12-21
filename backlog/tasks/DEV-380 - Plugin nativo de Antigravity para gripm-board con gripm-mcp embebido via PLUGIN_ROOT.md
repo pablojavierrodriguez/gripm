@@ -2,6 +2,7 @@
 id: DEV-380
 title: "Plugin nativo de Antigravity para @gripm/board (.antigravity-plugin) con gripm-mcp embebido via PLUGIN_ROOT"
 status: done
+releasedAt: "v1.13.0"
 created_date: '2026-11-24'
 updated_date: '2026-12-20'
 labels:

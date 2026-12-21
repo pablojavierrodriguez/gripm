@@ -2,6 +2,7 @@
 id: DEV-134
 title: "El Serializador No Canonicaliza el Estado en el Frontmatter: Done/Done vs done/done Acumulados"
 status: done
+releasedAt: "v1.1.0"
 created_date: '2026-09-30'
 updated_date: '2026-09-30 02:45'
 labels:

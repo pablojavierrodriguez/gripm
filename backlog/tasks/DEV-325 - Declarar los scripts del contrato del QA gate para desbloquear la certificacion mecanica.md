@@ -2,6 +2,7 @@
 id: DEV-325
 title: "Declarar los scripts del contrato del QA gate para desbloquear la certificacion mecanica"
 status: done
+releasedAt: "v1.9.0"
 release: "1.9.0"
 created_date: '2026-10-21'
 updated_date: '2026-10-22'

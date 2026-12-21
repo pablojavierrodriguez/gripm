@@ -2,6 +2,7 @@
 id: DEV-231
 title: "Unificación del modelo de estados y taxonomía del Delivery Flow (draft a done)"
 status: done
+releasedAt: "v1.1.0"
 created_date: '2026-10-09'
 updated_date: '2026-10-09'
 labels:

@@ -2,6 +2,7 @@
 id: DEV-224
 title: "Execution Gatekeeper en el servidor MCP para verificación objetiva de tareas"
 status: done
+releasedAt: "v1.1.0"
 created_date: '2026-10-09'
 updated_date: '2026-10-09'
 labels:

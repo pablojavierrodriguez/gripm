@@ -2,6 +2,7 @@
 id: DEV-309
 title: "Documentación Comunitaria Bilingüe Unificada: CODE_OF_CONDUCT, CONTRIBUTING y SECURITY"
 status: done
+releasedAt: "v1.6.0"
 created_date: '2026-10-16'
 updated_date: '2026-10-16'
 labels:

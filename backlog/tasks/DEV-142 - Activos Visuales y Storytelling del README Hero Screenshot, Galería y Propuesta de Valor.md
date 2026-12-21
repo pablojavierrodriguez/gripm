@@ -2,6 +2,7 @@
 id: DEV-142
 title: "Activos Visuales y Storytelling del README: Hero Screenshot, Galería y Propuesta de Valor"
 status: done
+releasedAt: "v1.0.4"
 created_date: '2026-10-01'
 updated_date: '2026-10-07 23:29'
 labels: []

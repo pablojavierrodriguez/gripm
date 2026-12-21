@@ -2,6 +2,7 @@
 id: DEV-158
 title: "Sincronizador Universal del Agentic Team Playbook y Documentacion de Arquitectura de Skills"
 status: done
+releasedAt: "v1.0.0"
 created_date: '2026-10-04'
 updated_date: '2026-10-04'
 labels:

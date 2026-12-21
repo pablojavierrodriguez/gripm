@@ -2,6 +2,7 @@
 id: DEV-237
 title: "Resolución integral de Restaurar Proyecto Demo (Error 415 por Content-Type y activación multi-proyecto)"
 status: done
+releasedAt: "v1.2.0"
 created_date: '2026-10-11'
 updated_date: '2026-10-11'
 labels:

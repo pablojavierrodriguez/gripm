@@ -2,6 +2,7 @@
 id: DEV-127
 title: "Erradicación de la Inyección de Contenido Fabricado en los Archivos .md de Tareas"
 status: done
+releasedAt: "v0.7.0"
 created_date: '2026-09-29'
 updated_date: '2026-10-02 23:43'
 labels:

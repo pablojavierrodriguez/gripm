@@ -2,6 +2,7 @@
 id: DEV-288
 title: "Visibilidad de la versión de la aplicación en el pie del modal de atajos en Modo Sandbox"
 status: done
+releasedAt: "v1.5.0"
 created_date: '2026-10-15'
 updated_date: '2026-10-15 23:26'
 labels:

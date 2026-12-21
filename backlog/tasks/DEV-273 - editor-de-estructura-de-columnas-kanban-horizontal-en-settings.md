@@ -2,6 +2,7 @@
 id: DEV-273
 title: "Editor de estructura de columnas Kanban horizontal e intuitivo en Settings"
 status: done
+releasedAt: "v1.5.0"
 created_date: '2026-10-15'
 updated_date: '2026-10-15 23:26'
 labels:

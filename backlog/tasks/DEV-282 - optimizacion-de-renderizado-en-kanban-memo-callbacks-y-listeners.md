@@ -2,6 +2,7 @@
 id: DEV-282
 title: "Optimización de renderizado en Kanban: callbacks estables, listener condicional y lookup O(1)"
 status: done
+releasedAt: "v1.7.0"
 created_date: '2026-10-15'
 updated_date: '2026-10-17 17:20'
 labels:

@@ -2,6 +2,7 @@
 id: DEV-276
 title: "Acciones rápidas de reposicionamiento individual en tarjetas y backlog (Top, Bottom y Asignar Sprint)"
 status: done
+releasedAt: "v1.4.0"
 created_date: '2026-10-15'
 updated_date: '2026-10-15'
 labels:

@@ -2,6 +2,7 @@
 id: DEV-247
 title: "Épica: Sistema Integral de Estimación de Tareas (Story Points y T-Shirt Sizes)"
 status: done
+releasedAt: "v1.3.0"
 created_date: '2026-10-12'
 updated_date: '2026-10-12 15:25'
 labels:

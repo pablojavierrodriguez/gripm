@@ -2,6 +2,7 @@
 id: DEV-223
 title: "Compatibilidad amplia de runtime Node 20 LTS y evaluación de distribución binaria"
 status: done
+releasedAt: "v1.1.0"
 created_date: '2026-10-09'
 updated_date: '2026-10-09'
 labels:

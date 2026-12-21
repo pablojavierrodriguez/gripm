@@ -6,6 +6,7 @@ milestone: "1.0.5"
 id: DEV-213
 title: SettingsView Limpieza de Badges Desacople de Manual Ranking e Integracion de Board Density
 status: done
+releasedAt: "v1.0.5"
 priority: p2
 type: ux
 module: UI / Settings

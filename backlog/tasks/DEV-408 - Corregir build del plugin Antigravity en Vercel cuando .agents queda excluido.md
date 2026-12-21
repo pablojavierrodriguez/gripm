@@ -2,6 +2,7 @@
 id: DEV-408
 title: "Corregir build del plugin Antigravity en Vercel cuando .agents queda excluido"
 status: done
+releasedAt: "v1.13.0"
 created_date: '2026-12-20'
 updated_date: '2026-12-20'
 milestone: "1.13.0"

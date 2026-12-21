@@ -2,6 +2,7 @@
 id: DEV-140
 title: "Configuración de Linting y Formatting: ESLint Flat Config, Prettier y EditorConfig"
 status: done
+releasedAt: "v0.7.0"
 created_date: '2026-10-01'
 updated_date: '2026-10-02 23:43'
 labels: []

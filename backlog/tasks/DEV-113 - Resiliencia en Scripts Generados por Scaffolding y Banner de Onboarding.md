@@ -2,6 +2,7 @@
 id: DEV-113
 title: "Resiliencia en Scripts Generados por Scaffolding y Banner de Onboarding"
 status: done
+releasedAt: "v0.6.1"
 created_date: '2026-09-26'
 updated_date: '2026-09-26 00:55'
 labels:

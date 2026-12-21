@@ -2,6 +2,7 @@
 id: DEV-370
 title: "Alineacion de verify-backlog-sync con deteccion de IDs duplicados y paridad con gate-qa"
 status: done
+releasedAt: "v1.12.0"
 created_date: '2026-11-14'
 updated_date: '2026-11-14'
 labels:

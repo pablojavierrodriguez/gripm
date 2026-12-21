@@ -2,6 +2,7 @@
 id: DEV-255
 title: "Command Palette global y buscador de acciones rápidas (⌘K)"
 status: done
+releasedAt: "v1.8.0"
 claimed_by: "antigravity:worker_dev255_1"
 created_date: '2026-10-12'
 updated_date: '2026-10-18 01:38'

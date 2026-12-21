@@ -2,6 +2,7 @@
 id: DEV-152
 title: "Saneamiento de ESLint Inerte y Erradicacion de Strings i18n Hardcodeados"
 status: done
+releasedAt: "v1.0.0"
 created_date: '2026-10-03'
 updated_date: '2026-10-04 00:15'
 labels:

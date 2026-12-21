@@ -2,6 +2,7 @@
 id: DEV-086
 title: "Visibilidad de Sprints planificados vacíos en vista de Sprint & Priorización"
 status: done
+releasedAt: "v0.5.0"
 created_date: '2026-09-24'
 updated_date: '2026-09-24 18:49'
 labels: []

@@ -2,6 +2,7 @@
 id: DEV-221
 title: "Inversión de orden en pipeline de publicación y auto-creación de GitHub Release"
 status: done
+releasedAt: "v1.1.0"
 created_date: '2026-10-09'
 updated_date: '2026-10-09'
 labels:

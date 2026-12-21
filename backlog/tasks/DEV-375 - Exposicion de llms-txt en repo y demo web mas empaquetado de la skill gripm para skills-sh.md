@@ -2,6 +2,7 @@
 id: DEV-375
 title: "Exposicion de llms-txt en repo y demo web mas empaquetado de la skill gripm para skills-sh"
 status: done
+releasedAt: "v1.13.0"
 created_date: '2026-11-14'
 updated_date: '2026-12-20'
 labels:

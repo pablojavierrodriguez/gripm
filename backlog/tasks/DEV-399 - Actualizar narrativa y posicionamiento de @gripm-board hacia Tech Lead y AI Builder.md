@@ -2,6 +2,7 @@
 id: DEV-399
 title: "Actualizar narrativa y posicionamiento de @gripm/board hacia Tech Lead y AI Builder"
 status: done
+releasedAt: "v1.13.0"
 created_date: '2026-12-13'
 updated_date: '2026-12-20'
 labels: ["phase-1", "docs", "positioning", "wedge"]

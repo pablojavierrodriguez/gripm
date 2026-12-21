@@ -2,6 +2,7 @@
 id: DEV-149
 title: "Rebranding Canónico y Erradicación de Deuda Técnica: MCP gripm_*, Directorio .gripm y Variables GRIPM_*"
 status: done
+releasedAt: "v1.0.0"
 created_date: '2026-10-03'
 updated_date: '2026-10-03 19:48'
 labels:

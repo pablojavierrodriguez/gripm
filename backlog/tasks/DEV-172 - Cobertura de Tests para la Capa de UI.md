@@ -2,6 +2,7 @@
 id: DEV-172
 title: "Cobertura de Tests para la Capa de UI: Lógica Derivada y Accesibilidad de Componentes"
 status: done
+releasedAt: "v1.0.4"
 created_date: '2026-10-05'
 updated_date: '2026-10-07 23:29'
 labels:

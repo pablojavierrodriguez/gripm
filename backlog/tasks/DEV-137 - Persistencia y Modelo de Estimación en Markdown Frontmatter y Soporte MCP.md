@@ -2,6 +2,7 @@
 id: DEV-137
 title: "Persistencia y Modelo de Estimación en Markdown Frontmatter y Soporte MCP"
 status: done
+releasedAt: "v1.3.0"
 created_date: '2026-09-30'
 updated_date: '2026-10-12 15:25'
 labels:

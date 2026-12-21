@@ -2,6 +2,7 @@
 id: DEV-280
 title: "Restricción de candidatos a Parent (Epics/Iniciativas) y selector con búsqueda en ItemModal"
 status: done
+releasedAt: "v1.4.0"
 created_date: '2026-10-15'
 updated_date: '2026-10-15'
 labels:

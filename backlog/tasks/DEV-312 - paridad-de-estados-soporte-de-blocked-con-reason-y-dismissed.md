@@ -2,6 +2,7 @@
 id: DEV-312
 title: "Paridad de Estados: Soporte Canónico de 'blocked' (con blocked_reason) y 'dismissed' en el Tablero y Parser"
 status: done
+releasedAt: "v1.7.0"
 created_date: '2026-10-17'
 updated_date: '2026-10-17 17:20'
 labels:

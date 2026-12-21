@@ -2,6 +2,7 @@
 id: DEV-106
 title: "Higiene de Código Abierto: Erradicación de Fallbacks Residuales Propietarios"
 status: done
+releasedAt: "v0.6.0"
 created_date: '2026-09-25'
 updated_date: '2026-09-25 15:03'
 labels: []

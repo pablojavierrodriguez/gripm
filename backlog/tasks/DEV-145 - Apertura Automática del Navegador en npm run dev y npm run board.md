@@ -2,6 +2,7 @@
 id: DEV-145
 title: "Apertura Automática del Navegador en npm run dev y npm run board"
 status: done
+releasedAt: "v0.7.0"
 created_date: '2026-10-02'
 updated_date: '2026-10-02 23:43'
 labels: []

@@ -2,6 +2,7 @@
 id: DEV-355
 title: "Backend REST API: Endpoints de Auditoria e Importacion Masiva de TODOs a Tareas"
 status: done
+releasedAt: "v1.11.0"
 created_date: '2026-10-31'
 updated_date: '2026-11-02'
 labels:

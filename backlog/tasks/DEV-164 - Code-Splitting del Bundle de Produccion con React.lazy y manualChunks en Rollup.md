@@ -2,6 +2,7 @@
 id: DEV-164
 title: "Code-Splitting del Bundle de Producción con React.lazy y manualChunks en Rollup"
 status: done
+releasedAt: "v1.2.0"
 created_date: '2026-10-04'
 updated_date: '2026-10-12'
 labels:

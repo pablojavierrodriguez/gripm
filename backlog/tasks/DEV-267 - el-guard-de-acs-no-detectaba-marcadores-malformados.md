@@ -2,6 +2,7 @@
 id: DEV-267
 title: 'El guard de ACs no detectaba marcadores malformados y daba verde sobre datos descartados'
 status: done
+releasedAt: "v1.4.0"
 type: bug
 priority: high
 sprint: ''

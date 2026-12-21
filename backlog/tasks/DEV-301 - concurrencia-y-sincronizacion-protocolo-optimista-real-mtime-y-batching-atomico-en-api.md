@@ -2,6 +2,7 @@
 id: DEV-301
 title: "Concurrencia y Sincronización: Protocolo Optimista Real Mtime y Batching Atómico en API"
 status: done
+releasedAt: "v1.6.0"
 created_date: '2026-10-15'
 updated_date: '2026-10-16'
 labels:

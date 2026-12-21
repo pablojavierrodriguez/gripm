@@ -2,6 +2,7 @@
 id: DEV-262
 title: "Cobertura de tests para el adaptador sandbox y el detector de entorno"
 status: done
+releasedAt: "v1.4.0"
 created_date: '2026-10-14'
 updated_date: '2026-10-15'
 labels:

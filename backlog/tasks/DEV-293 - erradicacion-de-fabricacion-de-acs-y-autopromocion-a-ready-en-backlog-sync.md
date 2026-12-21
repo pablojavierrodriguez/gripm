@@ -2,6 +2,7 @@
 id: DEV-293
 title: "Gobernanza de Calidad: Erradicación de fabricación de ACs y auto-promoción a ready en backlog sync"
 status: done
+releasedAt: "v1.5.0"
 created_date: '2026-10-15'
 updated_date: '2026-10-15 23:26'
 labels:

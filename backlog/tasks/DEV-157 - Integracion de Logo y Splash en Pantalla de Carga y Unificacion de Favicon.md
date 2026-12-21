@@ -2,6 +2,7 @@
 id: DEV-157
 title: "Integracion de Logo y Splash en Pantalla de Carga y Unificacion de Favicon"
 status: done
+releasedAt: "v1.0.0"
 created_date: '2026-10-04'
 updated_date: '2026-10-04'
 labels:

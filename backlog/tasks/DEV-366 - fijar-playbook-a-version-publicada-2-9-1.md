@@ -2,6 +2,7 @@
 id: DEV-366
 title: "Fijar @gripm/playbook a la versión publicada 2.9.1"
 status: done
+releasedAt: "v1.12.0"
 created_date: '2026-11-03'
 updated_date: '2026-11-14'
 labels:

@@ -2,6 +2,7 @@
 id: DEV-369
 title: "Desacople de reglas de dominio y seguridad de AGENTS.md hacia arquitectura en 4 capas"
 status: done
+releasedAt: "v1.12.0"
 created_date: '2026-11-09'
 updated_date: '2026-11-14'
 labels:

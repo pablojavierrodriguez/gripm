@@ -7,6 +7,7 @@ milestone: "1.0.5"
 id: DEV-209
 title: "Consistencia alineacion y subcomandos de ayuda en gripm CLI"
 status: done
+releasedAt: "v1.0.5"
 created_date: '2026-10-08'
 updated_date: '2026-10-09'
 labels:

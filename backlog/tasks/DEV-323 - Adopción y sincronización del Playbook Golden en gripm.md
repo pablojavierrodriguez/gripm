@@ -2,6 +2,7 @@
 id: DEV-323
 title: "Adopción y sincronización del Playbook Golden en gripm"
 status: done
+releasedAt: "v1.9.0"
 release: "1.9.0"
 created_date: '2026-10-20'
 updated_date: '2026-10-23'

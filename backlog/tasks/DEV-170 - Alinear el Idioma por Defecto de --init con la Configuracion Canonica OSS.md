@@ -2,6 +2,7 @@
 id: DEV-170
 title: "Alinear el Idioma por Defecto de --init con la Configuración Canónica OSS"
 status: done
+releasedAt: "v1.0.0"
 created_date: '2026-10-05'
 updated_date: '2026-10-05 01:00'
 labels:

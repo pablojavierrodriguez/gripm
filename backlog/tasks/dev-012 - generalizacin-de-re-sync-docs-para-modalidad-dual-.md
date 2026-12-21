@@ -2,6 +2,7 @@
 id: DEV-012
 title: "Generalización de Re-sync Docs para Modalidad Dual (JSON y Backlog.md)"
 status: done
+releasedAt: "v0.3.0"
 created_date: '2026-09-16'
 updated_date: '2026-09-18 06:36'
 labels:

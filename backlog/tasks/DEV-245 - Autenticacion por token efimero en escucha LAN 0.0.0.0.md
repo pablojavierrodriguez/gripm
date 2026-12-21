@@ -2,6 +2,7 @@
 id: DEV-245
 title: "Autenticacion por token efimero en escucha LAN (--host 0.0.0.0)"
 status: done
+releasedAt: "v1.6.0"
 created_date: '2026-10-11'
 updated_date: '2026-10-16'
 labels:

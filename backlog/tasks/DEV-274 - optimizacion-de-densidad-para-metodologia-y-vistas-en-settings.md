@@ -2,6 +2,7 @@
 id: DEV-274
 title: "Optimización de densidad para Metodología y Vistas en Settings (1366×768)"
 status: done
+releasedAt: "v1.4.0"
 created_date: '2026-10-15'
 updated_date: '2026-10-15'
 labels:

@@ -2,6 +2,7 @@
 id: DEV-292
 title: "Seguridad en Daemon Local: Sanitización de Path Traversal en tareas y blindaje de endpoints"
 status: done
+releasedAt: "v1.5.0"
 created_date: '2026-10-15'
 updated_date: '2026-10-15 23:26'
 labels:

@@ -6,6 +6,7 @@ milestone: "1.0.5"
 id: DEV-210
 title: I18n de Tarjetas y Estabilidad Visual Zero-CLS en Cambio de Idioma
 status: done
+releasedAt: "v1.0.5"
 priority: p2
 type: ux
 module: UI / Layout

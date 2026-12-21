@@ -2,6 +2,7 @@
 id: DEV-346
 title: "Documentacion de Arquitectura Bilingue Unificada: ARCHITECTURE.md"
 status: done
+releasedAt: "v1.11.0"
 created_date: '2026-10-27'
 updated_date: '2026-11-02'
 labels:

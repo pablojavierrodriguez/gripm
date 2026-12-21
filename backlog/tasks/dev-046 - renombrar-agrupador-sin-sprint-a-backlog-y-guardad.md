@@ -2,6 +2,7 @@
 id: DEV-046
 title: "Renombrar Agrupador 'Sin Sprint' a 'Backlog' y Guardado Condicional al Mover Tarjetas entre Agrupadores"
 status: done
+releasedAt: "v0.3.0"
 created_date: '2026-09-18'
 updated_date: '2026-09-18 06:36'
 labels:

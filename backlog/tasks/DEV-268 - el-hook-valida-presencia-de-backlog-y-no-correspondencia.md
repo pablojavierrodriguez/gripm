@@ -2,6 +2,7 @@
 id: DEV-268
 title: "El hook de pre-commit valida que BACKLOG.md esté presente, no que corresponda al commit"
 status: done
+releasedAt: "v1.4.0"
 assignee:
   - ""
 created_date: '2026-10-14'

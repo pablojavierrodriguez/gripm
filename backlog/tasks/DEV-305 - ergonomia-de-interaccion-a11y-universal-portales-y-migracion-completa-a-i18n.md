@@ -2,6 +2,7 @@
 id: DEV-305
 title: "Ergonomía de Interacción: A11y Universal, Portales, Stack de Modales y Migración Completa a i18n"
 status: done
+releasedAt: "v1.8.0"
 created_date: '2026-10-15'
 updated_date: '2026-10-18 01:38'
 labels:

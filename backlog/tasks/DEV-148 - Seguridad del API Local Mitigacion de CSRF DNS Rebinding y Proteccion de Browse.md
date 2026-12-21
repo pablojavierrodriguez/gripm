@@ -2,6 +2,7 @@
 id: DEV-148
 title: "Seguridad del API Local: Mitigación de CSRF, DNS Rebinding, Validación de Host/Origin y Protección de Browse"
 status: done
+releasedAt: "v1.0.0"
 created_date: '2026-10-03'
 updated_date: '2026-10-03 19:48'
 labels:

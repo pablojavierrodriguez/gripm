@@ -7,6 +7,7 @@ milestone: "1.0.5"
 id: DEV-186
 title: "Refactor de Tipos Core: Renombrar DevBoardConfig a GripmConfig y Unificar Interfaces"
 status: done
+releasedAt: "v1.0.5"
 created_date: '2026-10-06'
 updated_date: '2026-10-09'
 labels: []

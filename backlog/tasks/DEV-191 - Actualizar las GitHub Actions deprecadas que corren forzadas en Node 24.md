@@ -7,6 +7,7 @@ milestone: "1.0.5"
 id: DEV-191
 title: "Actualizar las GitHub Actions deprecadas que corren forzadas en Node 24"
 status: done
+releasedAt: "v1.0.5"
 created_date: '2026-10-06'
 updated_date: '2026-10-09'
 labels:

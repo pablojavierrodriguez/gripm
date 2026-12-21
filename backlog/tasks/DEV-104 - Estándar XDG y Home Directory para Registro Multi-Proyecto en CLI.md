@@ -2,6 +2,7 @@
 id: DEV-104
 title: "Estándar XDG y Home Directory para Registro Multi-Proyecto en CLI"
 status: done
+releasedAt: "v0.6.0"
 created_date: '2026-09-25'
 updated_date: '2026-09-25 15:13'
 labels: []

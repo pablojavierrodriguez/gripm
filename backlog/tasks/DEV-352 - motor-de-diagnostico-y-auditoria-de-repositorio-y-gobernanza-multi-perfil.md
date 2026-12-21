@@ -2,6 +2,7 @@
 id: DEV-352
 title: "Epica: Motor de Diagnostico y Auditoria de Repositorio (gripm audit) y Gobernanza Multi-Perfil"
 status: done
+releasedAt: "v1.11.0"
 created_date: '2026-10-31'
 updated_date: '2026-11-02'
 labels:

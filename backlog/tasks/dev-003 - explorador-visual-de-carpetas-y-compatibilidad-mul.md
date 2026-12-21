@@ -2,6 +2,7 @@
 id: DEV-003
 title: "Explorador visual de carpetas y compatibilidad multiplataforma"
 status: done
+releasedAt: "v0.2.0"
 assignee:
   - "Antigravity"
 created_date: '2026-09-16'

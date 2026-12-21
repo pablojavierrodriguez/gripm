@@ -83,6 +83,7 @@
     "backlog:sync": "node scripts/verify-backlog-sync.js --fix",
     "playbook:check": "node node_modules/@gripm/playbook/scripts/sync-playbook.mjs --dry-run",
     "playbook:sync": "node node_modules/@gripm/playbook/scripts/sync-playbook.mjs",
+    "release:audit": "node node_modules/@gripm/playbook/scripts/release-audit.mjs",
     "audit:ux": "node node_modules/@gripm/playbook/scripts/audit-ux-code.cjs --profile all",
     "audit:ux:strict": "npm run audit:ux -- --strict",
     "audit:ux:baseline": "node node_modules/@gripm/playbook/scripts/audit-ux-code.cjs --profile all --update-baseline",
@@ -108,7 +109,7 @@
     "react-dom": "^18.3.1"
   },
   "devDependencies": {
-    "@gripm/playbook": "^3.0.0",
+    "@gripm/playbook": "^3.1.0",
     "@modelcontextprotocol/ext-apps": "^2.0.4",
     "@types/node": "^22.20.5",
     "@types/react": "^18.3.5",

@@ -48,6 +48,10 @@ Execute **in strict order**. Each step is cheaper than the next; skipping one is
 > [!CAUTION]
 > **Prohibited: opening a browser for what resolves headlessly in milliseconds.** API contracts, state logic, computation, persistence, and formatting are verified with types, tests, and the static auditor. The browser is reserved for CSS/layout not statically deducible, or on explicit user request.
 
+### Step 1 - Strict Typecheck & Secondary Sub-Project Gates
+
+Run the primary project typecheck (`npx tsc --noEmit`, `mypy`/`pyright`, or `npm run validate`). In multi-project repositories, inspect `package.json` for secondary typecheck or schema gates (e.g. `typecheck:functions`, `typecheck:e2e`, `check:sql`) and **execute every secondary gate whose sub-project files were touched in the `git diff`**. Passing only the primary app typecheck while skipping a touched sub-project gate is an incomplete verification.
+
 ### Step 2 - Headless Tests (Unit & Component Integration)
 
 ```bash
@@ -65,6 +69,8 @@ The headless test suite certifies both pure business logic and (when the project
 - **Coverage Ratchet (Anti-Erosion Standard):** Configure blocking coverage `thresholds` for `lines`, `branches`, `functions`, and `statements` in the test runner. Measure **application code exclusively** (excluding vendored UI primitives, configuration files, and auto-generated types/schemas), anchor thresholds just below the real measured baseline, and ratchet them upward as coverage improves so suite coverage can only hold or climb and never erodes silently across sprints.
 - **Component & Store Integration First:** For UI apps, interactive flows (dialogs, drawers, form validation, masked inputs, selector interactions, and atomic store dispatches) MUST be certified in this step via headless tests (e.g. `.test.tsx` with React Testing Library / `@testing-library/react`, `renderHook`, and JSDOM or Happy-DOM). For headless/CLI/backend packages, run the domain unit and integration test suite directly.
 - **Strict Double-Invocation & Pure Updaters:** UI component tests must mount rendered trees inside the framework's strict double-invocation wrapper by default so impure state updaters (ID generation, storage/cache writes, network sync, or cross-store mutations inside functional state setters or reducers) fail immediately in headless tests.
+- **Secondary Sub-Project Gates:** When the diff modifies files under secondary sub-projects (serverless functions, E2E suites, SQL migrations/schemas), execute the matching `package.json` verification scripts (e.g. `typecheck:functions`, `typecheck:e2e`, `check:sql`) as part of Steps 1 & 2 before certifying.
+- **Radix / Dialog Portal Overlay Test:** When a project uses Radix `Dialog`/`Sheet`/`Menu` portals, every global or full-screen overlay must include a headless test asserting that the overlay mounts into `document.body` via portal and remains clickable/interactive while `document.body.style.pointerEvents = "none"`.
 - **Zero-Waste State Verification:** If headless component integration tests pass at 100%, invoking real browsers (Step 7) is **strictly prohibited for verifying state, API contracts, or interaction logic**. Real browser runs are reserved exclusively for visual layout not statically deducible or explicit user request.
 
 #### Anti-Hanging Guardrails (Test Suite Hygiene)
@@ -99,7 +105,7 @@ npx -y @gripm/playbook audit --profile web-core
 # (or node scripts/audit-ux-code.cjs ...)
 ```
 
-Covers 20 static signatures grouped into 3 profiles (`web-core`, `mobile-shell`, `editorial-hygiene`): decimal comma blocker, keyboard shortcuts on touch, drag/scroll collision, time localization leak, autocapitalize trap, fixed-UI occlusion, horizontal crowding, micro-jank, touch targets, icon buttons without accessible name, typographic scale, tactile feedback, tabular numerals, anti-em-dash / anti-AI cliché (UX-014), viewport touch zoom lock (UX-015), blocking native dialogs (UX-016), modal backdrop-blur collisions (UX-017), unportaled fixed overlays (UX-018), uncompensated mobile page sticky footers (UX-019), and scrollable sheet sticky CTAs (UX-020).
+Covers 21 static signatures grouped into 3 profiles (`web-core`, `mobile-shell`, `editorial-hygiene`): decimal comma blocker, keyboard shortcuts on touch, drag/scroll collision, time localization leak, autocapitalize trap, fixed-UI occlusion, horizontal crowding, micro-jank, touch targets, icon buttons without accessible name, typographic scale, tactile feedback, tabular numerals, anti-em-dash / anti-AI cliché (UX-014), viewport touch zoom lock (UX-015), blocking native dialogs (UX-016), modal backdrop-blur collisions (UX-017), unportaled fixed overlays (UX-018), uncompensated mobile page sticky footers (UX-019), scrollable sheet sticky CTAs (UX-020), and mobile idle/activity listeners missing touchstart and scroll (UX-021).
 
 If the project does not have the package installed, manually audit the signatures in the `code-level-ux-auditor` skill.
 
@@ -237,6 +243,32 @@ Execute invariants declared in `.agents/rules/`. Common generic ones (sign non-n
 - Visible focus ring on every focusable element; never `outline: none` without a replacement.
 - Every control has an accessible name (`aria-label`, `title`, or `sr-only` text).
 - States communicated with more than color alone.
+
+---
+
+## Canonical Diagnostic Codes (`playbook explain <CODE>`)
+
+Every mechanical failure in `gate-qa`, `verify`, `anti-slop`, and `audit-repo` emits a stable canonical code in human, `--format json`, and `--format sarif` outputs. Run `npx -y @gripm/playbook explain <CODE>` (or `--list-codes`) for offline remediation steps:
+
+| Code | Category | Meaning |
+| :--- | :--- | :--- |
+| `GATE-001` | Gate | Invalid state for requested transition (T0/T1/T2) |
+| `GATE-002` | Gate | Anti-self-certification violation (`claimed_by` matches certifying actor) |
+| `GATE-003` | Gate | Unchecked or malformed acceptance criteria block |
+| `GATE-004` | Gate | Unresolved or missing task dependency |
+| `GATE-005` | Gate | Release (`done`/`releasedAt`) or terminal reason (`blocked`/`dismissed`) mismatch |
+| `GATE-006` | Gate | Malformed or ambiguous task frontmatter |
+| `GATE-007` | Gate | Duplicate task ID collision across `backlog/tasks/` |
+| `GATE-008` | Gate | Invalid task `priority` value (must be `high`, `medium`, or `low`) |
+| `GATE-009` | Gate | Task target file not found in `backlog/tasks/` |
+| `GATE-010` | Gate | Verification pyramid step failed or no verification steps ran |
+| `SLOP-001` | Anti-Slop | Type evasion via chained cast (`as unknown as` / `as any as`) |
+| `SLOP-002` | Anti-Slop | Quality suppression (`@ts-ignore`, `@ts-nocheck`, `eslint-disable`) in production code |
+| `SLOP-003` | Anti-Slop | File line-count ceiling exceeded (`>= 1000 LOC`) |
+| `DRIFT-001` | Drift | Living documentation references a missing file or directory path |
+| `DRIFT-002` | Drift | Living documentation references a missing `npm run <script>` in `package.json` |
+| `DRIFT-003` | Drift | Task frontmatter `scope`/`files` lists paths untouched by `git diff` |
+| `DRIFT-004` | Drift | `git diff` modified code files outside the task's declared `scope`/`files` |
 
 ---
 

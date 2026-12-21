@@ -2,6 +2,7 @@
 id: DEV-101
 title: "Extensión de script audit:ux con detección estática de anti-patrones UX-009 y UX-010"
 status: done
+releasedAt: "v0.7.0"
 created_date: '2026-09-24'
 updated_date: '2026-10-02 23:43'
 labels: []

@@ -2,6 +2,7 @@
 id: DEV-120
 title: "Sanitización del Backlog: Anonimización de Referencias a Proyectos Externos Privados"
 status: done
+releasedAt: "v0.7.0"
 created_date: '2026-09-28'
 updated_date: '2026-10-02 23:43'
 labels: []

@@ -2,6 +2,7 @@
 id: DEV-259
 title: "Alinear .gripm/config.json del repo con la configuración OSS canónica documentada en AGENTS.md"
 status: done
+releasedAt: "v1.4.0"
 created_date: '2026-10-13'
 updated_date: '2026-10-15'
 labels:

@@ -2,6 +2,7 @@
 id: DEV-196
 title: "Preservar plantillas de skill por idioma en el paquete"
 status: done
+releasedAt: "v1.0.4"
 created_date: '2026-10-06'
 updated_date: '2026-10-07 23:29'
 labels:

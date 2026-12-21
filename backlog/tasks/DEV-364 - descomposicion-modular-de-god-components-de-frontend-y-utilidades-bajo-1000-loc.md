@@ -2,6 +2,7 @@
 id: DEV-364
 title: "Descomposicion modular de God-Components de Frontend y utilidades bajo 1000 LOC"
 status: done
+releasedAt: "v1.12.0"
 created_date: '2026-11-02'
 updated_date: '2026-11-14'
 labels:

@@ -7,6 +7,7 @@ milestone: "1.0.5"
 id: DEV-208
 title: "Clarificar narrativa de README para rookies y desarrolladores"
 status: done
+releasedAt: "v1.0.5"
 created_date: '2026-10-07'
 updated_date: '2026-10-09'
 labels:

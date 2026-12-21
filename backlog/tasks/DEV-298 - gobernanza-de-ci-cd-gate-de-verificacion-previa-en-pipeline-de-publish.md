@@ -2,6 +2,7 @@
 id: DEV-298
 title: "Gobernanza de CI/CD: Gate de verificación previa obligatoria en pipeline de publish a npm"
 status: done
+releasedAt: "v1.6.1"
 created_date: '2026-10-15'
 updated_date: '2026-10-17'
 labels:

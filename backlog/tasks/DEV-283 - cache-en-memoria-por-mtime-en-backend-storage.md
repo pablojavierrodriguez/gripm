@@ -2,6 +2,7 @@
 id: DEV-283
 title: "Caché en memoria por mtime para lecturas de tareas en el backend storage"
 status: done
+releasedAt: "v1.10.0"
 created_date: '2026-10-15'
 updated_date: '2026-10-26'
 labels:

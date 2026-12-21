@@ -2,6 +2,7 @@
 id: DEV-068
 title: "Fix: devboard_list_tasks - Filtro por Sprint Retorna Todos los Tasks"
 status: done
+releasedAt: "v0.4.0"
 created_date: '2026-09-19'
 updated_date: '2026-09-24 12:14'
 labels: []

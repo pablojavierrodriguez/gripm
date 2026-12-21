@@ -2,6 +2,7 @@
 id: DEV-122
 title: "Archivos Comunitarios Estándar: CONTRIBUTING, CODE_OF_CONDUCT, SECURITY y CHANGELOG"
 status: done
+releasedAt: "v0.7.0"
 created_date: '2026-09-28'
 updated_date: '2026-10-02 23:43'
 labels: []

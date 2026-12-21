@@ -2,6 +2,7 @@
 id: DEV-304
 title: "Suite de Verificación Limpia: Aislamiento de Tests en Tempdir y Erradicación de Test Theater"
 status: done
+releasedAt: "v1.6.0"
 created_date: '2026-10-15'
 updated_date: '2026-10-16'
 labels:

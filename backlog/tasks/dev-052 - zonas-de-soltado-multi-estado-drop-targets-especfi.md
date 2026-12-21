@@ -2,6 +2,7 @@
 id: DEV-052
 title: "Zonas de Soltado Multi-Estado (Drop Targets Específicos) en Columnas Kanban Agrupadas"
 status: done
+releasedAt: "v0.4.0"
 created_date: '2026-09-18'
 updated_date: '2026-09-23 13:39'
 labels:

@@ -2,6 +2,7 @@
 id: DEV-109
 title: "Asistente Interactivo de Inicialización y Scaffolding Personalizable (devboard --init)"
 status: done
+releasedAt: "v0.6.0"
 created_date: '2026-09-25'
 updated_date: '2026-09-25 15:46'
 labels: []

@@ -2,6 +2,7 @@
 id: DEV-001
 title: "Interoperabilidad nativa con Backlog.md y motor Markdown"
 status: done
+releasedAt: "v0.2.0"
 assignee:
   - "Antigravity"
 created_date: '2026-09-16'

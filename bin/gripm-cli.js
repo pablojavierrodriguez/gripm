@@ -397,6 +397,559 @@ var init_cli_router = __esm({
   }
 });
 
+// node_modules/@gripm/playbook/scripts/lib/frontmatter.mjs
+function collectList(body, key) {
+  const lines = body.split("\n");
+  const pattern = new RegExp(`^${key}\\s*:`, "i");
+  const matches = [];
+  lines.forEach((line, index) => {
+    if (pattern.test(line)) matches.push(index);
+  });
+  if (matches.length !== 1) return [];
+  const start = matches[0];
+  const colonAt = lines[start].indexOf(":");
+  const inline = lines[start].slice(colonAt + 1).trim();
+  if (inline.startsWith("[")) {
+    return inline.replace(/^\[|\]$/g, "").split(",").map((entry) => entry.trim().replace(/^['"]|['"]$/g, "")).filter(Boolean);
+  }
+  if (inline) return [inline];
+  const items = [];
+  for (let i = start + 1; i < lines.length; i++) {
+    const item = lines[i].match(/^\s*-\s*(.+)$/);
+    if (!item) break;
+    items.push(item[1].trim().replace(/^['"]|['"]$/g, ""));
+  }
+  return items;
+}
+function readFrontmatter(content) {
+  if (typeof content !== "string") return null;
+  const text = content.replace(/\r\n/g, "\n");
+  if (!text.startsWith("---\n")) return null;
+  const end = text.indexOf("\n---", 4);
+  if (end === -1) return null;
+  const body = text.slice(4, end);
+  const data = {};
+  const seen = /* @__PURE__ */ new Set();
+  for (const line of body.split("\n")) {
+    const match = line.match(/^([A-Za-z_][\w-]*)\s*:\s*(.*)$/);
+    if (!match) continue;
+    const key = match[1].toLowerCase();
+    if (seen.has(key)) data.__duplicateKeys = [...data.__duplicateKeys || [], key];
+    else seen.add(key);
+    data[key] = match[2].trim().replace(/^['"]|['"]$/g, "");
+  }
+  data.dependencies = collectList(body, "dependencies");
+  if (seen.has("files")) data.files = collectList(body, "files");
+  if (seen.has("scope")) data.scope = collectList(body, "scope");
+  if (/^[\t ]+dependencies\s*:/im.test(body)) data.__nestedDependencies = true;
+  return data;
+}
+var init_frontmatter = __esm({
+  "node_modules/@gripm/playbook/scripts/lib/frontmatter.mjs"() {
+  }
+});
+
+// node_modules/@gripm/playbook/scripts/lib/error-catalog.mjs
+function getErrorCode(code) {
+  if (!code || typeof code !== "string") return null;
+  return BY_CODE.get(code.trim().toUpperCase()) || null;
+}
+function createDiagnostic(code, message, extra = {}) {
+  const meta = getErrorCode(code);
+  return {
+    code: meta ? meta.code : String(code || "GATE-001"),
+    severity: extra.severity || meta?.severity || "error",
+    message: String(message || meta?.title || ""),
+    file: extra.file || null,
+    line: Number.isInteger(extra.line) && extra.line > 0 ? extra.line : null,
+    hint: extra.hint || (meta?.remediation?.[0] ?? null)
+  };
+}
+function toSarifLog(toolName, diagnostics = [], version = "3.0.0") {
+  const usedCodes = new Set(diagnostics.map((d) => d.code).filter(Boolean));
+  const rules = [...usedCodes].map((code) => {
+    const meta = getErrorCode(code);
+    return {
+      id: code,
+      name: meta ? meta.title : code,
+      shortDescription: { text: meta ? meta.title : code },
+      fullDescription: { text: meta ? meta.summary : code },
+      help: {
+        text: meta ? meta.remediation.join(" ") : `Run \`playbook explain ${code}\` for remediation.`
+      },
+      defaultConfiguration: {
+        level: meta?.severity === "warning" ? "warning" : "error"
+      }
+    };
+  });
+  const results = diagnostics.map((d) => {
+    const result = {
+      ruleId: d.code || "GATE-001",
+      level: d.severity === "warning" ? "warning" : "error",
+      message: { text: d.message }
+    };
+    if (d.file) {
+      result.locations = [
+        {
+          physicalLocation: {
+            artifactLocation: { uri: String(d.file).replace(/\\/g, "/") },
+            ...d.line ? { region: { startLine: d.line } } : {}
+          }
+        }
+      ];
+    }
+    return result;
+  });
+  return {
+    $schema: "https://json.schemastore.org/sarif-2.1.0.json",
+    version: "2.1.0",
+    runs: [
+      {
+        tool: {
+          driver: {
+            name: toolName || "@gripm/playbook",
+            version,
+            informationUri: "https://github.com/pablojavierrodriguez/gripm-playbook",
+            rules
+          }
+        },
+        results
+      }
+    ]
+  };
+}
+function buildAuditSarif(report, resolvedMax) {
+  const criticalLoc = (report?.loc?.violations || []).filter((v) => v.status === "error" || v.lines >= resolvedMax);
+  const suppressions = report?.quality?.suppressions || [];
+  const diags = [
+    ...criticalLoc.map((v) => createDiagnostic("SLOP-003", `File has ${v.lines} LOC (>= ${resolvedMax})`, { file: v.file })),
+    ...suppressions.map((s) => createDiagnostic("SLOP-002", `Quality suppression "${s.type}"`, { file: s.file, line: s.line })),
+    ...report?.drift?.diagnostics || []
+  ];
+  return toSarifLog("@gripm/playbook audit-repo", diags);
+}
+var ERROR_CATALOG, BY_CODE;
+var init_error_catalog = __esm({
+  "node_modules/@gripm/playbook/scripts/lib/error-catalog.mjs"() {
+    ERROR_CATALOG = [
+      {
+        code: "GATE-001",
+        category: "gate",
+        severity: "error",
+        title: "Invalid state for requested transition",
+        invariant: "STATE_MACHINE \xA7 Transitions (T0 draft -> doing, T1 doing -> review, T2 review -> ready)",
+        summary: "The task status does not match the required source state for the requested gate transition.",
+        example: "Running `playbook gate PLAY-098` while task status is `doing` instead of `review`.",
+        remediation: [
+          "Check the task frontmatter `status:` field.",
+          "Advance through the canonical sequence: `draft -> doing -> review -> ready`.",
+          "Run `playbook gate submit <ID>` before `playbook gate <ID>`."
+        ]
+      },
+      {
+        code: "GATE-002",
+        category: "gate",
+        severity: "error",
+        title: "Anti-self-certification violation",
+        invariant: "TEAM_PLAYBOOK \xA7 Context Isolation Contract (claimed_by != certifying actor)",
+        summary: "The actor running T2 certification matches `claimed_by` in the task frontmatter.",
+        example: "Task has `claimed_by: antigravity:abc` and the same session invokes `gate-qa`.",
+        remediation: [
+          "Dispatch certification to an isolated clean-context QA sub-agent or peer session.",
+          "Pass the independent actor identity via `--by <provider:id>` or fresh session env."
+        ]
+      },
+      {
+        code: "GATE-003",
+        category: "gate",
+        severity: "error",
+        title: "Unchecked or malformed acceptance criteria",
+        invariant: "STATE_MACHINE \xA7 Gate R1 & T2 AC Verification",
+        summary: "Acceptance criteria block is missing, empty, or still has unchecked (`- [ ]`) items.",
+        example: "`- [ ] #2 Add unit tests` remains unchecked when running `playbook gate <ID>`.",
+        remediation: [
+          "Ensure `<!-- AC:BEGIN -->` and `<!-- AC:END -->` wrap non-empty checklist items.",
+          "Verify every criterion with executable evidence and mark each `- [x]` before certification."
+        ]
+      },
+      {
+        code: "GATE-004",
+        category: "gate",
+        severity: "error",
+        title: "Unresolved or missing task dependency",
+        invariant: "STATE_MACHINE \xA7 Dependency Integrity",
+        summary: "A declared dependency in `dependencies:` does not exist or is not in `ready`/`done`.",
+        example: "`dependencies: [PLAY-010]` where `PLAY-010` is still in `doing` or missing.",
+        remediation: [
+          "Complete and certify blocking dependencies to `ready` or `done` first.",
+          "Or remove obsolete IDs from the `dependencies:` array if no longer required."
+        ]
+      },
+      {
+        code: "GATE-005",
+        category: "gate",
+        severity: "error",
+        title: "Release or terminal reason metadata mismatch",
+        invariant: "STATE_MACHINE \xA7 Anti-State-Lie (done <-> releasedAt, blocked/dismissed reason)",
+        summary: "Task declares `done` without `releasedAt`, `releasedAt` on a non-`done` task, or missing `blocked_reason`/`dismissed_reason`.",
+        example: 'Task is `status: review` with `releasedAt: "v3.0.0"`, or `status: blocked` without `blocked_reason`.',
+        remediation: [
+          "Only set `releasedAt` when a release is deployed and the task moves `ready -> done`.",
+          "Always provide `blocked_reason` for `blocked` and `dismissed_reason` for `dismissed` (and remove when leaving those states)."
+        ]
+      },
+      {
+        code: "GATE-006",
+        category: "gate",
+        severity: "error",
+        title: "Malformed or ambiguous task frontmatter",
+        invariant: "STATE_MACHINE \xA7 Task Schema Integrity",
+        summary: "YAML frontmatter is missing/unclosed, lacks `id`, has duplicate keys, or nests `dependencies`.",
+        example: "Two `status:` lines in the same frontmatter or missing closing `---`.",
+        remediation: [
+          "Ensure valid top-level YAML frontmatter delimited by `---` with a unique `id`.",
+          "Remove duplicate keys and keep `dependencies:` at top level."
+        ]
+      },
+      {
+        code: "GATE-007",
+        category: "gate",
+        severity: "error",
+        title: "Duplicate task ID collision",
+        invariant: "STATE_MACHINE \xA7 Unique Task Identity",
+        summary: "Two or more files in `backlog/tasks/` declare the exact same `id`.",
+        example: "`PLAY-050 - A.md` and `PLAY-050 - B.md` both declare `id: PLAY-050`.",
+        remediation: [
+          "Assign a unique ID to one of the files or remove the duplicate task file.",
+          "Re-run `playbook gate` after resolving the collision."
+        ]
+      },
+      {
+        code: "GATE-008",
+        category: "gate",
+        severity: "error",
+        title: "Invalid task priority value",
+        invariant: "STATE_MACHINE \xA7 Priority Vocabulary (high | medium | low)",
+        summary: "Frontmatter `priority` is outside the allowed canonical set.",
+        example: "`priority: urgent` instead of `high`, `medium`, or `low`.",
+        remediation: [
+          "Set `priority` in YAML frontmatter to `high`, `medium`, or `low`."
+        ]
+      },
+      {
+        code: "GATE-009",
+        category: "gate",
+        severity: "error",
+        title: "Task file not found",
+        invariant: "STATE_MACHINE \xA7 Tracked Task Resolution",
+        summary: "The requested task ID or path could not be resolved in `backlog/tasks/`.",
+        example: "Running `playbook gate PLAY-999` when no matching file exists.",
+        remediation: [
+          "Verify the task ID or pass the explicit path to the task Markdown file.",
+          "Use `playbook verify` / `gate --diff` for taskless standalone verification."
+        ]
+      },
+      {
+        code: "GATE-010",
+        category: "gate",
+        severity: "error",
+        title: "Verification pyramid failed or empty",
+        invariant: "QA_AUDITOR \xA7 Verification Pyramid",
+        summary: "One or more blocking pyramid steps failed, or zero verification scripts ran.",
+        example: "Headless tests or static UX audit exited non-zero during `playbook gate`.",
+        remediation: [
+          "Inspect the failing step output and fix the underlying defect.",
+          "Ensure `package.json` defines executable verification scripts (`test`, `validate`, etc.)."
+        ]
+      },
+      {
+        code: "SLOP-001",
+        category: "slop",
+        severity: "error",
+        title: "Type evasion via chained cast (as unknown as / as any as)",
+        invariant: "PRINCIPAL_ENGINEER \xA7 Strict Typing & Anti-Slop",
+        summary: "Production code diff introduces a double cast bypassing the TypeScript type checker.",
+        example: "`const user = payload as unknown as User;` in `src/auth.ts`.",
+        remediation: [
+          "Replace chained casts with a runtime type guard, schema parser (e.g. Zod), or proper generic."
+        ]
+      },
+      {
+        code: "SLOP-002",
+        category: "slop",
+        severity: "error",
+        title: "Quality suppression added in production code",
+        invariant: "PRINCIPAL_ENGINEER \xA7 Zero-Suppression Hygiene",
+        summary: "Production code introduces TypeScript or ESLint suppression directives.",
+        example: "Adding a suppression directive (`@ts-ignore` or `eslint-disable`) to silence an error.",
+        remediation: [
+          "Fix the root type or lint violation instead of suppressing the checker.",
+          "If genuinely unavoidable, use `@ts-expect-error` with an explicit justification or narrow scope."
+        ]
+      },
+      {
+        code: "SLOP-003",
+        category: "slop",
+        severity: "error",
+        title: "File line-count ceiling exceeded (>= 1000 LOC)",
+        invariant: "AGENTS.md \xA7 Modularity Ceiling (< 1000 LOC)",
+        summary: "A source file meets or exceeds the 1000-line ceiling under `--strict` enforcement.",
+        example: "`src/Dashboard.tsx` grew to 1,042 lines.",
+        remediation: [
+          "Decompose the file along layer boundaries (UI, pure domain logic, persistence, hooks) into modules of 150 - 500 LOC.",
+          "Or run without `--strict` if the PO explicitly deferred the refactor to a backlog item."
+        ]
+      },
+      {
+        code: "DRIFT-001",
+        category: "drift",
+        severity: "warning",
+        title: "Spec-to-Code Drift: missing referenced file or directory",
+        invariant: "PLAY-099 \xA7 Living Documentation Accuracy",
+        summary: "A living doc (ADR, ARCHITECTURE.md, rule, DOMAIN.md, or active task) cites a repo path that does not exist on disk.",
+        example: "`docs/ARCHITECTURE.md` references `scripts/old-runner.mjs` after it was renamed.",
+        remediation: [
+          "Update the document to point to the current path, or mark an obsolete ADR as Superseded / Deprecated."
+        ]
+      },
+      {
+        code: "DRIFT-002",
+        category: "drift",
+        severity: "warning",
+        title: "Spec-to-Code Drift: missing npm script reference",
+        invariant: "PLAY-099 \xA7 Living Documentation Accuracy",
+        summary: "A living doc invokes `npm run <script>` that is not defined in `package.json`.",
+        example: "`.agents/rules/workflow.md` instructs `npm run check:legacy` which was removed.",
+        remediation: [
+          "Update the documented command to an existing `package.json` script or restore the script."
+        ]
+      },
+      {
+        code: "DRIFT-003",
+        category: "drift",
+        severity: "warning",
+        title: "Task scope drift: declared file untouched by git diff",
+        invariant: "PLAY-099 \xA7 Task Scope Alignment",
+        summary: "A path listed in task frontmatter `scope`/`files` was not modified in the current git diff.",
+        example: "Task declares `files: [src/auth.ts]` but git diff never touched `src/auth.ts`.",
+        remediation: [
+          "Verify whether part of the task was missed, or update the task `scope`/`files` frontmatter to reflect reality."
+        ]
+      },
+      {
+        code: "DRIFT-004",
+        category: "drift",
+        severity: "warning",
+        title: "Task scope drift: git diff modified files outside declared scope",
+        invariant: "PLAY-099 \xA7 Task Scope Alignment",
+        summary: "The current git diff modified code files outside the task frontmatter `scope`/`files` list.",
+        example: "Task declares `files: [src/auth.ts]` but diff also edited `src/billing.ts`.",
+        remediation: [
+          "Update the task `scope`/`files` frontmatter if the extra change is intentional, or revert out-of-scope edits."
+        ]
+      }
+    ];
+    BY_CODE = new Map(ERROR_CATALOG.map((entry) => [entry.code.toUpperCase(), entry]));
+  }
+});
+
+// node_modules/@gripm/playbook/scripts/lib/drift-detector.mjs
+import fs13 from "node:fs";
+import path14 from "node:path";
+function isObsoleteAdr(content) {
+  return OBSOLETE_ADR_RE.test(content.slice(0, 1200));
+}
+function normalizeRelPath(raw) {
+  return String(raw || "").trim().replace(/\\/g, "/").replace(/^\.\//, "").replace(/#.*$/, "").replace(/\?.*$/, "").replace(/:\d+(?::\d+)?$/, "");
+}
+function collectLivingDocs(projectRoot) {
+  const docs = [];
+  const pushIfExists = (rel, kind) => {
+    const full = path14.join(projectRoot, rel);
+    if (fs13.existsSync(full) && fs13.statSync(full).isFile()) {
+      docs.push({ rel: rel.replace(/\\/g, "/"), full, kind });
+    }
+  };
+  pushIfExists("docs/ARCHITECTURE.md", "architecture");
+  pushIfExists("DOMAIN.md", "domain");
+  const adrDir = path14.join(projectRoot, "docs", "adr");
+  if (fs13.existsSync(adrDir) && fs13.statSync(adrDir).isDirectory()) {
+    for (const entry of fs13.readdirSync(adrDir, { withFileTypes: true })) {
+      if (!entry.isFile() || !entry.name.endsWith(".md")) continue;
+      if (entry.name.toLowerCase() === "readme.md") continue;
+      const full = path14.join(adrDir, entry.name);
+      const content = fs13.readFileSync(full, "utf8");
+      if (isObsoleteAdr(content)) continue;
+      docs.push({ rel: `docs/adr/${entry.name}`, full, kind: "adr" });
+    }
+  }
+  const rulesDir = path14.join(projectRoot, ".agents", "rules");
+  if (fs13.existsSync(rulesDir) && fs13.statSync(rulesDir).isDirectory()) {
+    for (const entry of fs13.readdirSync(rulesDir, { withFileTypes: true })) {
+      if (!entry.isFile() || !entry.name.endsWith(".md")) continue;
+      docs.push({ rel: `.agents/rules/${entry.name}`, full: path14.join(rulesDir, entry.name), kind: "rule" });
+    }
+  }
+  const tasksDir = path14.join(projectRoot, "backlog", "tasks");
+  if (fs13.existsSync(tasksDir) && fs13.statSync(tasksDir).isDirectory()) {
+    for (const entry of fs13.readdirSync(tasksDir, { withFileTypes: true })) {
+      if (!entry.isFile() || !entry.name.endsWith(".md")) continue;
+      const full = path14.join(tasksDir, entry.name);
+      const content = fs13.readFileSync(full, "utf8");
+      const fm = readFrontmatter(content);
+      const st = String(fm?.status || "").toLowerCase();
+      if (st === "doing" || st === "review") {
+        docs.push({ rel: `backlog/tasks/${entry.name}`, full, kind: "task" });
+      }
+    }
+  }
+  return docs;
+}
+function loadPackageScripts(projectRoot) {
+  const pkgPath = path14.join(projectRoot, "package.json");
+  if (!fs13.existsSync(pkgPath)) return null;
+  try {
+    const pkg = JSON.parse(fs13.readFileSync(pkgPath, "utf8"));
+    return pkg && typeof pkg.scripts === "object" ? pkg.scripts : {};
+  } catch {
+    return null;
+  }
+}
+function getExistingTopLevelDirs(projectRoot) {
+  const dirs = /* @__PURE__ */ new Set();
+  try {
+    for (const entry of fs13.readdirSync(projectRoot, { withFileTypes: true })) {
+      if (entry.isDirectory()) dirs.add(entry.name);
+    }
+  } catch {
+  }
+  return dirs;
+}
+function isCandidateRepoPath(raw, existingTopDirs) {
+  if (!raw || raw.length > 160) return false;
+  if (/^(?:https?:|mailto:|file:|#|\/|~\/|\.\.\/)/.test(raw)) return false;
+  if (PLACEHOLDER_RE.test(raw)) return false;
+  if (/\s/.test(raw)) return false;
+  const cleaned = normalizeRelPath(raw);
+  if (!cleaned || !cleaned.includes("/")) return false;
+  const firstSeg = cleaned.split("/")[0];
+  if (!KNOWN_ROOT_DIRS.has(firstSeg) && !existingTopDirs.has(firstSeg)) return false;
+  return TRACKED_EXT_RE.test(cleaned) || cleaned.endsWith("/");
+}
+function detectSpecToCodeDrift(projectRoot, options = {}) {
+  const root = path14.resolve(projectRoot || process.cwd());
+  const docs = collectLivingDocs(root);
+  const pkgScripts = loadPackageScripts(root);
+  const existingTopDirs = getExistingTopLevelDirs(root);
+  const diagnostics = [];
+  const seen = /* @__PURE__ */ new Set();
+  const record = (code, message, file, line) => {
+    const key = `${code}|${file}|${line}|${message}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    diagnostics.push(createDiagnostic(code, message, { severity: "warning", file, line }));
+  };
+  for (const doc of docs) {
+    let content = "";
+    try {
+      content = fs13.readFileSync(doc.full, "utf8");
+    } catch {
+      continue;
+    }
+    const lines = content.replace(/\r\n/g, "\n").split("\n");
+    let inFence = false;
+    let inFrontmatter = false;
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i];
+      const lineNum = i + 1;
+      const trimmed = line.trim();
+      if (i === 0 && trimmed === "---") {
+        inFrontmatter = true;
+        continue;
+      }
+      if (inFrontmatter) {
+        if (trimmed === "---") inFrontmatter = false;
+        continue;
+      }
+      if (/^```/.test(trimmed)) {
+        inFence = !inFence;
+        continue;
+      }
+      if (inFence) continue;
+      const linkRe = /\[[^\]]*\]\(([^)]+)\)/g;
+      let linkMatch;
+      while ((linkMatch = linkRe.exec(line)) !== null) {
+        const rawTarget = linkMatch[1].trim().split(/\s+/)[0];
+        if (!rawTarget || /^(?:https?:|mailto:|file:|#|conversation:)/i.test(rawTarget)) continue;
+        if (PLACEHOLDER_RE.test(rawTarget)) continue;
+        const cleanTarget = normalizeRelPath(rawTarget);
+        if (!cleanTarget) continue;
+        const fromDoc = path14.resolve(path14.dirname(doc.full), cleanTarget);
+        const fromRoot = path14.resolve(root, cleanTarget);
+        if (!fs13.existsSync(fromDoc) && !fs13.existsSync(fromRoot)) {
+          record("DRIFT-001", `Broken path reference "${cleanTarget}" in ${doc.rel}`, doc.rel, lineNum);
+        }
+      }
+      const codeRe = /`([^`]+)`/g;
+      let codeMatch;
+      while ((codeMatch = codeRe.exec(line)) !== null) {
+        const span = codeMatch[1].trim();
+        if (!span || PLACEHOLDER_RE.test(span)) continue;
+        if (pkgScripts) {
+          const npmMatch = span.match(/^npm\s+run\s+([A-Za-z0-9:_-]+)(?:\s|$)/);
+          if (npmMatch) {
+            const scriptName = npmMatch[1];
+            if (!Object.prototype.hasOwnProperty.call(pkgScripts, scriptName)) {
+              record("DRIFT-002", `Referenced script "npm run ${scriptName}" does not exist in package.json`, doc.rel, lineNum);
+            }
+            continue;
+          }
+        }
+        if (isCandidateRepoPath(span, existingTopDirs)) {
+          const cleanTarget = normalizeRelPath(span).replace(/\/$/, "");
+          const fromRoot = path14.resolve(root, cleanTarget);
+          const fromDoc = path14.resolve(path14.dirname(doc.full), cleanTarget);
+          if (!fs13.existsSync(fromRoot) && !fs13.existsSync(fromDoc)) {
+            record("DRIFT-001", `Referenced path "${cleanTarget}" does not exist on disk`, doc.rel, lineNum);
+          }
+        }
+      }
+    }
+  }
+  return {
+    scannedDocs: docs.length,
+    diagnostics,
+    driftCount: diagnostics.length,
+    passed: diagnostics.length === 0
+  };
+}
+var OBSOLETE_ADR_RE, PLACEHOLDER_RE, TRACKED_EXT_RE, KNOWN_ROOT_DIRS;
+var init_drift_detector = __esm({
+  "node_modules/@gripm/playbook/scripts/lib/drift-detector.mjs"() {
+    init_frontmatter();
+    init_error_catalog();
+    OBSOLETE_ADR_RE = /^\s*(?:#+\s*)?(?:status|estado)\s*[:\-]\s*(?:superseded|deprecated|obsolete|rejected|reemplazado|obsoleto|rechazado)\b/im;
+    PLACEHOLDER_RE = /[<>*{}$]|v?X\.Y\.Z|XXX|TASK-ID|example|foo\/bar|path\/to|your-|my-app|my-project|consumer-|\.\.\./i;
+    TRACKED_EXT_RE = /\.(?:ts|tsx|js|jsx|mjs|cjs|json|md|yml|yaml|sh|css|html)$/i;
+    KNOWN_ROOT_DIRS = /* @__PURE__ */ new Set([
+      "src",
+      "scripts",
+      "docs",
+      "tests",
+      "test",
+      ".agents",
+      "backlog",
+      "server",
+      "bin",
+      "skills",
+      "public",
+      "lib",
+      "app",
+      "packages"
+    ]);
+  }
+});
+
 // node_modules/@gripm/playbook/scripts/audit-engine.mjs
 var audit_engine_exports = {};
 __export(audit_engine_exports, {
@@ -413,8 +966,8 @@ __export(audit_engine_exports, {
   runCli: () => runCli2,
   scanCodebase: () => scanCodebase
 });
-import fs13 from "node:fs";
-import path14 from "node:path";
+import fs14 from "node:fs";
+import path15 from "node:path";
 function checkAntiSlop(line) {
   if (!line || typeof line !== "string") return null;
   if (ANTI_SLOP_PATTERNS.tsIgnore.test(line)) return { type: "@ts-ignore" };
@@ -424,16 +977,16 @@ function checkAntiSlop(line) {
   return null;
 }
 function detectStack(rootPath) {
-  const root = path14.resolve(rootPath || process.cwd());
+  const root = path15.resolve(rootPath || process.cwd());
   const detected = /* @__PURE__ */ new Set();
   const candidateDirs = [root];
-  const parent = path14.dirname(root);
+  const parent = path15.dirname(root);
   if (parent && parent !== root) candidateDirs.push(parent);
   for (const dir of candidateDirs) {
-    const pkgPath = path14.join(dir, "package.json");
-    if (fs13.existsSync(pkgPath)) {
+    const pkgPath = path15.join(dir, "package.json");
+    if (fs14.existsSync(pkgPath)) {
       try {
-        const pkg = JSON.parse(fs13.readFileSync(pkgPath, "utf8"));
+        const pkg = JSON.parse(fs14.readFileSync(pkgPath, "utf8"));
         const deps = { ...pkg.dependencies, ...pkg.devDependencies };
         detected.add("Node");
         if (deps.react || deps["react-dom"] || deps.next) detected.add("React");
@@ -444,14 +997,14 @@ function detectStack(rootPath) {
       }
     }
   }
-  const exists = (file) => fs13.existsSync(path14.join(root, file));
+  const exists = (file) => fs14.existsSync(path15.join(root, file));
   if (exists("tsconfig.json")) detected.add("TypeScript");
   if (["pyproject.toml", "requirements.txt", "setup.py", "Pipfile", "environment.yml"].some(exists)) detected.add("Python");
   if (exists("Cargo.toml")) detected.add("Rust");
   if (exists("go.mod")) detected.add("Go");
-  if (fs13.existsSync(root) && fs13.statSync(root).isDirectory()) {
+  if (fs14.existsSync(root) && fs14.statSync(root).isDirectory()) {
     try {
-      const files = fs13.readdirSync(root);
+      const files = fs14.readdirSync(root);
       if (files.some((f) => f.endsWith(".py"))) detected.add("Python");
       if (files.some((f) => f.endsWith(".ts") || f.endsWith(".tsx"))) detected.add("TypeScript");
       if (files.some((f) => f.endsWith(".rs"))) detected.add("Rust");
@@ -462,16 +1015,16 @@ function detectStack(rootPath) {
   return [...detected];
 }
 function detectTests(rootPath) {
-  const root = path14.resolve(rootPath || process.cwd());
+  const root = path15.resolve(rootPath || process.cwd());
   let framework = null, verifyCommand = null, hasTests = false;
   const candidateDirs = [root];
-  const parent = path14.dirname(root);
+  const parent = path15.dirname(root);
   if (parent && parent !== root) candidateDirs.push(parent);
   for (const dir of candidateDirs) {
-    const pkgPath = path14.join(dir, "package.json");
-    if (fs13.existsSync(pkgPath)) {
+    const pkgPath = path15.join(dir, "package.json");
+    if (fs14.existsSync(pkgPath)) {
       try {
-        const pkg = JSON.parse(fs13.readFileSync(pkgPath, "utf8"));
+        const pkg = JSON.parse(fs14.readFileSync(pkgPath, "utf8"));
         const testScript = pkg.scripts?.test;
         if (testScript && !/no test specified/i.test(testScript)) {
           hasTests = true;
@@ -491,16 +1044,16 @@ function detectTests(rootPath) {
       }
     }
     for (const cfg of TEST_CONFIG_MAP) {
-      if (fs13.existsSync(path14.join(dir, cfg.file))) {
+      if (fs14.existsSync(path15.join(dir, cfg.file))) {
         if (!framework) framework = cfg.fw;
         if (!verifyCommand && cfg.cmd) verifyCommand = cfg.cmd;
         hasTests = true;
       }
     }
-    const pyprojectPath = path14.join(dir, "pyproject.toml");
-    if (fs13.existsSync(pyprojectPath)) {
+    const pyprojectPath = path15.join(dir, "pyproject.toml");
+    if (fs14.existsSync(pyprojectPath)) {
       try {
-        const content = fs13.readFileSync(pyprojectPath, "utf8");
+        const content = fs14.readFileSync(pyprojectPath, "utf8");
         if (/tool\.pytest|pytest/i.test(content)) {
           if (!framework) framework = "pytest";
           if (!verifyCommand) verifyCommand = "pytest";
@@ -510,8 +1063,8 @@ function detectTests(rootPath) {
       }
     }
     for (const folder of ["test", "tests", "__tests__", "spec", "specs"]) {
-      const p = path14.join(dir, folder);
-      if (fs13.existsSync(p) && fs13.readdirSync(p).length > 0) hasTests = true;
+      const p = path15.join(dir, folder);
+      if (fs14.existsSync(p) && fs14.readdirSync(p).length > 0) hasTests = true;
     }
     if (framework && hasTests) break;
   }
@@ -554,26 +1107,27 @@ function createEmptyReport(maxLines = DEFAULT_MAX_LINES, warnLines = DEFAULT_WAR
   return {
     score: 100,
     stack: [],
-    summary: { totalFilesScanned: 0, locViolationsCount: 0, suppressionsCount: 0, todosCount: 0, testFramework: null, verifyCommand: null, stack: null },
+    summary: { totalFilesScanned: 0, locViolationsCount: 0, suppressionsCount: 0, todosCount: 0, driftCount: 0, testFramework: null, verifyCommand: null, stack: null },
     rules,
     loc: { maxLines, warnLines, violations: [] },
     quality: { suppressions: [] },
+    drift: { scannedDocs: 0, driftCount: 0, diagnostics: [] },
     todos: [],
     tests: { detected: false, framework: null, verifyCommand: null, hasTests: false }
   };
 }
 async function scanCodebase(targetPath, options = {}) {
-  const root = path14.resolve(targetPath || options.cwd || options.root || process.cwd());
+  const root = path15.resolve(targetPath || options.cwd || options.root || process.cwd());
   let auditConfig = {};
   try {
-    const parentDir = path14.dirname(root);
-    const configCandidates = [path14.join(root, ".gripm", "config.json"), path14.join(root, ".devboard", "config.json")];
+    const parentDir = path15.dirname(root);
+    const configCandidates = [path15.join(root, ".gripm", "config.json"), path15.join(root, ".devboard", "config.json")];
     if (parentDir && parentDir !== root) {
-      configCandidates.push(path14.join(parentDir, ".gripm", "config.json"), path14.join(parentDir, ".devboard", "config.json"));
+      configCandidates.push(path15.join(parentDir, ".gripm", "config.json"), path15.join(parentDir, ".devboard", "config.json"));
     }
-    const configPath = configCandidates.find((p) => fs13.existsSync(p));
+    const configPath = configCandidates.find((p) => fs14.existsSync(p));
     if (configPath) {
-      const parsed = JSON.parse(fs13.readFileSync(configPath, "utf8"));
+      const parsed = JSON.parse(fs14.readFileSync(configPath, "utf8"));
       if (parsed?.audit && typeof parsed.audit === "object") auditConfig = parsed.audit;
     }
   } catch {
@@ -583,20 +1137,21 @@ async function scanCodebase(targetPath, options = {}) {
     suppressions: options.rules?.suppressions ?? auditConfig.rules?.suppressions ?? true,
     debtMarkers: options.rules?.debtMarkers ?? auditConfig.rules?.debtMarkers ?? true,
     consoleLog: options.rules?.consoleLog ?? auditConfig.rules?.consoleLog ?? options.includeConsoleLog ?? auditConfig.includeConsoleLog ?? false,
-    testRunner: options.rules?.testRunner ?? auditConfig.rules?.testRunner ?? true
+    testRunner: options.rules?.testRunner ?? auditConfig.rules?.testRunner ?? true,
+    drift: options.rules?.drift ?? auditConfig.rules?.drift ?? true
   };
   const maxLines = Number(options.thresholds?.maxLines ?? options.maxLines ?? options.max ?? auditConfig.thresholds?.maxLines ?? auditConfig.maxLines ?? DEFAULT_MAX_LINES);
   const warnLines = Number(options.thresholds?.warnLines ?? options.warnLines ?? options.warn ?? auditConfig.thresholds?.warnLines ?? auditConfig.warnLines ?? DEFAULT_WARN_LINES);
   const customExts = options.extensions ? new Set(options.extensions) : DEFAULT_EXTENSIONS;
   const customIgnoredDirs = options.ignoredDirs ? new Set(options.ignoredDirs) : DEFAULT_IGNORED_DIRS;
-  if (!fs13.existsSync(root)) return createEmptyReport(maxLines, warnLines, rules);
-  const stat = fs13.statSync(root);
-  const gitignoreRules = parseIgnoreFile(path14.join(root, ".gitignore"));
+  if (!fs14.existsSync(root)) return createEmptyReport(maxLines, warnLines, rules);
+  const stat = fs14.statSync(root);
+  const gitignoreRules = parseIgnoreFile(path15.join(root, ".gitignore"));
   const locignorePath = [
-    path14.join(root, ".gripm", "locignore"),
-    path14.join(root, ".gripm", ".locignore"),
-    path14.join(root, ".locignore")
-  ].find((p) => fs13.existsSync(p)) || path14.join(root, ".locignore");
+    path15.join(root, ".gripm", "locignore"),
+    path15.join(root, ".gripm", ".locignore"),
+    path15.join(root, ".locignore")
+  ].find((p) => fs14.existsSync(p)) || path15.join(root, ".locignore");
   const locignoreRules = parseIgnoreFile(locignorePath);
   const configExcludes = Array.isArray(auditConfig.exclude) ? auditConfig.exclude : auditConfig.exclude ? [auditConfig.exclude] : [];
   const optExcludes = Array.isArray(options.exclude) ? options.exclude : options.exclude ? [options.exclude] : [];
@@ -608,7 +1163,7 @@ async function scanCodebase(targetPath, options = {}) {
     totalFilesScanned++;
     let content = "";
     try {
-      content = fs13.readFileSync(filePath, "utf8");
+      content = fs14.readFileSync(filePath, "utf8");
     } catch {
       return;
     }
@@ -653,30 +1208,31 @@ async function scanCodebase(targetPath, options = {}) {
   function walk(currentDir) {
     let entries = [];
     try {
-      entries = fs13.readdirSync(currentDir, { withFileTypes: true });
+      entries = fs14.readdirSync(currentDir, { withFileTypes: true });
     } catch {
       return;
     }
     for (const entry of entries) {
-      const full = path14.join(currentDir, entry.name);
-      const rel = path14.relative(root, full);
+      const full = path15.join(currentDir, entry.name);
+      const rel = path15.relative(root, full);
       if (entry.isDirectory()) {
         if (!isIgnored(rel, true, combinedRules, customIgnoredDirs)) walk(full);
       } else if (entry.isFile()) {
-        const ext = path14.extname(entry.name).toLowerCase();
+        const ext = path15.extname(entry.name).toLowerCase();
         if (customExts.has(ext) && !isIgnored(rel, false, combinedRules, customIgnoredDirs)) scanSingleFile(full, rel);
       }
     }
   }
   if (stat.isFile()) {
-    if (customExts.has(path14.extname(root).toLowerCase())) scanSingleFile(root, path14.basename(root));
+    if (customExts.has(path15.extname(root).toLowerCase())) scanSingleFile(root, path15.basename(root));
   } else if (stat.isDirectory()) {
     walk(root);
   }
   locViolations.sort((a, b) => b.lines - a.lines);
-  const targetDir = stat.isDirectory() ? root : path14.dirname(root);
+  const targetDir = stat.isDirectory() ? root : path15.dirname(root);
   const tests = rules.testRunner !== false ? detectTests(targetDir) : { detected: false, framework: null, verifyCommand: null, hasTests: false };
   const stack = detectStack(targetDir);
+  const drift = rules.drift !== false ? detectSpecToCodeDrift(targetDir) : { scannedDocs: 0, driftCount: 0, diagnostics: [], passed: true };
   const score = computeHealthScore({ totalFilesScanned, locViolations, suppressions, todos, tests, rules });
   return {
     score,
@@ -686,6 +1242,7 @@ async function scanCodebase(targetPath, options = {}) {
       locViolationsCount: locViolations.length,
       suppressionsCount: suppressions.length,
       todosCount: todos.length,
+      driftCount: drift.driftCount,
       testFramework: tests.framework,
       verifyCommand: tests.verifyCommand,
       stack: stack.join(", ") || null
@@ -693,22 +1250,15 @@ async function scanCodebase(targetPath, options = {}) {
     rules,
     loc: { maxLines, warnLines, violations: locViolations },
     quality: { suppressions },
+    drift: { scannedDocs: drift.scannedDocs, driftCount: drift.driftCount, diagnostics: drift.diagnostics },
     todos,
     tests
   };
 }
-function stripAnsi(str) {
-  return String(str).replace(/\x1b\[[0-9;]*m/g, "");
-}
-function makeBoxLine(label, value = "", width = 68) {
-  const innerWidth = width - 4;
-  const spaces = Math.max(1, innerWidth - (stripAnsi(label).length + stripAnsi(value).length));
-  return `  \u2502 ${label}${" ".repeat(spaces)}${value} \u2502`;
-}
 async function runCli2(argv = process.argv.slice(2)) {
   if (Array.isArray(argv) && argv[0] === "audit") argv = argv.slice(1);
   let targetPath = null, maxLines = null, warnLines = null;
-  let formatJson = false, isStrict = false, isQuiet = false;
+  let format = "text", isStrict = false, isQuiet = false;
   const excludes = [];
   const rules = {};
   for (let i = 0; i < argv.length; i++) {
@@ -722,8 +1272,11 @@ async function runCli2(argv = process.argv.slice(2)) {
     else if (arg === "--no-suppressions" || arg === "--no-slop") rules.suppressions = false;
     else if (arg === "--no-todos" || arg === "--no-debt") rules.debtMarkers = false;
     else if (arg === "--no-tests") rules.testRunner = false;
+    else if (arg === "--no-drift") rules.drift = false;
     else if (arg === "--console-log") rules.consoleLog = true;
-    else if (arg === "--json" || arg === "--format=json" || arg === "--format" && argv[++i] === "json") formatJson = true;
+    else if (arg === "--json" || arg === "--format=json") format = "json";
+    else if (arg === "--sarif" || arg === "--format=sarif") format = "sarif";
+    else if (arg === "--format" && argv[i + 1]) format = argv[++i].toLowerCase();
     else if (arg === "--strict") isStrict = true;
     else if (arg === "--quiet" || arg === "-q") isQuiet = true;
     else if (arg === "--help" || arg === "-h") {
@@ -732,19 +1285,21 @@ Usage: gripm audit [options] [path]
        node scripts/audit-engine.mjs [options] [path]
 
 Options:
-  --format json, --json    Output results strictly as structured JSON
-  --strict                 Exit code 1 if critical violations (>= 1000 LOC or suppressions) exist
-  --quiet, -q              Minimal one-line summary output
-  --repo, -r <dir>         Directory to scan (default: current directory)
-  --max, --max-lines <n>   Ceiling lines limit (default: ${DEFAULT_MAX_LINES})
-  --warn, --warn-lines <n> Soft warning threshold (default: ${DEFAULT_WARN_LINES})
-  --exclude <pattern>      Exclude pattern (repeatable)
-  --no-loc                 Disable LOC modularity budget checks
-  --no-suppressions        Disable anti-slop suppression checks
-  --no-todos               Disable TODO and hidden debt checks
-  --no-tests               Disable test runner check
-  --console-log            Enable console.log suppression check
-  --help, -h               Show this help message
+  --format json, --json      Output results strictly as structured JSON
+  --format sarif, --sarif    Output results in SARIF v2.1.0 format
+  --strict                   Exit code 1 if critical violations (>= 1000 LOC or suppressions) exist
+  --quiet, -q                Minimal one-line summary output
+  --repo, -r <dir>           Directory to scan (default: current directory)
+  --max, --max-lines <n>     Ceiling lines limit (default: ${DEFAULT_MAX_LINES})
+  --warn, --warn-lines <n>   Soft warning threshold (default: ${DEFAULT_WARN_LINES})
+  --exclude <pattern>        Exclude pattern (repeatable)
+  --no-loc                   Disable LOC modularity budget checks
+  --no-suppressions          Disable anti-slop suppression checks
+  --no-todos                 Disable TODO and hidden debt checks
+  --no-tests                 Disable test runner check
+  --no-drift                 Disable Spec-to-Code Drift checks
+  --console-log              Enable console.log suppression check
+  --help, -h                 Show this help message
 `);
       process.exit(0);
     } else if (!arg.startsWith("-")) targetPath = arg;
@@ -758,7 +1313,11 @@ Options:
   const criticalLocViolations = report.loc.violations.filter((v) => v.status === "error" || v.lines >= resolvedMax);
   const criticalSuppressions = report.quality.suppressions;
   const hasCriticalViolations = criticalLocViolations.length > 0 || criticalSuppressions.length > 0;
-  if (formatJson) {
+  if (format === "sarif") {
+    console.log(JSON.stringify(buildAuditSarif(report, resolvedMax), null, 2));
+    process.exit(isStrict && hasCriticalViolations ? 1 : 0);
+  }
+  if (format === "json") {
     console.log(JSON.stringify(report, null, 2));
     process.exit(isStrict && hasCriticalViolations ? 1 : 0);
   }
@@ -771,45 +1330,47 @@ Options:
   const runnerText = report.summary.testFramework ? `${report.summary.testFramework} (verify: ${report.summary.verifyCommand || "npm test"})` : c3.dim("None detected");
   const locDetail = `${report.summary.locViolationsCount} (${criticalLocViolations.length} critical >= ${resolvedMax} LOC)`;
   const stackText = report.summary.stack ? report.summary.stack : c3.dim("Not detected");
-  console.log("\n  \u250C\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2510");
-  console.log(makeBoxLine(`${c3.bold("gripm")} ${c3.dim("\xB7")} Static Codebase Health Audit`, ""));
-  console.log("  \u251C\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2524");
-  console.log(makeBoxLine("Health Score:", scoreText));
-  console.log(makeBoxLine("Files Scanned:", `${report.summary.totalFilesScanned} files`));
-  console.log(makeBoxLine("Stack:", stackText));
-  console.log(makeBoxLine("Test Runner:", runnerText));
-  console.log(makeBoxLine("LOC Issues:", locDetail));
-  console.log(makeBoxLine("Suppressions:", String(criticalSuppressions.length)));
-  console.log(makeBoxLine("TODO / Debt:", `${report.summary.todosCount} markers`));
-  const disabledRuleNames = [];
-  if (report.rules?.loc === false) disabledRuleNames.push("loc: off");
-  if (report.rules?.suppressions === false) disabledRuleNames.push("suppressions: off");
-  if (report.rules?.debtMarkers === false) disabledRuleNames.push("todos: off");
-  if (report.rules?.testRunner === false) disabledRuleNames.push("tests: off");
-  if (report.rules?.consoleLog) disabledRuleNames.push("console.log: on");
-  const rulesDisplay = disabledRuleNames.length > 0 ? disabledRuleNames.join(", ") : "Standard (all active)";
-  console.log(makeBoxLine("Active Rules:", rulesDisplay));
-  console.log("  \u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n");
+  const disabledRules = [
+    report.rules?.loc === false && "loc: off",
+    report.rules?.suppressions === false && "suppressions: off",
+    report.rules?.debtMarkers === false && "todos: off",
+    report.rules?.testRunner === false && "tests: off",
+    report.rules?.consoleLog && "console.log: on"
+  ].filter(Boolean);
+  console.log([
+    "\n  \u250C\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2510",
+    makeBoxLine(`${c3.bold("gripm")} ${c3.dim("\xB7")} Static Codebase Health Audit`, ""),
+    "  \u251C\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2524",
+    makeBoxLine("Health Score:", scoreText),
+    makeBoxLine("Files Scanned:", `${report.summary.totalFilesScanned} files`),
+    makeBoxLine("Stack:", stackText),
+    makeBoxLine("Test Runner:", runnerText),
+    makeBoxLine("LOC Issues:", locDetail),
+    makeBoxLine("Suppressions:", String(criticalSuppressions.length)),
+    makeBoxLine("Spec Drift:", `${report.drift?.driftCount ?? 0} issue(s) across ${report.drift?.scannedDocs ?? 0} doc(s)`),
+    makeBoxLine("TODO / Debt:", `${report.summary.todosCount} markers`),
+    makeBoxLine("Active Rules:", disabledRules.length ? disabledRules.join(", ") : "Standard (all active)"),
+    "  \u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518\n"
+  ].join("\n"));
   if (report.loc.violations.length > 0) {
     console.log(`  ${c3.yellow("\u25B2 LOC Violations & Warnings:")}`);
-    for (const v of report.loc.violations) {
-      const color = v.status === "error" ? c3.red : c3.yellow;
-      console.log(`    ${color(v.status.padEnd(8))} ${v.file.padEnd(52)} ${c3.bold(v.lines)} LOC`);
-    }
+    for (const v of report.loc.violations) console.log(`    ${(v.status === "error" ? c3.red : c3.yellow)(v.status.padEnd(8))} ${v.file.padEnd(52)} ${c3.bold(v.lines)} LOC`);
     console.log("");
   }
   if (report.quality.suppressions.length > 0) {
     console.log(`  ${c3.yellow("\u25B2 Quality Suppressions:")}`);
-    for (const s of report.quality.suppressions) {
-      console.log(`    ${c3.yellow(s.type.padEnd(16))} ${s.file}:${s.line} - ${c3.dim(s.snippet)}`);
-    }
+    for (const s of report.quality.suppressions) console.log(`    ${c3.yellow(s.type.padEnd(16))} ${s.file}:${s.line} - ${c3.dim(s.snippet)}`);
+    console.log("");
+  }
+  if (report.drift?.diagnostics?.length > 0) {
+    console.log(`  ${c3.yellow("\u25B2 Spec-to-Code Drift:")}`);
+    for (const d of report.drift.diagnostics.slice(0, 15)) console.log(`    ${c3.yellow(d.code.padEnd(10))} ${d.file}${d.line ? `:${d.line}` : ""} - ${d.message}`);
+    if (report.drift.diagnostics.length > 15) console.log(`    ${c3.dim(`... and ${report.drift.diagnostics.length - 15} more`)}`);
     console.log("");
   }
   if (report.todos.length > 0) {
     console.log(`  ${c3.dim("\u2139 Hidden Debt & Notes:")}`);
-    for (const t of report.todos.slice(0, 10)) {
-      console.log(`    ${c3.cyan(t.type.padEnd(8))} ${t.file}:${t.line} - ${t.text}`);
-    }
+    for (const t of report.todos.slice(0, 10)) console.log(`    ${c3.cyan(t.type.padEnd(8))} ${t.file}:${t.line} - ${t.text}`);
     if (report.todos.length > 10) console.log(`    ${c3.dim(`... and ${report.todos.length - 10} more`)}`);
     console.log("");
   }
@@ -820,10 +1381,12 @@ Options:
   }
   process.exit(0);
 }
-var __filename4, COMMENT_PREFIX, TODO_RE, ANTI_SLOP_PATTERNS, TS_IGNORE_RE, TS_NOCHECK_RE, ESLINT_DISABLE_RE, CONSOLE_LOG_RE, TEST_CONFIG_MAP, VERIFY_COMMAND_FALLBACKS, isColorSupported3, c3, entryBase;
+var __filename4, COMMENT_PREFIX, TODO_RE, ANTI_SLOP_PATTERNS, TS_IGNORE_RE, TS_NOCHECK_RE, ESLINT_DISABLE_RE, CONSOLE_LOG_RE, TEST_CONFIG_MAP, VERIFY_COMMAND_FALLBACKS, isColorSupported3, c3, stripAnsi, makeBoxLine, entryBase;
 var init_audit_engine = __esm({
   "node_modules/@gripm/playbook/scripts/audit-engine.mjs"() {
     init_cli_router();
+    init_drift_detector();
+    init_error_catalog();
     init_check_loc();
     __filename4 = "__bundled_playbook_lib__";
     COMMENT_PREFIX = "(?:\\/\\/|#|\\/\\*+|\\*)\\s*";
@@ -869,7 +1432,9 @@ var init_audit_engine = __esm({
       red: (s) => isColorSupported3 ? `\x1B[31m${s}\x1B[39m` : s,
       cyan: (s) => isColorSupported3 ? `\x1B[36m${s}\x1B[39m` : s
     };
-    entryBase = process.argv[1] ? path14.basename(process.argv[1]).replace(/\.[cm]?js$/, "") : "";
+    stripAnsi = (str) => String(str).replace(/\x1b\[[0-9;]*m/g, "");
+    makeBoxLine = (label, value = "", width = 68) => `  \u2502 ${label}${" ".repeat(Math.max(1, width - 4 - (stripAnsi(label).length + stripAnsi(value).length)))}${value} \u2502`;
+    entryBase = process.argv[1] ? path15.basename(process.argv[1]).replace(/\.[cm]?js$/, "") : "";
     if (process.argv[1] && (entryBase === "audit-repo" || entryBase === "audit-engine" || isDirectEntrypoint(process.argv[1], __filename4))) {
       runCli2();
     }
@@ -877,8 +1442,8 @@ var init_audit_engine = __esm({
 });
 
 // scripts/gripm-cli.ts
-import fs14 from "node:fs";
-import path15 from "node:path";
+import fs15 from "node:fs";
+import path16 from "node:path";
 import { fileURLToPath as fileURLToPath4 } from "node:url";
 import { execSync as execSync2, execFileSync, spawnSync } from "node:child_process";
 
@@ -4437,8 +5002,8 @@ var BacklogService = class _BacklogService {
 
 // scripts/gripm-cli.ts
 var __filename5 = fileURLToPath4(import.meta.url);
-var __dirname4 = path15.dirname(__filename5);
-var ROOT_DIR = path15.resolve(__dirname4, "..");
+var __dirname4 = path16.dirname(__filename5);
+var ROOT_DIR = path16.resolve(__dirname4, "..");
 function getRegistry() {
   const reg = loadRegistryFile(ROOT_DIR);
   if (!reg || !Array.isArray(reg.projects)) {
@@ -4453,7 +5018,7 @@ function getProject(projectId) {
     if (found) return found;
   }
   const cwd = process.cwd();
-  const matched = registry.projects.find((p) => p.repoPath && path15.normalize(p.repoPath) === path15.normalize(cwd));
+  const matched = registry.projects.find((p) => p.repoPath && path16.normalize(p.repoPath) === path16.normalize(cwd));
   if (matched) {
     const identity = resolveProjectIdentity(matched.repoPath || cwd);
     return {
@@ -4463,8 +5028,8 @@ function getProject(projectId) {
       codePrefix: identity.codePrefix || matched.codePrefix
     };
   }
-  const hasMdBacklog = fs14.existsSync(path15.join(cwd, "backlog/tasks"));
-  const hasJsonBacklog = fs14.existsSync(path15.join(cwd, ".gripm/backlog.json"));
+  const hasMdBacklog = fs15.existsSync(path16.join(cwd, "backlog/tasks"));
+  const hasJsonBacklog = fs15.existsSync(path16.join(cwd, ".gripm/backlog.json"));
   if (hasMdBacklog || hasJsonBacklog) {
     const identity = resolveProjectIdentity(cwd);
     return {
@@ -4500,7 +5065,7 @@ function loadTasks(project, options = {}) {
           if (tabIdx === -1) continue;
           const meta = chunk.slice(0, tabIdx).trim().split(/\s+/);
           const relPath = chunk.slice(tabIdx + 1);
-          entries.push({ sha: meta[1], relPath, file: path15.basename(relPath) });
+          entries.push({ sha: meta[1], relPath, file: path16.basename(relPath) });
         }
         entries.sort((a, b) => a.file.localeCompare(b.file, void 0, { numeric: true }));
         const res = spawnSync("git", ["cat-file", "--batch"], {
@@ -4632,7 +5197,7 @@ async function main() {
       description: t.description || "",
       acceptanceCriteria: t.acceptanceCriteria || []
     }));
-    const exportPath = path15.join(project.repoPath || process.cwd(), "BACKLOG.md");
+    const exportPath = path16.join(project.repoPath || process.cwd(), "BACKLOG.md");
     if (args.includes("--check")) {
       let existing = "";
       if (isStaged) {
@@ -4647,7 +5212,7 @@ async function main() {
           process.exit(1);
         }
       } else {
-        existing = fs14.existsSync(exportPath) ? fs14.readFileSync(exportPath, "utf8") : "";
+        existing = fs15.existsSync(exportPath) ? fs15.readFileSync(exportPath, "utf8") : "";
       }
       const normalizeLf = (s) => s.replace(/\r\n/g, "\n").trim();
       const stripDateHeader = (s) => s.replace(/^> Consolidado generado el \d{4}-\d{2}-\d{2} por gripm( ⚡)?\n?/m, "");

@@ -6,6 +6,7 @@ milestone: "1.0.5"
 id: DEV-214
 title: ReleasesView Nomenclatura Unreleased Estabilidad de Contenedor y Boton de Nueva Version
 status: done
+releasedAt: "v1.0.5"
 priority: p2
 type: ux
 module: UI / Releases

@@ -2,6 +2,7 @@
 id: DEV-256
 title: "Renombrar la columna de épica a Parent en SprintView (contenedor: épica o iniciativa)"
 status: done
+releasedAt: "v1.3.0"
 created_date: '2026-10-12'
 updated_date: '2026-10-12'
 labels:

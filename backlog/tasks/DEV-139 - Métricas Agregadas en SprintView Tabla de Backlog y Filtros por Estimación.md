@@ -2,6 +2,7 @@
 id: DEV-139
 title: "Métricas Agregadas en SprintView Tabla de Backlog y Filtros por Estimación"
 status: done
+releasedAt: "v1.3.0"
 created_date: '2026-09-30'
 updated_date: '2026-10-12 15:25'
 labels:

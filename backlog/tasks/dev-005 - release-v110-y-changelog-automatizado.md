@@ -2,6 +2,7 @@
 id: DEV-005
 title: "Release v1.1.0 y changelog automatizado"
 status: done
+releasedAt: "v0.2.0"
 assignee:
   - "Antigravity"
 created_date: '2026-09-16'

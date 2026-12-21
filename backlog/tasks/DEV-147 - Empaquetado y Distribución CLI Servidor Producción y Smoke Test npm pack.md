@@ -2,6 +2,7 @@
 id: DEV-147
 title: "Empaquetado y Distribución CLI: Servidor de Producción, Dependencias Runtime y Smoke Test de npm pack"
 status: done
+releasedAt: "v1.0.0"
 created_date: '2026-10-03'
 updated_date: '2026-10-03 19:48'
 labels:

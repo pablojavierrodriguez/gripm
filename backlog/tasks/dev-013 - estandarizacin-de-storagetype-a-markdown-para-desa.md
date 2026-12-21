@@ -2,6 +2,7 @@
 id: DEV-013
 title: "Estandarización de storageType a 'markdown' para desacoplar de Backlog.md"
 status: done
+releasedAt: "v0.2.0"
 assignee:
   - "Antigravity"
 created_date: '2026-09-16'

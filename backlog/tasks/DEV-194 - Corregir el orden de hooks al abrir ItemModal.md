@@ -2,6 +2,7 @@
 id: DEV-194
 title: "Corregir el orden de hooks al abrir ItemModal"
 status: done
+releasedAt: "v1.0.4"
 created_date: '2026-10-06'
 updated_date: '2026-10-07 23:29'
 labels:

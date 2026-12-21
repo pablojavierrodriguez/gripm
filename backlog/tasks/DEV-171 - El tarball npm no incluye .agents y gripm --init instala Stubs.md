@@ -2,6 +2,7 @@
 id: DEV-171
 title: "El tarball npm no incluye `.agents/`: `gripm --init` instala stubs en vez de las plantillas canónicas"
 status: done
+releasedAt: "v1.0.0"
 created_date: '2026-10-05'
 updated_date: '2026-10-05 01:15'
 labels:

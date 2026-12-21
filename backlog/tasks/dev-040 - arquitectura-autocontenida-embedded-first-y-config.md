@@ -2,6 +2,7 @@
 id: DEV-040
 title: "Arquitectura Autocontenida (Embedded-First) y Configuración Local en .devboard/"
 status: done
+releasedAt: "v0.4.0"
 created_date: '2026-09-18'
 updated_date: '2026-09-24 12:14'
 labels: []

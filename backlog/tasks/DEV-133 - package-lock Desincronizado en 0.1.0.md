@@ -2,6 +2,7 @@
 id: DEV-133
 title: "package-lock.json Desincronizado en 0.1.0: el Lockfile No se Regenera desde el 16/09"
 status: done
+releasedAt: "v0.7.0"
 created_date: '2026-09-30'
 updated_date: '2026-10-02 23:43'
 labels:

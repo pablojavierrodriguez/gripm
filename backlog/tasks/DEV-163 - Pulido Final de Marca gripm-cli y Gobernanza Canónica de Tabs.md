@@ -2,6 +2,7 @@
 id: DEV-163
 title: "Pulido Final de Marca gripm-cli y Gobernanza Canónica de Tabs"
 status: done
+releasedAt: "v1.0.0"
 created_date: '2026-10-04'
 updated_date: '2026-10-04 17:47'
 labels:

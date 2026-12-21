@@ -2,6 +2,7 @@
 id: DEV-043
 title: "Evolutivo de Marca e Identidad: Cockpit Ágil Multidisciplinario (Naming Simple y Disponibilidad)"
 status: done
+releasedAt: "v1.0.0"
 created_date: '2026-09-18'
 updated_date: '2026-10-03 21:38'
 labels:

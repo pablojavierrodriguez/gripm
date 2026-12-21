@@ -2,6 +2,7 @@
 id: DEV-162
 title: "Consolidación de Fuente Única de Estados useStatusMeta y Erradicación de Mapas Hardcodeados"
 status: done
+releasedAt: "v1.0.0"
 created_date: '2026-10-04'
 updated_date: '2026-10-04 17:40'
 labels:

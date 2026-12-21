@@ -2,6 +2,7 @@
 id: DEV-151
 title: "Fuga de Datos Personales en el Tarball de Publicación npm (registry allowlist vs .gitignore)"
 status: done
+releasedAt: "v1.0.0"
 created_date: '2026-10-03'
 updated_date: '2026-10-04 00:15'
 labels:

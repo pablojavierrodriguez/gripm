@@ -2,6 +2,7 @@
 id: DEV-169
 title: "Unificar el Bind de Red con la Allowlist Anti-DNS-Rebinding: el servidor escucha solo en IPv6"
 status: done
+releasedAt: "v1.0.0"
 created_date: '2026-10-05'
 updated_date: '2026-10-05 01:00'
 labels:

@@ -2,6 +2,7 @@
   "version": 1,
   "description": "Observations already reviewed. WARNING and INFO only; ERROR is never absorbed.",
   "entries": {
+    "UX-021|src/components/FilterBar.tsx|55c2f092f0a7": 1,
     "UX-011|src/components/AdvancedFiltersPopover.tsx|596a703135d0": 7,
     "UX-007|src/components/AdvancedFiltersPopover.tsx|5a173f50b26f": 1,
     "UX-011|src/components/AdvancedFiltersPopover.tsx|5a93ca5bb1fd": 3,

@@ -2,6 +2,7 @@
 id: DEV-318
 title: "Verificador de actualizaciones: consulta directa a npm Registry, ajuste de TTL y resiliencia de caché"
 status: done
+releasedAt: "v1.7.0"
 created_date: '2026-10-17'
 updated_date: '2026-10-17 17:20'
 labels:

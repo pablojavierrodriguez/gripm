@@ -2,6 +2,7 @@
 id: DEV-179
 title: "Alineación de Playbook Upstream a gripm-playbook y Preservación de gripm como Repositorio Insignia"
 status: done
+releasedAt: "v1.0.1"
 created_date: '2026-10-05'
 updated_date: '2026-10-05'
 labels:

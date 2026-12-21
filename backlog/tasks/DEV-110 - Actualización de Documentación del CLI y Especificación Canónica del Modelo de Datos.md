@@ -2,6 +2,7 @@
 id: DEV-110
 title: "Actualización de Documentación del CLI y Especificación Canónica del Modelo de Datos"
 status: done
+releasedAt: "v0.6.0"
 created_date: '2026-09-25'
 updated_date: '2026-09-25 16:22'
 labels: []

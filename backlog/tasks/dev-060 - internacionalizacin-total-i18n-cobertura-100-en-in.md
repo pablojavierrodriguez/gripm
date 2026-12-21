@@ -2,6 +2,7 @@
 id: DEV-060
 title: "Internacionalización Total (i18n): Cobertura 100% en Inglés y Español sin Textos Hardcodeados y Selector en Settings"
 status: done
+releasedAt: "v1.0.0"
 created_date: '2026-09-18'
 updated_date: '2026-10-03 22:30'
 labels:

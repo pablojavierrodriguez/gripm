@@ -2,6 +2,7 @@
 id: DEV-337
 title: "El asistente init minimal anuncia tareas y entrega un backlog vacio con exit 0"
 status: done
+releasedAt: "v1.9.0"
 release: "1.9.0"
 created_date: '2026-10-23'
 updated_date: '2026-10-24'

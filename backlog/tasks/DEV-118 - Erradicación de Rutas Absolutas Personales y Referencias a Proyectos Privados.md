@@ -2,6 +2,7 @@
 id: DEV-118
 title: "Erradicación de Rutas Absolutas Personales y Referencias a Proyectos Privados"
 status: done
+releasedAt: "v0.7.0"
 created_date: '2026-09-28'
 updated_date: '2026-10-02 23:43'
 labels: []
