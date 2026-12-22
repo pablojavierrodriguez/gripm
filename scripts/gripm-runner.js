@@ -17,6 +17,8 @@ import { runInitWizard } from './initScaffold.js';
 import { runUninstallCommand } from './uninstall.js';
 import { findAvailablePort } from './portUtils.js';
 import { parsePlaybookCliOptions } from './init/playbookOptions.js';
+import { runGripmPlaybookSync } from './init/playbookSync.js';
+import { runMcpMultiHarnessSetup } from './init/mcpSetup.js';
 import { parseUniversalExport, formatTaskMarkdown } from '../src/utils/universalImporter.ts';
 import { runAddCommand, printAddHelp } from './cliAdd.ts';
 import { runExportCommand, printExportHelp } from './cliExport.ts';
@@ -100,6 +102,7 @@ function printMainHelp() {
     gripm export [options]         Generate consolidated BACKLOG.md on demand (--out, --check)
     gripm audit [options]          Static code health, LOC budget, and quality audit
     gripm mcp                      Start the stdio MCP server for AI agents
+    gripm mcp --setup              Auto-configure gripm-mcp for Claude Code, Cursor, VS Code Copilot, Windsurf, OpenCode
     gripm playbook sync            Synchronize Gripm Playbook materials into the current project
     gripm import --file <path>     Import tasks from Jira, Linear, or CSV into the local backlog
 
@@ -114,9 +117,12 @@ function printMainHelp() {
 
   Initialization & Management Options:
     --init                         Configure Gripm Board in the current project
-    --solo, --minimal              Solo / Minimal preset (Kanban + MCP + mechanical gates)
+    --lite, --solo, --minimal      Lite AI-First / Zero-Ceremony preset (Kanban + MCP + mechanical gates)
+    --standard                     Standard Board + Playbook preset (Kanban + Releases + pragmatic Playbook)
+    --strict                       Strict Governance preset (Full Agile + strict gates + 1000 LOC ceiling)
     --hybrid, --full               Hybrid Team / Agile preset (Sprints, Releases, Changelog, AGENTS.md)
-    --preset <solo|hybrid>         Explicitly select preset (aliases: minimal, full)
+    --preset <tier>                Select preset: lite, standard, strict, solo, hybrid (aliases: minimal, full)
+    --tier <lite|standard|strict>  Governance adoption tier aligned with @gripm/playbook
     --language, --lang <es|en>     Project language for scaffolding and templates (default: en)
     --with-playbook, --playbook    Also install Gripm Playbook (@gripm/playbook) agent roles
     --no-playbook                  Skip Gripm Playbook installation (keep repository clean)
@@ -148,14 +154,19 @@ function printMcpHelp() {
 
   Usage:
     gripm mcp [options]
+    gripm mcp --setup [options]
     gripm-mcp [options]
 
   Description:
-    Starts the Gripm MCP server over stdio (JSON-RPC 2.0).
-    Enables AI agents (Cursor, Antigravity, Claude Code) to query,
-    create, update, and verify backlog tasks.
+    Starts the Gripm MCP server over stdio (JSON-RPC 2.0), or with --setup
+    non-destructively merges gripm-mcp entries into project harness configs
+    (.mcp.json, .cursor/mcp.json, .vscode/mcp.json, .windsurf/mcp.json, opencode.json).
 
   Options:
+    --setup                        Non-destructively configure gripm-mcp in project harness JSON files
+    --harness <list>               Comma-separated harnesses (claude,cursor,copilot,windsurf,opencode,all)
+    --all                          Configure all supported project-level harnesses
+    --dry-run                      With --setup: preview changes without writing files
     --repo, -r <path>              Target repository path (default: current directory)
     --version, -v                  Show installed version
     --help, -h                     Show this help
@@ -174,6 +185,11 @@ function printPlaybookHelp() {
 
   Options:
     --repo, -r <path>              Target project directory (default: current directory)
+    --skills <list>                Sync specific skills without overwriting local git rules
+    --commands, --slash-commands   Sync slash commands only while preserving local git rules
+    --tier <lite|standard|strict>  Target governance tier for synced templates
+    --harness <id>                 Target harness adapter (repeatable)
+    --preserve-git-rules           Explicitly preserve local .agents/rules/git-workflow.md
     --branch, -b <branch>          Remote Git branch to synchronize (default: main)
     --remote <url>                 Remote Gripm Playbook repository URL
     --dry-run                      Preview changes without writing to disk
@@ -231,7 +247,9 @@ async function main() {
     '--mode',
     '--playbook-harness', '--playbook-skills', '--playbook-rules',
     '--playbook-scripts', '--playbook-docs', '--playbook-preset',
-    '--playbook-automation',
+    '--playbook-automation', '--playbook-tier',
+    '--skills', '--skill', '--rules', '--docs', '--tier', '--harness',
+    '--mcp-harness', '--mcp-harnesses',
     '--format',
     '--out', '-o',
     '--preset',
@@ -330,6 +348,23 @@ async function main() {
       console.log(currentVersion);
       process.exit(0);
     }
+    if (args.includes('--setup')) {
+      const repoIdx = args.findIndex(a => a === '--repo' || a === '-r');
+      const targetRepo = repoIdx !== -1 && args[repoIdx + 1] ? path.resolve(args[repoIdx + 1]) : process.cwd();
+      const harnesses = [];
+      for (let i = 0; i < args.length; i++) {
+        if ((args[i] === '--harness' || args[i] === '--mcp-harness' || args[i] === '--mcp-harnesses') && args[i + 1]) {
+          harnesses.push(...args[i + 1].split(',').map(s => s.trim()).filter(Boolean));
+          i++;
+        }
+      }
+      runMcpMultiHarnessSetup(targetRepo, {
+        harnesses: harnesses.length > 0 ? harnesses : undefined,
+        all: args.includes('--all'),
+        dryRun: args.includes('--dry-run')
+      });
+      return;
+    }
     const mcpBinary = path.join(PKG_ROOT, 'bin', 'gripm-mcp.js');
     const { pathToFileURL } = await import('node:url');
     await import(pathToFileURL(mcpBinary).href);
@@ -352,36 +387,15 @@ async function main() {
       return;
     }
 
-    const syncScript = path.join(PKG_ROOT, 'scripts', 'sync-playbook.mjs');
-    const branchIdx = args.findIndex(a => a === '--branch' || a === '-b');
-    const branch = branchIdx !== -1 ? args[branchIdx + 1] : undefined;
-    const remoteIdx = args.findIndex(a => a === '--remote');
-    const remote = remoteIdx !== -1 ? args[remoteIdx + 1] : undefined;
-    const sourceIdx = args.findIndex(a => a === '--source' || a === '--from');
-    const source = sourceIdx !== -1 ? args[sourceIdx + 1] : undefined;
-    const dryRun = args.includes('--dry-run');
-    const force = args.includes('--force');
-
     let targetRepo = process.cwd();
     const repoIdx = args.findIndex(a => a === '--repo' || a === '-r');
     if (repoIdx !== -1 && args[repoIdx + 1]) {
       targetRepo = path.resolve(args[repoIdx + 1]);
     }
 
-    if (fs.existsSync(syncScript)) {
-      const { pathToFileURL } = await import('node:url');
-      const { runPlaybookSync } = await import(pathToFileURL(syncScript).href);
-      await runPlaybookSync(targetRepo, { branch, remote, source, dryRun, force });
-    } else {
-      const { execFileSync } = await import('node:child_process');
-      const syncArgs = ['-y', '@gripm/playbook', 'sync', '--repo', targetRepo];
-      if (branch) syncArgs.push('--branch', branch);
-      if (remote) syncArgs.push('--remote', remote);
-      if (source) syncArgs.push('--source', source);
-      if (dryRun) syncArgs.push('--dry-run');
-      if (force) syncArgs.push('--force');
-      const isWin = process.platform === 'win32';
-      execFileSync(isWin ? 'npx.cmd' : 'npx', syncArgs, { stdio: 'inherit', shell: isWin });
+    const exitCode = runGripmPlaybookSync(targetRepo, args);
+    if (exitCode !== 0) {
+      process.exitCode = exitCode;
     }
     return;
   }
@@ -557,8 +571,13 @@ async function main() {
     const cliLang = langIdx !== -1 && args[langIdx + 1] ? args[langIdx + 1].toLowerCase() : undefined;
     const isSolo = args.includes('--solo') || args.includes('--minimal');
     const isHybrid = args.includes('--hybrid') || args.includes('--full');
+    const isLite = args.includes('--lite');
+    const isStandard = args.includes('--standard');
+    const isStrict = args.includes('--strict');
     const presetIdx = args.findIndex(a => a === '--preset');
     const cliPreset = presetIdx !== -1 && args[presetIdx + 1] ? args[presetIdx + 1].toLowerCase() : undefined;
+    const tierIdx = args.findIndex(a => a === '--tier');
+    const cliTier = tierIdx !== -1 && args[tierIdx + 1] ? args[tierIdx + 1].toLowerCase() : undefined;
     const isWithPlaybook = args.includes('--with-playbook') || args.includes('--playbook');
     const isNoPlaybook = args.includes('--no-playbook');
     const isNoBoard = args.includes('--no-board');
@@ -578,10 +597,14 @@ async function main() {
       yes: isYes,
       solo: isSolo,
       hybrid: isHybrid,
+      lite: isLite,
+      standard: isStandard,
+      strict: isStrict,
       minimal: isSolo,
       full: isHybrid,
       preset: cliPreset,
-      profile: cliPreset || (isSolo ? 'solo' : (isHybrid ? 'hybrid' : undefined)),
+      tier: cliTier,
+      profile: cliPreset || (isLite ? 'lite' : (isStandard ? 'standard' : (isStrict ? 'strict' : (isSolo ? 'solo' : (isHybrid ? 'hybrid' : undefined))))),
       mode: isHubInit ? 'multi' : (isSingleInit ? 'single' : cliInstMode),
       speedMode: cliSpeedMode,
       language: cliLang,
@@ -594,6 +617,11 @@ async function main() {
       agentsMd: args.includes('--no-agents') ? false : (args.includes('--agents') ? true : undefined),
       packageJson: args.includes('--no-scripts') ? false : (args.includes('--scripts') ? true : undefined),
       gitignore: args.includes('--no-gitignore') ? false : (args.includes('--gitignore') ? true : undefined),
+      mcpSetup: args.includes('--no-mcp-setup') ? false : true,
+      mcpHarnesses: (() => {
+        const idx = args.findIndex(a => a === '--mcp-harness' || a === '--mcp-harnesses');
+        return idx !== -1 && args[idx + 1] ? args[idx + 1] : undefined;
+      })(),
       importTodos: args.includes('--import-todos') || args.includes('--todos') ? true : undefined,
       playbookOptions: parsePlaybookCliOptions(args),
       force: args.includes('--force')

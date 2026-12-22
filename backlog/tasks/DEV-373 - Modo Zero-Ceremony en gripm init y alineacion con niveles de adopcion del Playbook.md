@@ -1,9 +1,10 @@
 ---
 id: DEV-373
 title: "Modo Zero-Ceremony en gripm init y alineacion con niveles de adopcion del Playbook"
-status: draft
+status: ready
+claimed_by: "antigravity:0edb4890-3232-4bd3-ab9e-1c64c2bddd5e"
 created_date: '2026-11-14'
-updated_date: '2026-11-14'
+updated_date: '2026-12-22'
 labels:
   - "cli"
   - "onboarding"
@@ -33,9 +34,9 @@ Developers adopting `@gripm/board` want immediate visual task management and MCP
 ## Acceptance Criteria
 
 <!-- AC:BEGIN -->
-- [ ] #1 `gripm --init` offers clear progressive presets (`Lite AI-First`, `Standard Board + Playbook`, `Strict Governance`) with zero-friction defaults.
-- [ ] #2 `gripm playbook sync` supports syncing individual skills or slash commands without overwriting local project git rules.
-- [ ] #3 CLI onboarding tests verify all presets and flags with exit code 0.
+- [x] #1 `gripm --init` offers clear progressive presets (`Lite AI-First`, `Standard Board + Playbook`, `Strict Governance`) with zero-friction defaults.
+- [x] #2 `gripm playbook sync` supports syncing individual skills or slash commands without overwriting local project git rules.
+- [x] #3 CLI onboarding tests verify all presets and flags with exit code 0.
 <!-- AC:END -->
 
 ## Implementation Plan

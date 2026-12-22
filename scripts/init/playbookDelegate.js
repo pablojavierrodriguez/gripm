@@ -99,6 +99,10 @@ export function delegatePlaybookInit(targetRepo, options = {}, isEn = true) {
   if (playbookOptions.automation) {
     initArgs.push('--automation', playbookOptions.automation);
   }
+  const effectiveTier = options.tier || playbookOptions.tier;
+  if (effectiveTier) {
+    initArgs.push('--tier', effectiveTier);
+  }
 
   const allArgs = [...baseArgs, ...initArgs];
 

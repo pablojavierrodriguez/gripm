@@ -40,7 +40,8 @@ const selectionType = {
 
 const choiceCatalog = {
   preset: PRESET_CHOICES.map(({ value }) => value),
-  automation: AUTOMATION_CHOICES.map(({ value }) => value)
+  automation: AUTOMATION_CHOICES.map(({ value }) => value),
+  tier: ['lite', 'standard', 'strict']
 };
 
 export const DEFAULT_PLAYBOOK_SELECTION = {
@@ -92,7 +93,8 @@ export function parsePlaybookCliOptions(args) {
   };
   const valueFlags = {
     '--playbook-preset': 'preset',
-    '--playbook-automation': 'automation'
+    '--playbook-automation': 'automation',
+    '--playbook-tier': 'tier'
   };
 
   for (let index = 0; index < args.length; index += 1) {

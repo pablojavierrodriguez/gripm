@@ -20,6 +20,7 @@ const PKG_ROOT = findPackageRoot(__dirname);
 
 const SOLO_PRESET = {
   id: 'solo',
+  governanceTier: 'lite',
   nameEn: 'Solo / Minimal',
   nameEs: 'Solo / Minimal',
   descriptionEn: 'Kanban + MCP + mechanical gates (all add-ons toggleable anytime in Settings)',
@@ -62,8 +63,65 @@ const SOLO_PRESET = {
   }
 };
 
+const LITE_PRESET = {
+  ...SOLO_PRESET,
+  id: 'lite',
+  governanceTier: 'lite',
+  nameEn: 'Lite AI-First',
+  nameEs: 'Lite AI-First',
+  descriptionEn: 'Zero-ceremony Kanban + MCP + standalone skills (no mandatory sprint or git branch ceremony)',
+  descriptionEs: 'Kanban cero ceremonia + MCP + skills independientes (sin sprints ni ceremonia git obligatoria)'
+};
+
+const STANDARD_PRESET = {
+  id: 'standard',
+  governanceTier: 'standard',
+  playbookPreset: 'pragmatic',
+  nameEn: 'Standard Board + Playbook',
+  nameEs: 'Standard Board + Playbook',
+  descriptionEn: 'Kanban + Releases + MCP + pragmatic Playbook workflow and AGENTS.md guide',
+  descriptionEs: 'Kanban + Releases + MCP + flujo pragmático de Playbook y guía AGENTS.md',
+  methodology: 'kanban',
+  defaultView: 'kanban',
+  mode: 'single',
+  modules: {
+    sprint: false,
+    release: true,
+    timeline: false,
+    metrics: false,
+    calendar: false
+  },
+  enabledTabs: {
+    kanban: true,
+    sprint: false,
+    release: true,
+    timeline: false,
+    metrics: false
+  },
+  kanban: {
+    showIdeasByDefault: false,
+    showDoneHistoryByDefault: false,
+    wipLimits: {
+      'col-doing': 0,
+      'col-review': 0,
+      'col-ready': 0
+    }
+  },
+  estimation: {
+    enabled: false,
+    method: 'fibonacci'
+  },
+  assets: {
+    skill: true,
+    agentsMd: true,
+    packageJson: true,
+    gitignore: true
+  }
+};
+
 const HYBRID_PRESET = {
   id: 'hybrid',
+  governanceTier: 'standard',
   nameEn: 'Hybrid Team / Agile',
   nameEs: 'Hybrid Team / Agile',
   descriptionEn: 'Adds Sprints/Cycles, Releases, Changelog, Timeline, Metrics & AGENTS.md governance',
@@ -106,14 +164,34 @@ const HYBRID_PRESET = {
   }
 };
 
+const STRICT_PRESET = {
+  ...HYBRID_PRESET,
+  id: 'strict',
+  governanceTier: 'strict',
+  playbookPreset: 'strict',
+  guardrails: {
+    enforceLocCeiling: true
+  },
+  nameEn: 'Strict Governance',
+  nameEs: 'Gobernanza Estricta (Strict)',
+  descriptionEn: 'Full Agile + strict mechanical gates, 1000 LOC guardrail, and dev -> main release discipline',
+  descriptionEs: 'Ágil completo + gates mecánicos estrictos, techo de 1000 LOC y disciplina de release dev -> main'
+};
+
 export function normalizePresetId(raw) {
   const val = String(raw || '').trim().toLowerCase();
+  if (val === 'lite' || val === 'zero-ceremony') return 'lite';
+  if (val === 'standard' || val === 'pragmatic') return 'standard';
+  if (val === 'strict' || val === 'enterprise') return 'strict';
   if (val === 'hybrid' || val === 'full' || val === 'team' || val === 'agile') return 'hybrid';
   if (val === 'solo' || val === 'minimal') return 'solo';
   return null;
 }
 
 export const PRESETS = {
+  lite: LITE_PRESET,
+  standard: STANDARD_PRESET,
+  strict: STRICT_PRESET,
   solo: SOLO_PRESET,
   hybrid: HYBRID_PRESET,
   // Backward-compatible aliases (DEV-398)

@@ -29,6 +29,7 @@ import {
   importTodosAsTasks
 } from './init/writers.js';
 import { delegatePlaybookInit } from './init/playbookDelegate.js';
+import { runMcpMultiHarnessSetup } from './init/mcpSetup.js';
 import {
   DEFAULT_GRANULAR_PLAYBOOK_SELECTION,
   DEFAULT_PLAYBOOK_SELECTION,
@@ -96,11 +97,17 @@ export async function runInitWizard(targetRepo = process.cwd(), options = {}) {
     ? Boolean(options.playbook)
     : (options.withPlaybook ? true : (options.noPlaybook ? false : false));
 
-  // Adoption profile & capabilities setup (DEV-398: 2 presets: solo | hybrid, with minimal/full aliases)
-  let profile = normalizePresetId(options.preset || options.profile)
-    || (options.solo || options.minimal ? 'solo' : ((options.hybrid || options.full) ? 'hybrid' : null));
+  // Adoption profile & capabilities setup (DEV-373 / DEV-398: progressive tiers lite|standard|strict + solo|hybrid aliases)
+  let profile = normalizePresetId(options.preset || options.profile || options.tier)
+    || (options.lite ? 'lite'
+      : (options.standard ? 'standard'
+        : (options.strict ? 'strict'
+          : (options.solo || options.minimal ? 'solo'
+            : ((options.hybrid || options.full) ? 'hybrid' : null)))));
   let speedMode = options.speedMode || 'quick';
   const basePreset = PRESETS[profile || 'solo'] || PRESETS.solo;
+  let governanceTier = options.tier || basePreset.governanceTier || 'lite';
+  let guardrails = options.guardrails || basePreset.guardrails;
 
   let mode = options.mode || (options.hub || options.multi ? 'multi' : (options.single ? 'single' : basePreset.mode));
   let methodology = options.methodology || basePreset.methodology;
@@ -182,11 +189,13 @@ export async function runInitWizard(targetRepo = process.cwd(), options = {}) {
         shouldImportTodos = await promptConfirm(rl, todoPrompt, true);
       }
 
-      // 4. Direct 2-Preset Selection (DEV-398 - all modules toggleable in Settings)
+      // 4. Progressive Preset Selection (DEV-373 / DEV-398 - all modules toggleable in Settings)
       if (installBoard) {
         speedMode = 'quick';
         profile = await promptPreset(rl, isEn, recommendedProfile);
-        const chosenPreset = PRESETS[profile] || PRESETS.solo;
+        const chosenPreset = PRESETS[profile] || PRESETS.lite;
+        governanceTier = options.tier || chosenPreset.governanceTier || 'lite';
+        guardrails = options.guardrails || chosenPreset.guardrails;
         methodology = chosenPreset.methodology;
         mode = chosenPreset.mode;
         modules = { ...chosenPreset.modules };
@@ -245,6 +254,8 @@ export async function runInitWizard(targetRepo = process.cwd(), options = {}) {
       profile = recommendedProfile || 'solo';
       speedMode = options.speedMode || 'quick';
       const chosenPreset = PRESETS[profile] || PRESETS.solo;
+      governanceTier = options.tier || chosenPreset.governanceTier || 'lite';
+      guardrails = options.guardrails || chosenPreset.guardrails;
       methodology = options.methodology || chosenPreset.methodology;
       mode = options.mode || (options.hub || options.multi ? 'multi' : (options.single ? 'single' : chosenPreset.mode));
       modules = { ...chosenPreset.modules, ...(options.modules || {}) };
@@ -293,6 +304,7 @@ export async function runInitWizard(targetRepo = process.cwd(), options = {}) {
     mode,
     language,
     profile,
+    governanceTier,
     methodology,
     modules,
     enabledTabs,
@@ -309,6 +321,7 @@ export async function runInitWizard(targetRepo = process.cwd(), options = {}) {
     playbook: false,
     packageJson: false,
     gitignore: false,
+    mcpSetup: null,
     registeredInHub: false,
     success: true
   };
@@ -331,7 +344,9 @@ export async function runInitWizard(targetRepo = process.cwd(), options = {}) {
       kanban,
       estimation,
       verifyCommand,
-      preset: installPlaybook ? normalizedPlaybookOptions.preset : undefined,
+      governanceTier,
+      guardrails,
+      preset: installPlaybook ? normalizedPlaybookOptions.preset : (basePreset.playbookPreset || undefined),
       automation: installPlaybook ? normalizedPlaybookOptions.automation : undefined
     }, isEnOutput);
     results.gripmConfig = true;
@@ -394,6 +409,22 @@ export async function runInitWizard(targetRepo = process.cwd(), options = {}) {
     if (updateGitignore) {
       results.gitignore = writeGitignore(targetRepo, isEnOutput);
     }
+
+    // 8. DEV-374: Non-destructive multi-harness MCP auto-configuration
+    if (options.mcpSetup !== false) {
+      try {
+        results.mcpSetup = runMcpMultiHarnessSetup(targetRepo, {
+          harnesses: options.mcpHarnesses || options.playbookOptions?.harnesses,
+          all: Boolean(options.mcpAll),
+          isEn: isEnOutput
+        });
+      } catch (err) {
+        console.warn(isEnOutput
+          ? `  ⚠️  Skipped MCP auto-configuration: ${err.message}`
+          : `  ⚠️  Autoconfiguración MCP omitida: ${err.message}`
+        );
+      }
+    }
   }
 
   // --- Step 2: Gripm Playbook Delegation ---
@@ -404,6 +435,7 @@ export async function runInitWizard(targetRepo = process.cwd(), options = {}) {
       yes: options.yes || installBoard,
       board: installBoard,
       mode: playbookMode,
+      tier: normalizedPlaybookOptions.tier || governanceTier,
       playbookOptions: normalizedPlaybookOptions
     }, isEnOutput);
     results.playbook = playbookSuccess;

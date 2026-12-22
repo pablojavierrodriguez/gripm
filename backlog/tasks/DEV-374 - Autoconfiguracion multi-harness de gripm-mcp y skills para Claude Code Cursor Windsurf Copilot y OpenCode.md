@@ -1,9 +1,10 @@
 ---
 id: DEV-374
 title: "Autoconfiguracion multi-harness de gripm-mcp y skills para Claude Code Cursor Windsurf Copilot y OpenCode"
-status: draft
+status: ready
+claimed_by: "antigravity:0edb4890-3232-4bd3-ab9e-1c64c2bddd5e"
 created_date: '2026-11-14'
-updated_date: '2026-11-14'
+updated_date: '2026-12-22'
 labels:
   - "mcp"
   - "onboarding"
@@ -33,9 +34,9 @@ Configuring `gripm-mcp` today requires users to manually copy-paste JSON blocks 
 ## Acceptance Criteria
 
 <!-- AC:BEGIN -->
-- [ ] #1 `gripm --init` and `gripm mcp --setup` can generate or non-destructively merge `gripm-mcp` entries into `.mcp.json`, `.cursor/mcp.json`, and `.vscode/mcp.json`.
-- [ ] #2 Existing third-party MCP servers in those configuration files are preserved intact.
-- [ ] #3 Integration tests verify idempotent JSON merge and multi-harness setup across supported clients.
+- [x] #1 `gripm --init` and `gripm mcp --setup` can generate or non-destructively merge `gripm-mcp` entries into `.mcp.json`, `.cursor/mcp.json`, and `.vscode/mcp.json`.
+- [x] #2 Existing third-party MCP servers in those configuration files are preserved intact.
+- [x] #3 Integration tests verify idempotent JSON merge and multi-harness setup across supported clients.
 <!-- AC:END -->
 
 ## Implementation Plan

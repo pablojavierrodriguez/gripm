@@ -243,6 +243,13 @@ async function run() {
         assert.ok(p.scripts?.board && p.scripts?.mcp, 'Declaración incumplida: scripts board y mcp ausentes en package.json');
       } else if (line.includes('.gitignore')) {
         assert.ok(fs.existsSync(path.join(projDir, '.gitignore')), 'Declaración incumplida: .gitignore no existe');
+      } else if (line.includes('MCP (')) {
+        const match = line.match(/MCP \([^)]+\):\s+([^\s]+)/);
+        assert.ok(match && match[1], `Declaración MCP inválida: "${line}"`);
+        const mcpPath = path.join(projDir, match[1]);
+        assert.ok(fs.existsSync(mcpPath), `Declaración incumplida: ${match[1]} no existe`);
+        const parsed = JSON.parse(fs.readFileSync(mcpPath, 'utf8'));
+        assert.ok(parsed.mcpServers?.gripm || parsed.servers?.gripm || parsed.mcp?.gripm, `Declaración incumplida: ${match[1]} no contiene entrada gripm`);
       } else {
         throw new Error(`Declaración ✅ no reconocida por el gate: "${line}". Cada promesa debe verificarse explícitamente.`);
       }

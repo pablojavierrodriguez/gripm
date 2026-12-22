@@ -213,30 +213,35 @@ export async function promptSpeed(rl, isEn = true) {
 }
 
 /**
- * Prompt for preset selection (DEV-354 / DEV-398): 2 clear presets from second 1.
+ * Prompt for progressive preset selection (DEV-354 / DEV-373 / DEV-398).
+ * Offers Lite AI-First, Standard Board + Playbook, and Strict Governance.
  * All modules remain toggleable anytime in Settings > Modules & Add-ons.
  */
-export async function promptPreset(rl, isEn = true, recommendedPreset = 'solo') {
-  const isHybridRecommended = recommendedPreset === 'hybrid' || recommendedPreset === 'full';
-  const defaultOption = isHybridRecommended ? '2' : '1';
-  const recBadge1 = !isHybridRecommended ? (isEn ? ' [Recommended]' : ' [Recomendado]') : '';
-  const recBadge2 = isHybridRecommended ? (isEn ? ' [Recommended]' : ' [Recomendado]') : '';
+export async function promptPreset(rl, isEn = true, recommendedPreset = 'lite') {
+  const recNorm = String(recommendedPreset || 'lite').toLowerCase();
+  const defaultOption = (recNorm === 'strict') ? '3' : ((recNorm === 'standard' || recNorm === 'hybrid' || recNorm === 'full') ? '2' : '1');
+  const recBadge1 = defaultOption === '1' ? (isEn ? ' [Recommended]' : ' [Recomendado]') : '';
+  const recBadge2 = defaultOption === '2' ? (isEn ? ' [Recommended]' : ' [Recomendado]') : '';
+  const recBadge3 = defaultOption === '3' ? (isEn ? ' [Recommended]' : ' [Recomendado]') : '';
 
   const promptText = isEn
-    ? '\n  4. Select Preset (all modules can be toggled anytime in Settings):\n' +
-      `     [1] Solo / Minimal (Kanban + MCP + mechanical gates)${recBadge1}\n` +
-      `     [2] Hybrid Team / Agile (Adds Sprints/Cycles, Releases, Changelog, Timeline & AGENTS.md)${recBadge2}\n` +
+    ? '\n  4. Select Progressive Preset (all modules can be toggled anytime in Settings):\n' +
+      `     [1] Lite AI-First (Zero-ceremony Kanban + MCP + standalone skills)${recBadge1}\n` +
+      `     [2] Standard Board + Playbook (Kanban + Releases + MCP + pragmatic Playbook)${recBadge2}\n` +
+      `     [3] Strict Governance (Full Agile + strict gates + 1000 LOC ceiling + dev -> main)${recBadge3}\n` +
       `     Select option [${defaultOption}]: `
-    : '\n  4. Seleccionar Preset (todos los módulos se ajustan en cualquier momento en Settings):\n' +
-      `     [1] Solo / Minimal (Kanban + MCP + gates mecánicos)${recBadge1}\n` +
-      `     [2] Hybrid Team / Agile (Suma Sprints/Cycles, Releases, Changelog, Timeline y AGENTS.md)${recBadge2}\n` +
+    : '\n  4. Seleccionar Preset Progresivo (todos los módulos se ajustan en cualquier momento en Settings):\n' +
+      `     [1] Lite AI-First (Kanban cero ceremonia + MCP + skills independientes)${recBadge1}\n` +
+      `     [2] Standard Board + Playbook (Kanban + Releases + MCP + Playbook pragmático)${recBadge2}\n` +
+      `     [3] Gobernanza Estricta / Strict (Ágil completo + gates estrictos + techo 1000 LOC)${recBadge3}\n` +
       `     Selecciona opción [${defaultOption}]: `;
 
   const answer = await rl.question(promptText);
   const trimmed = answer.trim().toLowerCase();
-  if (trimmed === '1' || trimmed === 'solo' || trimmed === 'minimal') return 'solo';
-  if (trimmed === '2' || trimmed === 'hybrid' || trimmed === 'full') return 'hybrid';
-  return defaultOption === '2' ? 'hybrid' : 'solo';
+  if (trimmed === '1' || trimmed === 'lite' || trimmed === 'solo' || trimmed === 'minimal') return 'lite';
+  if (trimmed === '2' || trimmed === 'standard' || trimmed === 'hybrid' || trimmed === 'full') return 'standard';
+  if (trimmed === '3' || trimmed === 'strict') return 'strict';
+  return defaultOption === '3' ? 'strict' : (defaultOption === '2' ? 'standard' : 'lite');
 }
 
 /**

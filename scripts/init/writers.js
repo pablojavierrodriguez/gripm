@@ -48,6 +48,7 @@ export function writeConfig(targetRepo, configData, isEn = true) {
     autoSave: configData.autoSave !== undefined ? configData.autoSave : (existing.autoSave !== undefined ? existing.autoSave : true),
     mode: configData.mode || existing.mode || 'single',
     preset: configData.preset || existing.preset,
+    governanceTier: configData.governanceTier || existing.governanceTier,
     automation: configData.automation || existing.automation,
     methodology: configData.methodology || existing.methodology || 'kanban',
     defaultView: configData.defaultView || existing.defaultView || 'kanban',
@@ -90,7 +91,7 @@ export function writeConfig(targetRepo, configData, isEn = true) {
   }
 
   if (configData.guardrails || existing.guardrails) {
-    explicitConfig.guardrails = configData.guardrails || existing.guardrails;
+    explicitConfig.guardrails = { ...(existing.guardrails || {}), ...(configData.guardrails || {}) };
   }
 
   fs.writeFileSync(configFile, JSON.stringify(explicitConfig, null, 2) + '\n', 'utf8');
