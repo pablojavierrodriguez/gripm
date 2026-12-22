@@ -82,3 +82,15 @@ declare module '@gripm/playbook/check-loc' {
 declare module '@gripm/playbook/validate-commit' {
   export function validateCommitMessage(message: string): { valid: boolean; errors: string[] };
 }
+
+declare module '@gripm/playbook/scripts/lib/anti-slop.mjs' {
+  export interface AntiSlopCheckResult {
+    passed: boolean;
+    failures: string[];
+    diagnostics: Array<{ code: string; message: string; file?: string | null; line?: number | null }>;
+    warnings: string[];
+  }
+
+  export function checkDiffAntiSlop(projectRoot: string): AntiSlopCheckResult;
+  export function inspectDiffText(diffText: string): string[];
+}

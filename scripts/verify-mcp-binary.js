@@ -398,6 +398,7 @@ send({
 
 let guardrailSent = false;
 let guardrailDisabledSent = false;
+let dev362Step = 0;
 let finished = false;
 function checkReady() {
   if (finished) return;
@@ -482,7 +483,112 @@ function checkReady() {
     return;
   }
 
-  if (count >= 27) {
+  if (count >= 27 && dev362Step === 0) {
+    dev362Step = 1;
+    // DEV-362 Fixtures: draft task without ACs, draft task with ACs, blocked task with unresolved dep
+    fs.writeFileSync(
+      path.join(tmpTasksDir, 'DEV-960 - No AC Draft.md'),
+      '---\nid: DEV-960\ntitle: "No AC Draft"\nstatus: draft\n---\n',
+      'utf8'
+    );
+    fs.writeFileSync(
+      path.join(tmpTasksDir, 'DEV-961 - Lifecycle Task.md'),
+      '---\nid: DEV-961\ntitle: "Lifecycle Task"\nstatus: draft\n---\n\n## Acceptance Criteria\n\n<!-- AC:BEGIN -->\n- [ ] #1 Implement feature\n<!-- AC:END -->\n',
+      'utf8'
+    );
+    fs.writeFileSync(
+      path.join(tmpTasksDir, 'DEV-962 - Blocked Task.md'),
+      '---\nid: DEV-962\ntitle: "Blocked Task"\nstatus: blocked\nblocked_reason: "Waiting on DEV-961"\ndependencies:\n  - "DEV-961"\n---\n\n## Acceptance Criteria\n\n<!-- AC:BEGIN -->\n- [ ] #1 Finish blocked work\n<!-- AC:END -->\n',
+      'utf8'
+    );
+
+    // 28. T0 reject: draft -> doing without ACs
+    send({
+      jsonrpc: '2.0',
+      id: 28,
+      method: 'tools/call',
+      params: { name: 'gripm_update_task', arguments: { taskId: 'DEV-960', status: 'doing', actorId: 'antigravity:dev-a' } }
+    });
+    // 29. T0 pass: draft -> doing with ACs (stamps claimed_by)
+    send({
+      jsonrpc: '2.0',
+      id: 29,
+      method: 'tools/call',
+      params: { name: 'gripm_update_task', arguments: { taskId: 'DEV-961', status: 'doing', actorId: 'antigravity:dev-a' } }
+    });
+    return;
+  }
+
+  if (count >= 29 && dev362Step === 1) {
+    dev362Step = 2;
+    // 30. T1 reject: doing -> review with unchecked AC
+    send({
+      jsonrpc: '2.0',
+      id: 30,
+      method: 'tools/call',
+      params: { name: 'gripm_update_task', arguments: { taskId: 'DEV-961', status: 'review' } }
+    });
+    // 31. T1 pass: doing -> review with checkAllAcs: true
+    send({
+      jsonrpc: '2.0',
+      id: 31,
+      method: 'tools/call',
+      params: { name: 'gripm_update_task', arguments: { taskId: 'DEV-961', status: 'review', checkAllAcs: true } }
+    });
+    // 32. T_unblock reject: blocked -> doing while DEV-961 is not ready/done
+    send({
+      jsonrpc: '2.0',
+      id: 32,
+      method: 'tools/call',
+      params: { name: 'gripm_update_task', arguments: { taskId: 'DEV-962', status: 'doing', actorId: 'antigravity:dev-b' } }
+    });
+    return;
+  }
+
+  if (count >= 32 && dev362Step === 2) {
+    dev362Step = 3;
+    // 33. T2 reject: review -> ready with same actorId (anti-self-certification)
+    send({
+      jsonrpc: '2.0',
+      id: 33,
+      method: 'tools/call',
+      params: { name: 'gripm_update_task', arguments: { taskId: 'DEV-961', status: 'ready', actorId: 'antigravity:dev-a' } }
+    });
+    // 34. T2 pass: review -> ready with distinct QA actorId (auto-syncs BACKLOG.md)
+    send({
+      jsonrpc: '2.0',
+      id: 34,
+      method: 'tools/call',
+      params: { name: 'gripm_update_task', arguments: { taskId: 'DEV-961', status: 'ready', actorId: 'antigravity:qa-b' } }
+    });
+    return;
+  }
+
+  if (count >= 34 && dev362Step === 3) {
+    dev362Step = 4;
+    // 35. T_unblock pass: blocked -> doing now that DEV-961 is ready (clears blocked_reason)
+    send({
+      jsonrpc: '2.0',
+      id: 35,
+      method: 'tools/call',
+      params: { name: 'gripm_update_task', arguments: { taskId: 'DEV-962', status: 'doing', actorId: 'antigravity:dev-b' } }
+    });
+    // 36. manual-override config allows DEV-960 (no ACs) -> doing with audit trail
+    fs.writeFileSync(
+      path.join(tmpRepo, '.gripm', 'config.json'),
+      JSON.stringify({ automation: 'manual-override' }, null, 2),
+      'utf8'
+    );
+    send({
+      jsonrpc: '2.0',
+      id: 36,
+      method: 'tools/call',
+      params: { name: 'gripm_update_task', arguments: { taskId: 'DEV-960', status: 'doing' } }
+    });
+    return;
+  }
+
+  if (count >= 36) {
     finished = true;
     clearTimeout(timeoutHandle);
     setImmediate(runAssertions);
@@ -745,7 +851,72 @@ function runAssertions() {
   if (normalRes?.result?.isError) {
     throw new Error(`DEV-357: Transición en configuración estándar/sin guardrails falló: ${JSON.stringify(normalRes)}`);
   }
-  console.log(`✅ [27/27] DEV-357 Gatekeeper Guardrail: Configuración estándar/sin guardrail permite transición sin bloqueos`);
+  console.log(`✅ [27/36] DEV-357 Gatekeeper Guardrail: Configuración estándar/sin guardrail permite transición sin bloqueos`);
+
+  // DEV-362: Native lifecycle gates assertions (28-36)
+  const r28 = responses.find(r => r.id === 28);
+  if (!r28?.result?.isError || !r28.result.content[0].text.includes('T0 / Gate R1')) {
+    throw new Error(`DEV-362 [28]: Se esperaba rechazo T0 sin ACs: ${JSON.stringify(r28)}`);
+  }
+  console.log(`✅ [28/36] DEV-362 T0 Gate R1: Rechazó draft -> doing sin ACs`);
+
+  const r29 = responses.find(r => r.id === 29);
+  if (r29?.result?.isError) throw new Error(`DEV-362 [29]: T0 válido falló: ${JSON.stringify(r29)}`);
+  const d29 = JSON.parse(r29.result.content[0].text);
+  if (d29.transition !== 'T0' || d29.updatedTask?.claimedBy !== 'antigravity:dev-a') {
+    throw new Error(`DEV-362 [29]: T0 no estampó claimed_by: ${JSON.stringify(d29)}`);
+  }
+  console.log(`✅ [29/36] DEV-362 T0: Aprobó draft -> doing y estampó claimed_by`);
+
+  const r30 = responses.find(r => r.id === 30);
+  if (!r30?.result?.isError || !r30.result.content[0].text.includes('T1') || !r30.result.content[0].text.includes('#1 Implement feature')) {
+    throw new Error(`DEV-362 [30]: Se esperaba rechazo T1 listando AC pendiente: ${JSON.stringify(r30)}`);
+  }
+  console.log(`✅ [30/36] DEV-362 T1: Rechazó doing -> review listando ACs sin tildar`);
+
+  const r31 = responses.find(r => r.id === 31);
+  if (r31?.result?.isError) throw new Error(`DEV-362 [31]: T1 válido falló: ${JSON.stringify(r31)}`);
+  const d31 = JSON.parse(r31.result.content[0].text);
+  if (d31.transition !== 'T1' || d31.updatedTask?.status !== 'review') {
+    throw new Error(`DEV-362 [31]: T1 no transicionó a review: ${JSON.stringify(d31)}`);
+  }
+  console.log(`✅ [31/36] DEV-362 T1: Aprobó doing -> review con 100% ACs completados`);
+
+  const r32 = responses.find(r => r.id === 32);
+  if (!r32?.result?.isError || !r32.result.content[0].text.includes('T_unblock')) {
+    throw new Error(`DEV-362 [32]: Se esperaba rechazo T_unblock por dependencia pendiente: ${JSON.stringify(r32)}`);
+  }
+  console.log(`✅ [32/36] DEV-362 T_unblock: Rechazó desbloqueo con dependencia pendiente`);
+
+  const r33 = responses.find(r => r.id === 33);
+  if (!r33?.result?.isError || !r33.result.content[0].text.includes('Anti-Self-Certification')) {
+    throw new Error(`DEV-362 [33]: Se esperaba rechazo T2 por auto-certificación: ${JSON.stringify(r33)}`);
+  }
+  console.log(`✅ [33/36] DEV-362 T2: Rechazó auto-certificación del mismo actorId`);
+
+  const r34 = responses.find(r => r.id === 34);
+  if (r34?.result?.isError) throw new Error(`DEV-362 [34]: T2 con QA actorId falló: ${JSON.stringify(r34)}`);
+  const d34 = JSON.parse(r34.result.content[0].text);
+  if (d34.transition !== 'T2' || d34.updatedTask?.status !== 'ready' || !d34.backlogSynced) {
+    throw new Error(`DEV-362 [34]: T2 no selló ready o no auto-sincronizó BACKLOG.md: ${JSON.stringify(d34)}`);
+  }
+  console.log(`✅ [34/36] DEV-362 T2: Certificó review -> ready con actorId distinto y auto-sincronizó BACKLOG.md`);
+
+  const r35 = responses.find(r => r.id === 35);
+  if (r35?.result?.isError) throw new Error(`DEV-362 [35]: T_unblock válido falló: ${JSON.stringify(r35)}`);
+  const d35 = JSON.parse(r35.result.content[0].text);
+  if (d35.transition !== 'T_unblock' || d35.updatedTask?.status !== 'doing' || d35.updatedTask?.blockedReason) {
+    throw new Error(`DEV-362 [35]: T_unblock no limpió blocked_reason: ${JSON.stringify(d35)}`);
+  }
+  console.log(`✅ [35/36] DEV-362 T_unblock: Desbloqueó tarea resuelta y limpió blocked_reason`);
+
+  const r36 = responses.find(r => r.id === 36);
+  if (r36?.result?.isError) throw new Error(`DEV-362 [36]: manual-override falló: ${JSON.stringify(r36)}`);
+  const d36 = JSON.parse(r36.result.content[0].text);
+  if (!d36.audit?.bypassedGatekeeper || d36.audit?.reason !== 'manual-override') {
+    throw new Error(`DEV-362 [36]: manual-override no dejó trazabilidad de auditoría: ${JSON.stringify(d36)}`);
+  }
+  console.log(`✅ [36/36] DEV-362 manual-override: Permitió excepción dejando trazabilidad explícita`);
 
     console.log('🎉 MCP Server y catálogo gripm_* completamente validados!');
     process.exit(0);

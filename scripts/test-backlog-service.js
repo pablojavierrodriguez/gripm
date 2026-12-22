@@ -344,7 +344,124 @@ try {
   }
   console.log('✅ Test 10 aprobado: 0 llamadas directas a fs.writeFileSync en archivos objetivos.');
 
-  console.log('\n🎉 ¡TODOS LOS 10 TESTS DE INTEGRACIÓN DE BACKLOGSERVICE PASARON EXITOSAMENTE!\n');
+  // =========================================================================
+  // TEST 11: DEV-362 Compuertas nativas del ciclo de vida (T0, T1, T2, T_unblock, manual-override)
+  // =========================================================================
+  console.log('\n--- Test 11: DEV-362 Compuertas nativas T0, T1, T2, T_unblock y manual-override ---');
+
+  // 11.1 T0: draft -> doing sin ACs debe ser rechazado por Gate R1
+  const noAcTask = BacklogService.createTask(project, {
+    title: 'Tarea sin ACs',
+    status: 'draft',
+    acceptanceCriteria: []
+  });
+  assert.throws(
+    () => BacklogService.updateTask(project, noAcTask.task.code, { status: 'doing' }, { actorId: 'antigravity:dev-1' }),
+    /Transition rejected \(T0 \/ Gate R1\).*no Acceptance Criteria/i,
+    'T0 debe rechazar tareas sin ACs'
+  );
+
+  // 11.2 T0: draft -> doing con dependencia no resuelta debe ser rechazado
+  const depTask = BacklogService.createTask(project, {
+    title: 'Dependencia bloqueante',
+    status: 'draft',
+    acceptanceCriteria: [{ index: 1, text: 'Dep AC', checked: true }]
+  });
+  const gatedTask = BacklogService.createTask(project, {
+    title: 'Tarea con dependencia y ACs',
+    status: 'draft',
+    dependencies: [depTask.task.code],
+    acceptanceCriteria: [
+      { index: 1, text: 'Primer criterio', checked: false },
+      { index: 2, text: 'Segundo criterio', checked: false }
+    ]
+  });
+  assert.throws(
+    () => BacklogService.updateTask(project, gatedTask.task.code, { status: 'doing' }, { actorId: 'antigravity:dev-1' }),
+    /Transition rejected \(T0 \/ Gate R1\).*dependency/i,
+    'T0 debe rechazar dependencias no resueltas'
+  );
+
+  // Resolver dependencia -> ready y probar T0 exitoso con estampa de claimed_by
+  BacklogService.updateTask(project, depTask.task.code, { status: 'ready' });
+  const t0Res = BacklogService.updateTask(project, gatedTask.task.code, { status: 'doing' }, { actorId: 'antigravity:dev-1' });
+  assert.strictEqual(t0Res.ok, true, 'T0 debe aprobar con ACs y dependencia resuelta');
+  assert.strictEqual(t0Res.transition, 'T0');
+  assert.strictEqual(t0Res.updatedTask.status, 'doing');
+  assert.strictEqual(t0Res.updatedTask.claimedBy, 'antigravity:dev-1', 'T0 debe estampar claimed_by');
+
+  // 11.3 T1: doing -> review con ACs sin tildar debe fallar listando los pendientes
+  assert.throws(
+    () => BacklogService.updateTask(project, gatedTask.task.code, { status: 'review' }),
+    /Transition rejected \(T1\)[\s\S]*#1 Primer criterio[\s\S]*#2 Segundo criterio/i,
+    'T1 debe rechazar y listar ACs pendientes exactos'
+  );
+
+  // Tildar ACs y pasar a review -> debe aprobar
+  const t1Res = BacklogService.updateTask(project, gatedTask.task.code, { status: 'review', checkAllAcs: true });
+  assert.strictEqual(t1Res.ok, true, 'T1 debe aprobar con 100% ACs tildados');
+  assert.strictEqual(t1Res.transition, 'T1');
+  assert.strictEqual(t1Res.updatedTask.status, 'review');
+
+  // 11.4 T2: review -> ready anti-self-certification
+  assert.throws(
+    () => BacklogService.updateTask(project, gatedTask.task.code, { status: 'ready' }, { actorId: 'antigravity:dev-1' }),
+    /Transition rejected \(T2 \/ Anti-Self-Certification\)/i,
+    'T2 debe rechazar auto-certificacion del mismo actorId'
+  );
+  assert.throws(
+    () => BacklogService.updateTask(project, gatedTask.task.code, { status: 'ready' }),
+    /Transition rejected \(T2 \/ Anti-Self-Certification\)/i,
+    'T2 debe exigir actorId distinto cuando existe claimed_by'
+  );
+
+  // T2 exitoso con actorId distinto -> sella ready y auto-sincroniza BACKLOG.md
+  const t2Res = BacklogService.updateTask(project, gatedTask.task.code, { status: 'ready' }, { actorId: 'antigravity:qa-2' });
+  assert.strictEqual(t2Res.ok, true, 'T2 debe aprobar con actorId QA distinto');
+  assert.strictEqual(t2Res.transition, 'T2');
+  assert.strictEqual(t2Res.updatedTask.status, 'ready');
+  assert.strictEqual(t2Res.backlogSynced, true, 'T2 debe auto-sincronizar BACKLOG.md');
+  assert.ok(fs.existsSync(path.join(tmpDir, 'BACKLOG.md')), 'BACKLOG.md debe existir tras auto-sync');
+  assert.ok(fs.readFileSync(path.join(tmpDir, 'BACKLOG.md'), 'utf8').includes(gatedTask.task.code), 'BACKLOG.md debe contener la tarea certificada');
+
+  // 11.5 T_unblock: blocked -> draft|doing valida dependencias y limpia blocked_reason
+  const unresolvedDep = BacklogService.createTask(project, {
+    title: 'Dep pendiente para unblock',
+    status: 'doing',
+    acceptanceCriteria: [{ index: 1, text: 'Pendiente', checked: false }]
+  });
+  const blockedTask = BacklogService.createTask(project, {
+    title: 'Tarea bloqueada',
+    status: 'blocked',
+    blockedReason: 'Esperando dependencia',
+    dependencies: [unresolvedDep.task.code],
+    acceptanceCriteria: [{ index: 1, text: 'AC desbloqueable', checked: false }]
+  });
+  assert.throws(
+    () => BacklogService.updateTask(project, blockedTask.task.code, { status: 'doing' }),
+    /Transition rejected \(T_unblock\).*dependency/i,
+    'T_unblock debe rechazar si dependencia sigue sin resolver'
+  );
+
+  BacklogService.updateTask(project, unresolvedDep.task.code, { status: 'ready', checkAllAcs: true });
+  const unblockRes = BacklogService.updateTask(project, blockedTask.task.code, { status: 'doing' }, { actorId: 'antigravity:dev-3' });
+  assert.strictEqual(unblockRes.ok, true, 'T_unblock debe aprobar una vez resuelta la dependencia');
+  assert.strictEqual(unblockRes.transition, 'T_unblock');
+  assert.strictEqual(unblockRes.updatedTask.status, 'doing');
+  assert.strictEqual(unblockRes.updatedTask.blockedReason, undefined, 'T_unblock debe limpiar blocked_reason');
+
+  // 11.6 automation: "manual-override" en .gripm/config.json permite excepcion con trazabilidad
+  fs.mkdirSync(path.join(tmpDir, '.gripm'), { recursive: true });
+  fs.writeFileSync(path.join(tmpDir, '.gripm', 'config.json'), JSON.stringify({ automation: 'manual-override' }, null, 2), 'utf8');
+  const overrideRes = BacklogService.updateTask(project, noAcTask.task.code, { status: 'doing' });
+  assert.strictEqual(overrideRes.ok, true, 'manual-override debe permitir transicion');
+  assert.strictEqual(overrideRes.audit?.bypassedGatekeeper, true);
+  assert.strictEqual(overrideRes.audit?.reason, 'manual-override');
+  assert.ok(overrideRes.warning && overrideRes.warning.includes('manual-override'), 'Debe emitir trazabilidad explicita de manual-override');
+  fs.rmSync(path.join(tmpDir, '.gripm'), { recursive: true, force: true });
+  console.log('✅ Test 11 aprobado: DEV-362 compuertas T0, T1, T2, T_unblock y manual-override verificadas.');
+
+  console.log('\n🎉 ¡TODOS LOS 11 TESTS DE INTEGRACIÓN DE BACKLOGSERVICE PASARON EXITOSAMENTE!\n');
 } finally {
   cleanup();
 }

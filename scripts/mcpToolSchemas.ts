@@ -166,14 +166,14 @@ export const CANONICAL_TOOLS: McpToolDefinition[] = [
         projectId: { type: 'string', description: 'Project ID.' },
         status: { 
           type: 'string', 
-          enum: ['draft', 'doing', 'review', 'ready', 'done', 'dismissed', 'cancelled', 'ideas'],
+          enum: ['draft', 'doing', 'blocked', 'review', 'ready', 'done', 'dismissed', 'cancelled', 'ideas'],
           description: 'Task status (canonical top-level field).'
         },
         updates: {
           type: 'object',
           description: 'Optional update object (supports status, title, description, priority, etc.).',
           properties: {
-            status: { type: 'string', enum: ['draft', 'doing', 'review', 'ready', 'done', 'dismissed', 'cancelled', 'ideas'] },
+            status: { type: 'string', enum: ['draft', 'doing', 'blocked', 'review', 'ready', 'done', 'dismissed', 'cancelled', 'ideas'] },
             title: { type: 'string' },
             description: { type: 'string' },
             priority: { type: 'string', enum: ['urgent', 'high', 'medium', 'low'] },
@@ -193,6 +193,7 @@ export const CANONICAL_TOOLS: McpToolDefinition[] = [
         toggleAcIndex: { type: 'number', description: 'AC index (1-indexed) to toggle checked/unchecked.' },
         checkAllAcs: { type: 'boolean', description: 'If true, checks all ACs. If false, unchecks all ACs.' },
         verifyCommand: { type: 'string', description: 'Verification command to execute before certifying transition to ready/done.' },
+        actorId: { type: 'string', description: 'Namespaced actor identity (e.g. "antigravity:dev-1", "qa:auditor-2") used to stamp claimed_by on T0 and enforce anti-self-certification on T2.' },
         force: { type: 'boolean', description: 'Force transition bypassing Gatekeeper checks (requires explicit authorization).' },
         milestone: { type: 'string' }
       },

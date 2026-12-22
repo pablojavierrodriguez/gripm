@@ -131,7 +131,8 @@ export function submitTaskReview(
     },
     {
       expectedMtime,
-      force
+      force,
+      actorId: reviewer || 'human:reviewer'
     }
   );
 

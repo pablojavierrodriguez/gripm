@@ -17,16 +17,23 @@ import {
   parseIgnoreFile,
   parseIgnoreLines
 } from '@gripm/playbook/check-loc';
+import {
+  isManualOverrideAutomation,
+  getConfiguredVerifyCommand
+} from './lifecycleGates.ts';
 
 export interface TaskMutationOptions {
   force?: boolean;
   verifyCommand?: string;
   expectedMtime?: number;
   repoPath?: string;
+  actorId?: string;
+  allTasks?: any[];
 }
 
 export interface GatekeeperAudit {
   bypassedGatekeeper: boolean;
+  reason?: 'force' | 'manual-override';
   timestamp: string;
 }
 
@@ -297,7 +304,8 @@ export function validateGatekeeperTransition(
 
       if (violations.length > 0) {
         result.locViolations = violations;
-        if (!options?.force) {
+        const manualOverride = isManualOverrideAutomation(execCwd);
+        if (!options?.force && !manualOverride) {
           const taskId = task.code || task.id || 'unknown';
           const violationsList = violations
             .map(v => ` - ${v.file} (${v.lines} lines > ${auditMaxLines} ceiling)`)
@@ -312,7 +320,8 @@ export function validateGatekeeperTransition(
     }
   }
 
-  if (!options?.force && isTransitionToTerminal) {
+  const manualOverride = isManualOverrideAutomation(repoPath);
+  if (!options?.force && !manualOverride && isTransitionToTerminal) {
     const acs = task.acceptanceCriteriaList || task.acceptanceCriteria || [];
     const unchecked = acs.filter((ac: any) => !ac.checked);
     if (unchecked.length > 0) {
@@ -325,7 +334,7 @@ export function validateGatekeeperTransition(
       );
     }
 
-    const verifyCmd = options?.verifyCommand;
+    const verifyCmd = options?.verifyCommand || (normTarget === 'ready' ? getConfiguredVerifyCommand(repoPath) : undefined);
     if (verifyCmd && typeof verifyCmd === 'string') {
       const execCwd = repoPath || process.cwd();
       const validation = validateVerifyCommand(verifyCmd, execCwd);

@@ -1,9 +1,10 @@
 ---
 id: DEV-362
 title: "Automatizacion nativa de compuertas del ciclo de vida en el servidor MCP (start, submit, certify, unblock)"
-status: draft
+status: ready
+claimed_by: "antigravity:0edb4890-3232-4bd3-ab9e-1c64c2bddd5e"
 created_date: '2026-11-02'
-updated_date: '2026-11-02'
+updated_date: '2026-12-22'
 labels:
   - "mcp"
   - "automation"
@@ -39,12 +40,12 @@ El proceso debe ser **nativamente automatizado a través de MCP**, ejecutando la
 ## Acceptance Criteria
 
 <!-- AC:BEGIN -->
-- [ ] #1 Transicionar una tarea vía MCP (`gripm_update_task`) de `draft` a `doing` valida automáticamente Gate R1 (existencia de ACs y dependencias resueltas) y registra `claimed_by` sin requerir comandos de terminal externos.
-- [ ] #2 Transicionar de `doing` a `review` vía MCP bloquea la operación si existen ACs sin tildar (`- [ ]`) o dependencias no resueltas, devolviendo el listado exacto de criterios pendientes.
-- [ ] #3 Transicionar de `review` a `ready` vía MCP valida *anti-self-certification* (`actorId` distinto de `claimed_by`), anti-slop en el diff y ejecuta la verificación configurada antes de sellar `status: ready` y auto-sincronizar `BACKLOG.md`.
-- [ ] #4 Si el proyecto tiene configurado `"automation": "manual-override"` en `.gripm/config.json` o el PO envía `force: true`, el Gatekeeper permite la excepción dejando trazabilidad explícita en la respuesta.
-- [ ] #5 `scripts/verify-mcp-binary.js` y `scripts/test-backlog-service.js` validan las 4 transiciones automatizadas (T0, T1, T2, T_unblock) y sus casos de rechazo por invariantes.
-- [ ] #6 La Pirámide de Verificación completa y el rebuild de binarios (`npm run build:bin`) pasan con código 0.
+- [x] #1 Transicionar una tarea vía MCP (`gripm_update_task`) de `draft` a `doing` valida automáticamente Gate R1 (existencia de ACs y dependencias resueltas) y registra `claimed_by` sin requerir comandos de terminal externos.
+- [x] #2 Transicionar de `doing` a `review` vía MCP bloquea la operación si existen ACs sin tildar (`- [ ]`) o dependencias no resueltas, devolviendo el listado exacto de criterios pendientes.
+- [x] #3 Transicionar de `review` a `ready` vía MCP valida *anti-self-certification* (`actorId` distinto de `claimed_by`), anti-slop en el diff y ejecuta la verificación configurada antes de sellar `status: ready` y auto-sincronizar `BACKLOG.md`.
+- [x] #4 Si el proyecto tiene configurado `"automation": "manual-override"` en `.gripm/config.json` o el PO envía `force: true`, el Gatekeeper permite la excepción dejando trazabilidad explícita en la respuesta.
+- [x] #5 `scripts/verify-mcp-binary.js` y `scripts/test-backlog-service.js` validan las 4 transiciones automatizadas (T0, T1, T2, T_unblock) y sus casos de rechazo por invariantes.
+- [x] #6 La Pirámide de Verificación completa y el rebuild de binarios (`npm run build:bin`) pasan con código 0.
 <!-- AC:END -->
 
 ## Implementation Plan

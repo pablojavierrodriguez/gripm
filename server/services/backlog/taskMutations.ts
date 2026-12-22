@@ -29,6 +29,11 @@ import {
   type GatekeeperAudit
 } from './gatekeeperSecurity.ts';
 import {
+  validateLifecycleTransition,
+  type LifecycleGateResult
+} from './lifecycleGates.ts';
+import { exportBacklogMd } from './backlogSyncEngine.ts';
+import {
   getProjectTasksDir,
   getProjectTaskAllocationLockPath,
   resolveJsonBacklogPath,
@@ -175,8 +180,9 @@ export function updateTask(
   project: ProjectMeta,
   taskId: string,
   updates: any,
-  options?: TaskMutationOptions
-): { ok: boolean; updatedTask: any; filePath?: string; warning?: string; audit?: GatekeeperAudit } {
+  options?: TaskMutationOptions,
+  listTasksFn?: (project: ProjectMeta, options?: any) => any[]
+): { ok: boolean; updatedTask: any; filePath?: string; warning?: string; audit?: GatekeeperAudit; backlogSynced?: boolean; transition?: string } {
   if (!taskId || typeof taskId !== 'string' || !taskId.trim()) {
     throw new Error(`[Validation] Parameter 'taskId' is required and must be a non-empty string.`);
   }
@@ -184,6 +190,11 @@ export function updateTask(
   const today = new Date().toISOString().split('T')[0];
   const now = new Date().toISOString();
   const norm = normalizeTaskUpdates(project, updates);
+  const resolvedActorId = options?.actorId || updates?.actorId || updates?.actor_id;
+  const effectiveOptions: TaskMutationOptions = {
+    ...(options || {}),
+    ...(resolvedActorId ? { actorId: String(resolvedActorId).trim() } : {})
+  };
 
   if (isBacklogMdProject(project) && project.repoPath) {
     const fileInfo = findTaskFile(project, taskId);
@@ -192,6 +203,8 @@ export function updateTask(
     }
 
     const { filePath, filename, task: current } = fileInfo;
+    const previousStatus = normalizeStatus(current.status);
+    const previousClaimedBy = current.claimedBy || current.rawExtraFrontmatter?.claimed_by;
     const fileStat = fs.existsSync(filePath) ? fs.statSync(filePath) : undefined;
     const currentMtime = fileStat ? Math.round(fileStat.mtimeMs) : Date.now();
 
@@ -291,9 +304,34 @@ export function updateTask(
       );
     }
 
-    // Gatekeeper validation (DEV-224 / DEV-244 / SEC-01)
+    // Lifecycle & Gatekeeper validation (DEV-224 / DEV-244 / DEV-362 / SEC-01)
     const targetStatus = norm.status || current.status;
-    const gateResult = validateGatekeeperTransition(current, targetStatus, options, project.repoPath);
+    const hasDeps = (Array.isArray(current.dependencies) && current.dependencies.length > 0) ||
+      (Array.isArray(current.blockedBy) && current.blockedBy.length > 0);
+    const allTasks = effectiveOptions.allTasks || (hasDeps && listTasksFn ? listTasksFn(project, { includeDeleted: false }) : []);
+    const lifecycleResult: LifecycleGateResult = validateLifecycleTransition({
+      task: current,
+      previousStatus,
+      targetStatus,
+      previousClaimedBy,
+      allTasks,
+      options: effectiveOptions,
+      repoPath: project.repoPath
+    });
+    const gateResult = validateGatekeeperTransition(current, targetStatus, effectiveOptions, project.repoPath);
+
+    if (lifecycleResult.stampedClaimedBy) {
+      current.claimedBy = lifecycleResult.stampedClaimedBy;
+      if (!current.rawExtraFrontmatter) current.rawExtraFrontmatter = {};
+      current.rawExtraFrontmatter.claimed_by = lifecycleResult.stampedClaimedBy;
+    }
+    if (lifecycleResult.clearedBlockedReason) {
+      current.blockedReason = undefined;
+      if (current.rawExtraFrontmatter) {
+        delete current.rawExtraFrontmatter.blocked_reason;
+        delete current.rawExtraFrontmatter.blockedReason;
+      }
+    }
 
     // SEC-01: Eradicate persistence of verifyCommand in Markdown frontmatter
     if (current.rawExtraFrontmatter) {
@@ -306,21 +344,40 @@ export function updateTask(
     atomicWriteFileSync(filePath, serialized, 'utf8');
     invalidateTaskCache(filePath);
 
+    let backlogSynced = false;
+    if (lifecycleResult.shouldAutoSyncBacklog && listTasksFn) {
+      try {
+        const freshTasks = listTasksFn(project, { includeDeleted: false });
+        exportBacklogMd(project, freshTasks, { save: true });
+        backlogSynced = true;
+      } catch {}
+    }
+
     const freshStat = fs.existsSync(filePath) ? fs.statSync(filePath) : undefined;
     const canonical = mapMarkdownTaskToCanonical(current, project, filename, freshStat);
     const resp: any = { ok: true, updatedTask: canonical, filePath };
+    if (lifecycleResult.transition) {
+      resp.transition = lifecycleResult.transition;
+    }
+    if (backlogSynced) {
+      resp.backlogSynced = true;
+    }
 
     if (norm.usedUpdatesObject) {
       resp.warning = "Notice: Applied 'status' received inside 'updates' object. For maximum compatibility with AGENTS.md, passing 'status' as a top-level field is recommended.";
     }
-    if (options?.force) {
-      let forceWarning = `[MCP Gatekeeper Audit] Used 'force: true' to force update task '${current.id}', bypassing Gatekeeper validations.`;
+    if (effectiveOptions?.force || lifecycleResult.bypassed) {
+      const reason = effectiveOptions?.force ? 'force' : (lifecycleResult.bypassReason || 'manual-override');
+      let forceWarning = reason === 'manual-override'
+        ? `[MCP Gatekeeper Audit] Project automation is set to 'manual-override' in .gripm/config.json; bypassed Gatekeeper validations for task '${current.id}'.`
+        : `[MCP Gatekeeper Audit] Used 'force: true' to force update task '${current.id}', bypassing Gatekeeper validations.`;
       if (gateResult && typeof gateResult === 'object' && gateResult.locViolations && gateResult.locViolations.length > 0) {
         forceWarning += ` Bypassed LOC ceiling guardrail: ${gateResult.locViolations.map((v: any) => `${v.file} (${v.lines} lines)`).join(', ')}.`;
       }
       resp.warning = resp.warning ? `${resp.warning} ${forceWarning}` : forceWarning;
       resp.audit = {
         bypassedGatekeeper: true,
+        reason,
         timestamp: now
       };
     }
@@ -361,6 +418,8 @@ export function updateTask(
     }
   }
 
+  const previousStatus = normalizeStatus(current.status);
+  const previousClaimedBy = current.claimedBy || current.claimed_by;
   const wasDone = current.status === 'done';
   if (norm.status) current.status = norm.status;
   const isNowDone = current.status === 'done';
@@ -441,9 +500,25 @@ export function updateTask(
     );
   }
 
-  // Gatekeeper validation
+  // Lifecycle & Gatekeeper validation
   const targetStatus = norm.status || current.status;
-  const gateResult = validateGatekeeperTransition(current, targetStatus, options, project.repoPath);
+  const lifecycleResult = validateLifecycleTransition({
+    task: current,
+    previousStatus,
+    targetStatus,
+    previousClaimedBy,
+    allTasks: effectiveOptions.allTasks || data.items || [],
+    options: effectiveOptions,
+    repoPath: project.repoPath
+  });
+  const gateResult = validateGatekeeperTransition(current, targetStatus, effectiveOptions, project.repoPath);
+
+  if (lifecycleResult.stampedClaimedBy) {
+    current.claimedBy = lifecycleResult.stampedClaimedBy;
+  }
+  if (lifecycleResult.clearedBlockedReason) {
+    current.blockedReason = undefined;
+  }
 
   // SEC-01: Eradicate persistence of verifyCommand
   delete current.verifyCommand;
@@ -456,17 +531,24 @@ export function updateTask(
   current.mtime = freshJsonStat ? Math.round(freshJsonStat.mtimeMs) : Date.now();
 
   const resp: any = { ok: true, updatedTask: current, filePath: jsonPath };
+  if (lifecycleResult.transition) {
+    resp.transition = lifecycleResult.transition;
+  }
   if (norm.usedUpdatesObject) {
     resp.warning = "Notice: Applied 'status' received inside 'updates' object. For maximum compatibility with AGENTS.md, passing 'status' as a top-level field is recommended.";
   }
-  if (options?.force) {
-    let forceWarning = `[MCP Gatekeeper Audit] Used 'force: true' to force update task '${current.id || current.code}', bypassing Gatekeeper validations.`;
+  if (effectiveOptions?.force || lifecycleResult.bypassed) {
+    const reason = effectiveOptions?.force ? 'force' : (lifecycleResult.bypassReason || 'manual-override');
+    let forceWarning = reason === 'manual-override'
+      ? `[MCP Gatekeeper Audit] Project automation is set to 'manual-override' in .gripm/config.json; bypassed Gatekeeper validations for task '${current.id || current.code}'.`
+      : `[MCP Gatekeeper Audit] Used 'force: true' to force update task '${current.id || current.code}', bypassing Gatekeeper validations.`;
     if (gateResult && typeof gateResult === 'object' && gateResult.locViolations && gateResult.locViolations.length > 0) {
       forceWarning += ` Bypassed LOC ceiling guardrail: ${gateResult.locViolations.map((v: any) => `${v.file} (${v.lines} lines)`).join(', ')}.`;
     }
     resp.warning = resp.warning ? `${resp.warning} ${forceWarning}` : forceWarning;
     resp.audit = {
       bypassedGatekeeper: true,
+      reason,
       timestamp: now
     };
   }

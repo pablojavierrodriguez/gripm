@@ -40,7 +40,7 @@ export {
   invalidateTaskCache
 } from './taskCache.ts';
 
-// Re-export gatekeeper security
+// Re-export gatekeeper security & lifecycle gates
 export {
   validateVerifyCommand,
   getModifiedFiles,
@@ -50,6 +50,14 @@ export {
   type VerifyCommandValidation,
   type GatekeeperTransitionResult
 } from './backlog/gatekeeperSecurity.ts';
+
+export {
+  validateLifecycleTransition,
+  isManualOverrideAutomation,
+  findUnresolvedDependencies,
+  type LifecycleGateResult,
+  type LifecycleTransitionCode
+} from './backlog/lifecycleGates.ts';
 
 // Re-export cycles & path helpers
 export {
@@ -377,9 +385,14 @@ export class BacklogService {
     createTask(project, data, BacklogService.listTasks, BacklogService.computeNextTaskId);
 
   /**
-   * Updates an existing task by ID with Gatekeeper validation.
+   * Updates an existing task by ID with Lifecycle & Gatekeeper validation.
    */
-  static updateTask = updateTask;
+  static updateTask = (
+    project: ProjectMeta,
+    taskId: string,
+    updates: any,
+    options?: any
+  ) => updateTask(project, taskId, updates, options, BacklogService.listTasks);
 
   /**
    * Bulk updates tasks with Gatekeeper validation applied to ALL matching tasks (AC 3).

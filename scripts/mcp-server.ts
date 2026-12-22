@@ -382,7 +382,8 @@ async function handleToolCall(rawName: string, args: any): Promise<any> {
       try {
         const res = BacklogService.updateTask(project as any, args.taskId, args, {
           force: args.force,
-          verifyCommand: args.verifyCommand
+          verifyCommand: args.verifyCommand,
+          actorId: args.actorId || args.actor_id
         });
         if (res.ok) return res;
       } catch (err: any) {
