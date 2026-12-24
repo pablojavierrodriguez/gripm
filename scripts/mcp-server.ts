@@ -470,7 +470,7 @@ async function handleToolCall(rawName: string, args: any): Promise<any> {
               if (!trimmed.startsWith('##')) continue;
               const firstLineEnd = trimmed.indexOf('\n');
               const headerLine = firstLineEnd > 0 ? trimmed.substring(0, firstLineEnd) : trimmed;
-              const vMatch = headerLine.match(/^##\s*\[?([vV]?\d+(?:\.\d+)*(?:-[a-zA-Z0-9.]+)?(?:[^\s\] - - -]+)?)\]?/);
+              const vMatch = headerLine.match(/^##\s*\[?([vV]?\d+(?:\.\d+)*(?:-[a-zA-Z0-9.]+)?(?:[^\s\]\u2014\u2013-]+)?)\]?/);
               if (!vMatch) continue;
 
               const rawVersion = vMatch[1].trim();

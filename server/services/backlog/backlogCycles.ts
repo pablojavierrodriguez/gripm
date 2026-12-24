@@ -122,7 +122,7 @@ export function parseReleaseNotesMd(repoPath: string, projectPrefix?: string, kn
     const headerLine = firstLineEnd > 0 ? trimmed.substring(0, firstLineEnd) : trimmed;
     const bodyContent = firstLineEnd > 0 ? trimmed.substring(firstLineEnd + 1) : '';
 
-    const vMatch = headerLine.match(/^##\s*\[?([vV]?\d+(?:\.\d+)*(?:-[a-zA-Z0-9.]+)?(?:[^\s\] - - -]+)?)\]?/);
+    const vMatch = headerLine.match(/^##\s*\[?([vV]?\d+(?:\.\d+)*(?:-[a-zA-Z0-9.]+)?(?:[^\s\]\u2014\u2013-]+)?)\]?/);
     if (!vMatch) continue;
 
     const rawVersion = vMatch[1].trim();

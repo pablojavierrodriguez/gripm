@@ -1744,7 +1744,14 @@ function unquoteYamlScalar(raw) {
     try {
       return JSON.parse(trimmed);
     } catch {
-      return trimmed.slice(1, -1).replace(/\\"/g, '"').replace(/\\\\/g, "\\").replace(/\\n/g, "\n").replace(/\\r/g, "\r").replace(/\\t/g, "	");
+      const escapeMap = {
+        '"': '"',
+        "\\": "\\",
+        n: "\n",
+        r: "\r",
+        t: "	"
+      };
+      return trimmed.slice(1, -1).replace(/\\(["\\nrt])/g, (_, ch) => escapeMap[ch] ?? ch);
     }
   }
   if (trimmed.length >= 2 && trimmed.startsWith("'") && trimmed.endsWith("'")) {
@@ -3606,7 +3613,7 @@ function parseReleaseNotesMd(repoPath, projectPrefix, knownItems = []) {
     const firstLineEnd = trimmed.indexOf("\n");
     const headerLine = firstLineEnd > 0 ? trimmed.substring(0, firstLineEnd) : trimmed;
     const bodyContent = firstLineEnd > 0 ? trimmed.substring(firstLineEnd + 1) : "";
-    const vMatch = headerLine.match(/^##\s*\[?([vV]?\d+(?:\.\d+)*(?:-[a-zA-Z0-9.]+)?(?:[^\s\] - - -]+)?)\]?/);
+    const vMatch = headerLine.match(/^##\s*\[?([vV]?\d+(?:\.\d+)*(?:-[a-zA-Z0-9.]+)?(?:[^\s\]\u2014\u2013-]+)?)\]?/);
     if (!vMatch) continue;
     const rawVersion = vMatch[1].trim();
     const version = rawVersion.replace(/^v(?=\d)/i, "");
@@ -8313,7 +8320,7 @@ function buildPrEvidenceMarkdown(task, evidence) {
     const run = evidence.gates?.[gateName];
     const gateStatus = formatGateStatusLabel(run?.status);
     const exitCode = run && run.exitCode !== null && run.exitCode !== void 0 ? String(run.exitCode) : "-";
-    const summary = (run?.summary || "Not executed yet").replace(/\|/g, "\\|").replace(/\r?\n/g, " ");
+    const summary = (run?.summary || "Not executed yet").replace(/\\/g, "\\\\").replace(/\|/g, "\\|").replace(/\r?\n/g, " ");
     lines.push(`| \`${gateName}\` | **${gateStatus}** | ${exitCode} | ${summary} |`);
   }
   lines.push("");

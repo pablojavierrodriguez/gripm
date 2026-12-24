@@ -445,13 +445,16 @@ export function unquoteYamlScalar(raw: string | undefined | null): string {
     try {
       return JSON.parse(trimmed);
     } catch {
+      const escapeMap: Record<string, string> = {
+        '"': '"',
+        '\\': '\\',
+        n: '\n',
+        r: '\r',
+        t: '\t',
+      };
       return trimmed
         .slice(1, -1)
-        .replace(/\\"/g, '"')
-        .replace(/\\\\/g, '\\')
-        .replace(/\\n/g, '\n')
-        .replace(/\\r/g, '\r')
-        .replace(/\\t/g, '\t');
+        .replace(/\\(["\\nrt])/g, (_, ch: string) => escapeMap[ch] ?? ch);
     }
   }
   if (trimmed.length >= 2 && trimmed.startsWith("'") && trimmed.endsWith("'")) {

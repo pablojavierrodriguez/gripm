@@ -220,7 +220,10 @@ export function buildPrEvidenceMarkdown(task: any, evidence: TaskEvidencePayload
     const run = evidence.gates?.[gateName];
     const gateStatus = formatGateStatusLabel(run?.status);
     const exitCode = run && run.exitCode !== null && run.exitCode !== undefined ? String(run.exitCode) : '-';
-    const summary = (run?.summary || 'Not executed yet').replace(/\|/g, '\\|').replace(/\r?\n/g, ' ');
+    const summary = (run?.summary || 'Not executed yet')
+      .replace(/\\/g, '\\\\')
+      .replace(/\|/g, '\\|')
+      .replace(/\r?\n/g, ' ');
     lines.push(`| \`${gateName}\` | **${gateStatus}** | ${exitCode} | ${summary} |`);
   }
   lines.push('');

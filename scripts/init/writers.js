@@ -264,12 +264,14 @@ export function importTodosAsTasks(targetRepo, todos = [], options = {}) {
   }
 
   const codePrefix = (options.codePrefix || 'DEV').toUpperCase();
+  const prefixWithDash = `${codePrefix.toLowerCase()}-`;
   let maxNum = 0;
 
   try {
     const existingFiles = fs.readdirSync(tasksDir).filter(f => f.endsWith('.md'));
     for (const f of existingFiles) {
-      const match = f.match(new RegExp(`^${codePrefix}-(\\d+)`, 'i'));
+      if (!f.toLowerCase().startsWith(prefixWithDash)) continue;
+      const match = f.slice(prefixWithDash.length).match(/^(\d+)/);
       if (match) {
         const num = parseInt(match[1], 10);
         if (num > maxNum) maxNum = num;
