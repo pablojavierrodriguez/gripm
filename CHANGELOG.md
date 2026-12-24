@@ -11,6 +11,8 @@ entrada, modificar `releases.json` y ejecutar `npm run changelog`.
 
 ## [Unreleased]
 
+En preparación: `1.14.0`.
+
 ---
 
 ## [1.13.1] - 2026-12-20 - Build-Time UI Version Parity, Unified English CLI, and Product Vision
