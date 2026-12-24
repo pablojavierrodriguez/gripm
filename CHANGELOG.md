@@ -11,7 +11,21 @@ entrada, modificar `releases.json` y ejecutar `npm run changelog`.
 
 ## [Unreleased]
 
-En preparación: `1.14.0`.
+---
+
+## [1.14.0] - 2026-12-24 - Native MCP Lifecycle Gates, Progressive Onboarding, and Multi-Harness Setup
+
+### Highlights
+*Version 1.14.0 brings native lifecycle governance directly to AI agents over MCP, cuts first-time setup to a single step across major coding harnesses, and hardens security and CI speed.*
+
+### Added
+- **Native MCP Lifecycle Gates:** Exposed `gripm_start_task`, `gripm_submit_review`, `gripm_certify_ready`, and `gripm_unblock_task` in `gripm-mcp` backed by `BacklogService` state-machine validation, enforcing atomic task claims, acceptance criteria completion, and clean-context QA handoffs.
+- **Progressive Zero-Ceremony Onboarding:** Added tiered adoption modes in `gripm --init` (`minimal` / Zero-Ceremony, `balanced`, and `full`) with selective `@gripm/playbook` v3.1.1 synchronization so teams can start lightweight and scale governance on demand.
+- **Multi-Harness MCP Auto-Configuration:** Added `gripm mcp --setup` and integrated multi-harness wiring into `gripm --init` to non-destructively generate or merge `gripm-mcp` entries for Claude Code (`.mcp.json`), Cursor (`.cursor/mcp.json`), Windsurf, VS Code Copilot (`.vscode/mcp.json`), and OpenCode while preserving existing servers.
+
+### Security & Infrastructure
+- **Static Security Hardening:** Resolved CodeQL regular expression injection, double-unescaping, and Markdown escaping alerts across init writers, YAML scalar parsing, and the GitHub bridge.
+- **Streamlined CI Pipeline:** Eliminated duplicate `push` + `pull_request` runs and redundant matrix checks, cutting CI feedback loops to ~2 minutes while preserving full Ubuntu, Windows, Playwright, and CodeQL verification.
 
 ---
 

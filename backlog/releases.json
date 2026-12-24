@@ -5,7 +5,7 @@
     "version": "1.14.0",
     "date": "2026-12-24",
     "targetDate": "2026-12-24",
-    "status": "unreleased",
+    "status": "released",
     "title": "v1.14.0 - Native MCP Lifecycle Gates, Progressive Onboarding, and Multi-Harness Setup",
     "summary": "Minor release 1.14.0 of Gripm Board: native lifecycle state-machine gates exposed directly in gripm-mcp (start, submit, certify, unblock) with atomic claim enforcement, progressive Zero-Ceremony onboarding tiers in gripm --init aligned with @gripm/playbook v3.1.1, non-destructive multi-harness MCP auto-configuration for Claude Code, Cursor, Windsurf, VS Code Copilot, and OpenCode, CodeQL regex/escaping hardening, and streamlined CI execution.",
     "scopeNotes": "Minor release 1.14.0: native MCP lifecycle gates, progressive init tiers, multi-harness MCP auto-setup, CodeQL security hardening, and streamlined CI workflow.",

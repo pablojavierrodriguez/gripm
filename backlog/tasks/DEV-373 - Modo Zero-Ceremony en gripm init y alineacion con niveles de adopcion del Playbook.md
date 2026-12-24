@@ -1,10 +1,11 @@
 ---
 id: DEV-373
 title: "Modo Zero-Ceremony en gripm init y alineacion con niveles de adopcion del Playbook"
-status: ready
+status: done
+releasedAt: "v1.14.0"
 claimed_by: "antigravity:0edb4890-3232-4bd3-ab9e-1c64c2bddd5e"
 created_date: '2026-11-14'
-updated_date: '2026-12-22'
+updated_date: '2026-12-24'
 labels:
   - "cli"
   - "onboarding"
@@ -13,7 +14,7 @@ labels:
 dependencies: []
 priority: high
 type: enhancement
-milestone: "1.13.0"
+milestone: "1.14.0"
 ---
 
 ## Description
