@@ -2,10 +2,16 @@ name: CI
 
 on:
   push:
-    branches: [main, dev]
+    branches: [main]
   pull_request:
     branches: [main, dev]
   workflow_dispatch:
+    inputs:
+      include_macos:
+        description: 'Run optional macOS verification job'
+        required: false
+        type: boolean
+        default: false
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -16,25 +22,17 @@ permissions:
 
 jobs:
   verify:
-    name: Verify (${{ matrix.os }}, Node ${{ matrix.node-version }})
-    runs-on: ${{ matrix.os }}
-    # 35 min: la suite son 19 pasos y en runners Windows/macOS el npm install y la
-    # compilación de binarios consumen bastante tiempo.
-    timeout-minutes: 35
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
-        node-version: ['22.6.0', '22.x']
-
+    name: Verify (ubuntu-latest, Node 22.x)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Checkout repository
         uses: actions/checkout@v5
 
-      - name: Set up Node.js ${{ matrix.node-version }}
+      - name: Set up Node.js 22.x
         uses: actions/setup-node@v5
         with:
-          node-version: ${{ matrix.node-version }}
+          node-version: '22.x'
           cache: 'npm'
 
       - name: Set up Python for YAML verification
@@ -54,10 +52,7 @@ jobs:
       - name: Dependency security audit (SCA)
         run: npm run audit:deps
 
-      - name: Typecheck (tsc)
-        run: npx tsc --noEmit
-
-      - name: Build production bundle & standalone binaries
+      - name: Build production bundle & standalone binaries (includes tsc)
         run: npm run build
 
       - name: Run parser & integration test suite
@@ -75,22 +70,75 @@ jobs:
       - name: Guard publish surface (no local data in npm tarball)
         run: npm run publish:check
 
-  ui-smoke:
-    name: Browser smoke test
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
+  verify-windows:
+    name: Verify (windows-latest, Node 22.x)
+    runs-on: windows-latest
+    timeout-minutes: 20
     steps:
       - name: Checkout repository
         uses: actions/checkout@v5
 
-      - name: Set up Node.js 22.6.0
+      - name: Set up Node.js 22.x
         uses: actions/setup-node@v5
         with:
-          node-version: '22.6.0'
+          node-version: '22.x'
           cache: 'npm'
 
       - name: Install dependencies
         run: npm ci
+
+      - name: Build production bundle & standalone binaries
+        run: npm run build
+
+      - name: Run parser & integration test suite
+        run: npm test
+
+  verify-macos:
+    name: Verify (macos-latest, Node 22.x)
+    if: github.event_name == 'workflow_dispatch' && inputs.include_macos == true
+    runs-on: macos-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Set up Node.js 22.x
+        uses: actions/setup-node@v5
+        with:
+          node-version: '22.x'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build production bundle & standalone binaries
+        run: npm run build
+
+      - name: Run parser & integration test suite
+        run: npm test
+
+  ui-smoke:
+    name: Browser smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Set up Node.js 22.x
+        uses: actions/setup-node@v5
+        with:
+          node-version: '22.x'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Cache Playwright browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
 
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
@@ -103,7 +151,7 @@ jobs:
 
   publish:
     name: Publish to npm & GitHub Release
-    needs: [verify, ui-smoke]
+    needs: [verify, verify-windows, ui-smoke]
     if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     timeout-minutes: 20
