@@ -82,12 +82,15 @@ export async function handleProjectsRoutes(
 
     // Calculate starting code number
     let maxNum = 0;
+    const prefixWithDash = `${prefix}-`;
     for (const item of currentBacklog.items) {
       const code = String(item.code || item.id || '');
-      const match = code.match(new RegExp(`^${prefix}-(\\d+)`, 'i'));
-      if (match) {
-        const num = parseInt(match[1], 10);
-        if (!isNaN(num) && num > maxNum) maxNum = num;
+      if (code.toUpperCase().startsWith(prefixWithDash)) {
+        const match = /^(\d+)/.exec(code.slice(prefixWithDash.length));
+        if (match) {
+          const num = parseInt(match[1], 10);
+          if (!isNaN(num) && num > maxNum) maxNum = num;
+        }
       }
     }
 

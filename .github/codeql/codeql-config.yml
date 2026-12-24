@@ -1,0 +1,8 @@
+name: "Gripm CodeQL Config"
+
+# Exclude compiled distribution bundles from CodeQL scanning to prevent
+# multiplying source alerts across generated artifacts (DEV-415).
+# All source code in src/, server/, and scripts/ remains fully scanned.
+paths-ignore:
+  - bin/**
+  - dist/**

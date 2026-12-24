@@ -1761,8 +1761,10 @@ function isOffsetInFence(offset, fenceRanges) {
 function extractMarkerContent(text, beginMarkerName, endMarkerName) {
   if (!text) return null;
   const fenceRanges = getCodeFenceRanges(text);
-  const beginRegex = new RegExp(`<!--\\s*${beginMarkerName}\\s*-->`, "gi");
-  const endRegex = new RegExp(`<!--\\s*${endMarkerName}\\s*-->`, "gi");
+  const escapedBeginMarker = beginMarkerName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const escapedEndMarker = endMarkerName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const beginRegex = new RegExp(`<!--\\s*${escapedBeginMarker}\\s*-->`, "gi");
+  const endRegex = new RegExp(`<!--\\s*${escapedEndMarker}\\s*-->`, "gi");
   let beginMatch = null;
   while ((beginMatch = beginRegex.exec(text)) !== null) {
     if (!isOffsetInFence(beginMatch.index, fenceRanges)) {

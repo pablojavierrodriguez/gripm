@@ -78,3 +78,20 @@ test('runDeploy dry-run executes cleanly on valid environment', () => {
   // Should not execute vercel deploy because of dry-run
   assert.ok(!executedCommands.some(cmd => cmd.includes('vercel')));
 });
+
+test('runDeploy invokes non-interactive npx -y vercel --prod --yes', () => {
+  const executedCommands = [];
+  const mockExec = (cmd) => {
+    executedCommands.push(cmd);
+    if (cmd.includes('rev-parse --abbrev-ref HEAD')) return 'main\n';
+    if (cmd.includes('status --porcelain')) return '';
+    return '';
+  };
+
+  runDeploy(['--skip-build'], { exec: mockExec });
+
+  assert.ok(
+    executedCommands.includes('npx -y vercel --prod --yes'),
+    `Expected non-interactive "npx -y vercel --prod --yes", got: ${JSON.stringify(executedCommands)}`
+  );
+});

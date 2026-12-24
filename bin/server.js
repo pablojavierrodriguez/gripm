@@ -1675,8 +1675,10 @@ function isOffsetInFence(offset, fenceRanges) {
 function extractMarkerContent(text, beginMarkerName, endMarkerName) {
   if (!text) return null;
   const fenceRanges = getCodeFenceRanges(text);
-  const beginRegex = new RegExp(`<!--\\s*${beginMarkerName}\\s*-->`, "gi");
-  const endRegex = new RegExp(`<!--\\s*${endMarkerName}\\s*-->`, "gi");
+  const escapedBeginMarker = beginMarkerName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const escapedEndMarker = endMarkerName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const beginRegex = new RegExp(`<!--\\s*${escapedBeginMarker}\\s*-->`, "gi");
+  const endRegex = new RegExp(`<!--\\s*${escapedEndMarker}\\s*-->`, "gi");
   let beginMatch = null;
   while ((beginMatch = beginRegex.exec(text)) !== null) {
     if (!isOffsetInFence(beginMatch.index, fenceRanges)) {
@@ -9104,12 +9106,15 @@ async function handleProjectsRoutes(req, res, pathname, _url, searchParams, acti
     const currentBacklog = readProjectBacklog2(project);
     const prefix = (project.codePrefix || "ITEM").toUpperCase();
     let maxNum = 0;
+    const prefixWithDash = `${prefix}-`;
     for (const item of currentBacklog.items) {
       const code = String(item.code || item.id || "");
-      const match = code.match(new RegExp(`^${prefix}-(\\d+)`, "i"));
-      if (match) {
-        const num = parseInt(match[1], 10);
-        if (!isNaN(num) && num > maxNum) maxNum = num;
+      if (code.toUpperCase().startsWith(prefixWithDash)) {
+        const match = /^(\d+)/.exec(code.slice(prefixWithDash.length));
+        if (match) {
+          const num = parseInt(match[1], 10);
+          if (!isNaN(num) && num > maxNum) maxNum = num;
+        }
       }
     }
     const now = (/* @__PURE__ */ new Date()).toISOString();

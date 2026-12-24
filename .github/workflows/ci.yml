@@ -141,7 +141,7 @@ jobs:
           key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
 
       - name: Install Chromium
-        run: npx playwright install --with-deps chromium
+        run: npx -y playwright install --with-deps chromium
 
       - name: Build production bundle & standalone binaries
         run: npm run build
@@ -259,3 +259,19 @@ jobs:
             --notes-file release-notes.txt \
             --latest
           echo "✅ GitHub Release $TAG creada exitosamente con flag --latest."
+
+      - name: Deploy to Vercel Production (when VERCEL_TOKEN is configured)
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+        run: |
+          set -euo pipefail
+          if [ -z "$VERCEL_TOKEN" ] || [ -z "$VERCEL_ORG_ID" ] || [ -z "$VERCEL_PROJECT_ID" ]; then
+            echo "ℹ️  VERCEL_TOKEN/VERCEL_ORG_ID/VERCEL_PROJECT_ID not configured - skipping automatic Vercel deploy (run 'npm run deploy:prod' from main)."
+            exit 0
+          fi
+          npx -y vercel pull --yes --environment=production --token="$VERCEL_TOKEN"
+          npx -y vercel build --prod --token="$VERCEL_TOKEN"
+          npx -y vercel deploy --prebuilt --prod --yes --token="$VERCEL_TOKEN"
+          echo "✅ Vercel Production deployed for ${{ steps.check_status.outputs.tag }}."
