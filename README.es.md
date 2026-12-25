@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/brand/gripm-logo-lockup.png" alt="Logo de gripm" width="140" />
+  <img src="https://raw.githubusercontent.com/pablojavierrodriguez/gripm/main/docs/brand/gripm-logo-lockup.png" alt="Logo de gripm" width="140" />
 </p>
 
 <h1 align="center">gripm</h1>
@@ -26,7 +26,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/01-kanban-dark.png" alt="Tablero Kanban de Gripm en modo oscuro" width="100%" />
+  <img src="https://raw.githubusercontent.com/pablojavierrodriguez/gripm/main/docs/screenshots/01-kanban-dark.png" alt="Tablero Kanban de Gripm en modo oscuro" width="100%" />
 </p>
 
 > **Los agentes entregan a `ready`; los humanos despliegan a `done`.** El cuello de botella del desarrollo asistido por IA ya no es generar código, sino confiar en lo que construyeron 1 o varios agentes sin leer miles de líneas de diff a ciegas. Gripm mantiene tu backlog versionado junto al código en Git, conecta directamente con tus agentes (Cursor, Claude Code, Antigravity) vía MCP nativo y aplica compuertas mecánicas antes de aprobar cualquier entrega.
@@ -169,9 +169,9 @@ El servidor MCP actúa como guardián de calidad antes de autorizar transiciones
 
 | Planificación de Iteraciones y Backlog | Notas de Versión y Changelog |
 | :---: | :---: |
-| <img src="docs/screenshots/03-backlog-sprints.png" alt="Vista de planificación de iteraciones y backlog" width="100%" /> | <img src="docs/screenshots/04-release-changelog.png" alt="Generador de notas de versión" width="100%" /> |
+| <img src="https://raw.githubusercontent.com/pablojavierrodriguez/gripm/main/docs/screenshots/03-backlog-sprints.png" alt="Vista de planificación de iteraciones y backlog" width="100%" /> | <img src="https://raw.githubusercontent.com/pablojavierrodriguez/gripm/main/docs/screenshots/04-release-changelog.png" alt="Generador de notas de versión" width="100%" /> |
 | **Kanban - Modo Claro** | **Kanban - Modo Oscuro** |
-| <img src="docs/screenshots/02-kanban-light.png" alt="Tablero Kanban en modo claro" width="100%" /> | <img src="docs/screenshots/01-kanban-dark.png" alt="Tablero Kanban en modo oscuro" width="100%" /> |
+| <img src="https://raw.githubusercontent.com/pablojavierrodriguez/gripm/main/docs/screenshots/02-kanban-light.png" alt="Tablero Kanban en modo claro" width="100%" /> | <img src="https://raw.githubusercontent.com/pablojavierrodriguez/gripm/main/docs/screenshots/01-kanban-dark.png" alt="Tablero Kanban en modo oscuro" width="100%" /> |
 
 ---
 
@@ -272,8 +272,8 @@ Gripm es local-first: tus datos residen en tu sistema de archivos.
 
 El ecosistema Gripm está compuesto por dos herramientas desacopladas e independientes diseñadas para complementarse:
 
-- **Gripm Board (`@gripm/board`, este paquete):** La interfaz visual web, el CLI local, el motor de persistencia Markdown/JSON y el servidor MCP nativo. Totalmente autónomo; no requiere Gripm Playbook.
-- **[Gripm Playbook](https://github.com/pablojavierrodriguez/gripm-playbook) (`@gripm/playbook`):** Marco de gobernanza ágil determinista para agentes de IA (roles: `pm-orchestrator`, `principal-engineer`, `qa-auditor`, `product-designer` y motor ejecutable de auditoría estática de UX). Puede utilizarse con Jira, Linear, Gripm Board o sin tablero visual.
+- **Gripm Board ([`@gripm/board`](https://www.npmjs.com/package/@gripm/board), este paquete):** La interfaz visual web, el CLI local, el motor de persistencia Markdown/JSON y el servidor MCP nativo. Totalmente autónomo; no requiere Gripm Playbook.
+- **[Gripm Playbook](https://github.com/pablojavierrodriguez/gripm-playbook) ([`@gripm/playbook`](https://www.npmjs.com/package/@gripm/playbook)):** Marco de gobernanza ágil determinista para agentes de IA (roles: `pm-orchestrator`, `principal-engineer`, `qa-auditor`, `product-designer` y motor ejecutable de auditoría estática de UX). Puede utilizarse con Jira, Linear, Gripm Board o sin tablero visual.
 
 Para equipar tu repositorio con los roles de Playbook usando Gripm Board, ejecuta `gripm playbook sync`.
 

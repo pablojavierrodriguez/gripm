@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/brand/gripm-logo-lockup.png" alt="gripm logo" width="140" />
+  <img src="https://raw.githubusercontent.com/pablojavierrodriguez/gripm/main/docs/brand/gripm-logo-lockup.png" alt="gripm logo" width="140" />
 </p>
 
 <h1 align="center">gripm</h1>
@@ -26,7 +26,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/01-kanban-dark.png" alt="Gripm Board Kanban view in dark mode" width="100%" />
+  <img src="https://raw.githubusercontent.com/pablojavierrodriguez/gripm/main/docs/screenshots/01-kanban-dark.png" alt="Gripm Board Kanban view in dark mode" width="100%" />
 </p>
 
 > **Agents ship to `ready`; humans ship to `done`.** The bottleneck in AI-assisted engineering is no longer writing code - it is trusting what 1 or more autonomous agents built without reading thousands of lines of diff blind. Gripm keeps your backlog versioned alongside your code in Git, connects directly to your AI agents (Cursor, Claude Code, Antigravity) over native MCP, and enforces mechanical verification gates before anything ships. Read the full thesis in **[docs/VISION.md](docs/VISION.md)**.
@@ -169,9 +169,9 @@ The MCP server enforces delivery integrity before allowing transitions to `ready
 
 | Iterations & Backlog Planning | Release Notes & Changelog |
 | :---: | :---: |
-| <img src="docs/screenshots/03-backlog-sprints.png" alt="Sprint and backlog planning view" width="100%" /> | <img src="docs/screenshots/04-release-changelog.png" alt="Release notes generator" width="100%" /> |
+| <img src="https://raw.githubusercontent.com/pablojavierrodriguez/gripm/main/docs/screenshots/03-backlog-sprints.png" alt="Sprint and backlog planning view" width="100%" /> | <img src="https://raw.githubusercontent.com/pablojavierrodriguez/gripm/main/docs/screenshots/04-release-changelog.png" alt="Release notes generator" width="100%" /> |
 | **Kanban - Light Mode** | **Kanban - Dark Mode** |
-| <img src="docs/screenshots/02-kanban-light.png" alt="Kanban board in light mode" width="100%" /> | <img src="docs/screenshots/01-kanban-dark.png" alt="Kanban board in dark mode" width="100%" /> |
+| <img src="https://raw.githubusercontent.com/pablojavierrodriguez/gripm/main/docs/screenshots/02-kanban-light.png" alt="Kanban board in light mode" width="100%" /> | <img src="https://raw.githubusercontent.com/pablojavierrodriguez/gripm/main/docs/screenshots/01-kanban-dark.png" alt="Kanban board in dark mode" width="100%" /> |
 
 ---
 
@@ -272,8 +272,8 @@ Gripm is local-first: tasks live on your filesystem.
 
 The Gripm ecosystem consists of two decoupled, standalone tools designed to complement each other:
 
-- **Gripm Board (`@gripm/board`, this package):** The local web cockpit, CLI, Markdown/JSON storage engine, and native MCP server. Fully autonomous; does not require Gripm Playbook.
-- **[Gripm Playbook](https://github.com/pablojavierrodriguez/gripm-playbook) (`@gripm/playbook`):** Deterministic agile delivery governance for AI agents (role skills: `pm-orchestrator`, `principal-engineer`, `qa-auditor`, `product-designer`, and executable static UX auditing). Can be used with Jira, Linear, Gripm Board, or no visual board at all.
+- **Gripm Board ([`@gripm/board`](https://www.npmjs.com/package/@gripm/board), this package):** The local web cockpit, CLI, Markdown/JSON storage engine, and native MCP server. Fully autonomous; does not require Gripm Playbook.
+- **[Gripm Playbook](https://github.com/pablojavierrodriguez/gripm-playbook) ([`@gripm/playbook`](https://www.npmjs.com/package/@gripm/playbook)):** Deterministic agile delivery governance for AI agents (role skills: `pm-orchestrator`, `principal-engineer`, `qa-auditor`, `product-designer`, and executable static UX auditing). Can be used with Jira, Linear, Gripm Board, or no visual board at all.
 
 To equip your repository with Playbook roles using Gripm Board, run `gripm playbook sync`.
 
