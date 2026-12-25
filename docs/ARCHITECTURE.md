@@ -192,6 +192,8 @@ To preserve modularity, performance, and ergonomic responsiveness, components ad
 | File / Directory | Core Responsibility |
 | :--- | :--- |
 | [server/services/backlogService.ts](server/services/backlogService.ts) | **Canonical and unified persistence and domain engine.** Centralizes disk reading, mutations, metrics, Gatekeeper validations, and atomic locks. |
+| [server/services/archiveService.ts](server/services/archiveService.ts) | Deterministic release archiving engine moving closed `done` (and optional `dismissed`) tasks into `backlog/archive/<version>/` with on-demand History reads. |
+| [scripts/configSchema.js](scripts/configSchema.js) | Single canonical `.gripm/config.json` normalizer (`locale`, `modules`, `visibleCardMetadata`, `archive`) with backwards-compatible legacy read mapping (`language`, `enabledTabs`). |
 | [server/services/taskCache.ts](server/services/taskCache.ts) | High-performance in-memory task cache with disk `mtime` verification for instantaneous reads and cache invalidation. |
 | [server/services/atomicWrite.ts](server/services/atomicWrite.ts) | Crash-resilient file writer using temporary files and atomic rename operations (`.tmp -> rename`). |
 | [server/routes/api.ts](server/routes/api.ts) | REST API router exposing local endpoints (`/api/data`, `/api/items`, `/api/projects`, `/api/events`, etc.). |
@@ -289,6 +291,8 @@ This document describes **how the system is built today**. The historical ration
 | [0004](adr/0004-daemon-local-sin-autenticacion-http.md) | Single-user local daemon without HTTP authentication |
 | [0005](adr/0005-overlays-via-portales-y-layout-estable.md) | Portal-mounted overlays and stable root layout (zero CLS) |
 | [0006](adr/0006-servidor-estatico-produccion-desacoplado-de-vite.md) | Static HTTP server decoupled from Vite for production |
+| [0007](adr/0007-archivado-por-release-en-backlog-archive.md) | Deterministic release archiving into `backlog/archive/vX.Y.Z/` with on-demand History |
+| [0008](adr/0008-esquema-canonico-unico-config-json.md) | Single canonical `.gripm/config.json` schema with pure Kanban defaults |
 
 Every decision with structural impact is recorded as an immutable, sequentially numbered ADR in [`docs/adr/`](adr/).
 
@@ -488,6 +492,8 @@ Para garantizar modularidad y mantenibilidad, los componentes monolíticos hist�
 | Archivo / Directorio | Responsabilidad Principal |
 | :--- | :--- |
 | [server/services/backlogService.ts](server/services/backlogService.ts) | **Motor canónico y único de persistencia y dominio.** Centraliza la lectura, mutación, cálculo de métricas, validaciones de Gatekeeper y bloqueo atómico. |
+| [server/services/archiveService.ts](server/services/archiveService.ts) | Motor determinista de archivado por release que mueve tareas `done` (y opcionalmente `dismissed`) a `backlog/archive/<version>/` con lectura on-demand de History. |
+| [scripts/configSchema.js](scripts/configSchema.js) | Normalizador canónico único de `.gripm/config.json` (`locale`, `modules`, `visibleCardMetadata`, `archive`) con lectura retrocompatible de claves legacy (`language`, `enabledTabs`). |
 | [server/services/taskCache.ts](server/services/taskCache.ts) | Memoria caché de alto rendimiento con validación de `mtime` en disco para lecturas instantáneas e invalidación reactiva. |
 | [server/services/atomicWrite.ts](server/services/atomicWrite.ts) | Escritor de archivos resiliente a caídas basado en escritura temporal y renombramiento atómico (`.tmp -> rename`). |
 | [server/routes/api.ts](server/routes/api.ts) | Router REST de endpoints locales (`/api/data`, `/api/items`, `/api/projects`, `/api/events`, etc.). |
@@ -585,5 +591,7 @@ Este documento describe **cómo está construido el sistema actualmente**. Los f
 | [0004](adr/0004-daemon-local-sin-autenticacion-http.md) | Daemon local monousuario sin autenticación HTTP |
 | [0005](adr/0005-overlays-via-portales-y-layout-estable.md) | Overlays montados vía portales y layout raíz estable (cero CLS) |
 | [0006](adr/0006-servidor-estatico-produccion-desacoplado-de-vite.md) | Servidor estático HTTP desacoplado de Vite para producción |
+| [0007](adr/0007-archivado-por-release-en-backlog-archive.md) | Archivado determinista por release en `backlog/archive/vX.Y.Z/` con historial on-demand |
+| [0008](adr/0008-esquema-canonico-unico-config-json.md) | Esquema canónico único en `.gripm/config.json` con defaults Kanban puro |
 
 Toda decisión con impacto estructural se documenta como un ADR numerado secuencial e inmutable en [`docs/adr/`](adr/).

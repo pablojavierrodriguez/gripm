@@ -28,7 +28,8 @@ async function withAdapter<T>(fn: (api: GripmApiShape) => Promise<T>): Promise<T
 }
 
 // --- Tablero ---------------------------------------------------------------
-export const fetchBoardData = () => withAdapter((api) => api.fetchBoardData());
+export const fetchBoardData = (options?: { includeArchived?: boolean }) =>
+  withAdapter((api) => api.fetchBoardData(options));
 
 // --- Ítems -----------------------------------------------------------------
 export const createItem = (item: Parameters<GripmApiShape['createItem']>[0]) =>

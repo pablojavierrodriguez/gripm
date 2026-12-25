@@ -236,7 +236,8 @@ async function handleToolCall(rawName: string, args: any): Promise<any> {
       prefix: args.prefix,
       taskIds: args.taskIds,
       search: args.search,
-      includeDeleted: false
+      includeDeleted: false,
+      includeArchived: args.includeArchived === true
     });
 
     const totalFiltered = allFiltered.length;
@@ -283,11 +284,28 @@ async function handleToolCall(rawName: string, args: any): Promise<any> {
           priority: t.priority,
           type: t.type,
           milestone: t.milestone || t.targetSprint,
+          ...(t.archived ? { archived: true, archivePath: t.archivePath } : {}),
           acProgress: acList.length > 0 
             ? `${acList.filter((ac: any) => ac.checked).length}/${acList.length} AC` 
             : '0/0 AC'
         };
       })
+    };
+  }
+
+  if (name === 'gripm_archive_tasks') {
+    const targetProject = resolveTargetProject(registry, args);
+    if (!targetProject) throw new Error('No hay proyectos registrados en gripm.');
+
+    const archiveResult = BacklogService.archiveTasks(targetProject as any, {
+      release: args.release,
+      includeDismissed: args.includeDismissed === true,
+      dryRun: args.dryRun === true
+    });
+    return {
+      projectId: targetProject.id,
+      projectName: targetProject.name,
+      ...archiveResult
     };
   }
 

@@ -58,7 +58,7 @@ export interface BoardEvent {
 
 export interface GripmApi {
   // --- Tablero -------------------------------------------------------------
-  fetchBoardData(): Promise<BoardData>;
+  fetchBoardData(options?: { includeArchived?: boolean }): Promise<BoardData>;
 
   // --- Ítems ---------------------------------------------------------------
   createItem(item: Partial<BacklogItem>): Promise<BacklogItem>;

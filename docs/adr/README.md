@@ -100,6 +100,8 @@ Reglas de redacción:
 | [0004](0004-daemon-local-sin-autenticacion-http.md) | Daemon local monousuario sin autenticación HTTP | Aceptado | 2026-10-13 |
 | [0005](0005-overlays-via-portales-y-layout-estable.md) | Overlays montados vía portales y layout raíz estable (cero CLS) | Aceptado | 2026-10-13 |
 | [0006](0006-servidor-estatico-produccion-desacoplado-de-vite.md) | Servidor estático HTTP desacoplado de Vite para producción | Aceptado | 2026-10-15 |
+| [0007](0007-archivado-por-release-en-backlog-archive.md) | Archivado determinista por release en `backlog/archive/vX.Y.Z/` | Aceptado | 2026-12-25 |
+| [0008](0008-esquema-canonico-unico-config-json.md) | Esquema canónico único en `.gripm/config.json` con defaults Kanban puro | Aceptado | 2026-12-25 |
 
 ---
 

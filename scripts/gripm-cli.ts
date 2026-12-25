@@ -13,6 +13,7 @@ import { parseBacklogMd, normalizeStatus, normalizePriority, generateMonolithicB
 import { loadRegistryFile, resolveProjectIdentity } from './registryConfig.js';
 import { BacklogService } from '../server/services/backlogService.ts';
 import { atomicWriteFileSync } from '../server/services/atomicWrite.ts';
+import { runArchiveCommand } from './cliArchive.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -166,6 +167,7 @@ ${c.bold('Usage:')}
 
 ${c.bold('Commands / Modes:')}
   list                 (Default) List tasks with applied filters
+  archive              Archive closed tasks into backlog/archive/<version>/
   audit                Run static code health, LOC budget, and quality audit
   --stats              Show consolidated metrics and grouping by task prefix
   --update-status <s>  Bulk-update status for all filtered tasks
@@ -187,6 +189,12 @@ ${c.bold('Filters:')}
 
 async function main() {
   const args = process.argv.slice(2);
+
+  // DEV-422: Support 'archive' subcommand in gripm-cli
+  if (args[0] === 'archive') {
+    runArchiveCommand(args.slice(1));
+    return;
+  }
 
   // DEV-354: Soporte para subcomando 'audit' en gripm-cli
   if (args[0] === 'audit' || (args.includes('audit') && !args.includes('--export'))) {

@@ -28,6 +28,7 @@ export interface TaskFilterOptions {
   limit?: number;
   offset?: number;
   includeDeleted?: boolean;
+  includeArchived?: boolean;
   openOnly?: boolean;
 }
 

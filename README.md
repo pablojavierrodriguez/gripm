@@ -134,17 +134,18 @@ The MCP server enforces delivery integrity before allowing transitions to `ready
 - **Deterministic Status Vocabulary:** Restricts task progression to valid delivery states (`draft`, `doing`, `review`, `ready`, `done`).
 
 <details>
-<summary><strong>View all 21 Model-Visible MCP Tools</strong></summary>
+<summary><strong>View all 22 Model-Visible MCP Tools</strong></summary>
 
 | Tool | Description | Key Arguments |
 | :--- | :--- | :--- |
 | `gripm_list_projects` | Lists registered projects and their storage format. | None |
 | `gripm_get_stats` | Consolidated metrics (% completion, open/closed, prefix distribution). | `projectId` |
-| `gripm_list_tasks` | Token-efficient query with 1-line `compact` format, `openOnly`, and prefix filters. | `projectId`, `status`, `openOnly`, `prefix`, `taskIds`, `format`, `limit` |
-| `gripm_get_task` | Full task details, acceptance criteria, and technical plan. | `taskId` (e.g. `"DEV-001"`) |
+| `gripm_list_tasks` | Token-efficient query with 1-line `compact` format, `openOnly`, prefix, and optional archived history. | `projectId`, `status`, `openOnly`, `includeArchived`, `prefix`, `taskIds`, `format`, `limit` |
+| `gripm_get_task` | Full task details, acceptance criteria, and technical plan (resolves active and archived tasks). | `taskId` (e.g. `"DEV-001"`) |
 | `gripm_create_task` | Creates a new task in native Markdown or JSON format. | `title`, `description`, `type`, `priority`, `acceptanceCriteria` |
 | `gripm_update_task` | Updates status, toggles acceptance criteria, or updates plans. | `taskId`, `status`, `toggleAcIndex`, `implementationPlan`, `verifyCommand` |
 | `gripm_bulk_update_tasks` | Atomic batch update across multiple tasks (by prefix or ID list). | `projectId`, `taskIds`, `filterPrefix`, `updates` |
+| `gripm_archive_tasks` | Archives closed `done` (and optionally `dismissed`) tasks into `backlog/archive/<version>/`. | `projectId`, `version`, `includeDismissed`, `dryRun` |
 | `gripm_get_task_evidence` | Collects verifiable review evidence for a task (diff summary, quality gates, `claimed_by`, worktree). | `taskId`, `repoPath` |
 | `gripm_review_task` | Executes structured review decisions: Approve (`review` -> `ready`) or Request Changes (`review` -> `doing`). | `taskId`, `decision`, `comment`, `repoPath` |
 | `gripm_run_ac_check` | Executes a declarative, allowlisted executable Acceptance Criterion check safely. | `taskId`, `acIndex`, `repoPath` |
@@ -182,9 +183,11 @@ The MCP server enforces delivery integrity before allowing transitions to `ready
 - **Living Product Context (`DOMAIN.md`, Invariants & ADRs):** Keep business vocabulary, invariants, and architectural decisions visible to humans and agents alike.
 - **Lightweight GitHub Bridge:** Import GitHub Issues into `backlog/tasks/` and publish structured review evidence onto Pull Requests.
 
-### Dual Storage Engine (Markdown or JSON)
+### Dual Storage Engine & Automatic Release Archiving
 Choose how to persist your project without external databases:
 - **Distributed Markdown (`backlog-md`):** Individual files at `backlog/tasks/<CODE> - <Title>.md` with YAML frontmatter. Designed for version control with near-zero merge conflicts.
+- **Automatic Release Archiving (`backlog/archive/vX.Y.Z/`):** Keeps `backlog/tasks/` lean with live work only. When a release is marked `released` (or on demand via `gripm archive` / `gripm_archive_tasks`), closed `done` tasks move atomically into `backlog/archive/<version>/` while preserving cross-zone ID uniqueness. History stays queryable on demand in the board (**History** toggle) and over MCP (`includeArchived: true`). Configurable in `.gripm/config.json` via `archive: { "autoOnRelease": true, "includeDismissed": false }`.
+- **Canonical `.gripm/config.json` Schema:** Single canonical schema (`locale`, `modules`, `visibleCardMetadata`, `archive`) with pure Kanban defaults (`visibleCardMetadata.sprint: false`, `modules.sprint: false`). Existing installations using legacy keys (`language`, `enabledTabs`) are normalized automatically on read with zero breaking changes.
 - **Single JSON File (`json`):** Compact storage at `.gripm/backlog.json`.
 - **Bidirectional Conversion:** Switch formats at any time from project settings with a single click.
 
@@ -214,6 +217,7 @@ Because Gripm stores items as independent Markdown files, merging branches back 
 | `gripm --init [--solo\|--hybrid]` | Onboarding wizard with 2 presets (`Solo / Minimal` or `Hybrid Team / Agile`). |
 | `gripm add "<title>" [options]` | Quick task capture from the terminal (`--priority`, `--type`, `--due`, `--labels`). |
 | `gripm export [options]` | Generates a consolidated `BACKLOG.md` report strictly on demand (`--out`, `--check`). |
+| `gripm archive [options]` | Moves closed `done` (and optionally `--include-dismissed`) tasks into `backlog/archive/<version>/` (`--version`, `--dry-run`). |
 | `gripm audit [options]` | Static repository health, LOC budget, and suppression diagnostics. |
 | `gripm import --file <path>` | Universal offline importer for Jira (JSON/CSV), Linear (CSV), or generic CSV files. |
 | `gripm mcp` | Starts the `stdio` MCP server (identical to `gripm-mcp`). |
@@ -290,7 +294,7 @@ npm run dev
 Verification suite:
 ```bash
 npm run lint          # TypeScript strict typechecking (tsc --noEmit)
-npm test              # Unified headless test suite (26 sequential steps)
+npm test              # Unified headless test suite (40 sequential steps)
 npm run backlog:check # Backlog and task integrity verification
 npm run build         # Bundle Vite assets and package binaries
 ```

@@ -80,6 +80,8 @@ const STEPS = [
   ['product-context', 'scripts/test-product-context.js'],
   ['github-bridge', 'scripts/test-github-bridge.js'],
   ['verify-backlog-sync', 'scripts/test-verify-backlog-sync.js'],
+  ['config-schema', 'scripts/test-config-schema.js'],
+  ['archive-service', 'scripts/test-archive-service.js'],
 ];
 
 const DEFAULT_TIMEOUT_SECONDS = 180;

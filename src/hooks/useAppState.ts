@@ -137,6 +137,9 @@ export function useAppState(
         }
       }
       setConfig(cfg);
+      if (cfg.kanban?.showDoneHistoryByDefault === true) {
+        setFilters((prev) => (prev.includePreviousDone ? prev : { ...prev, includePreviousDone: true }));
+      }
       if (cfg.locale && (cfg.locale === 'es' || cfg.locale === 'en')) {
         setLanguage(cfg.locale);
       }
@@ -168,11 +171,13 @@ export function useAppState(
 
   const [liveConnected, setLiveConnected] = useState<boolean>(false);
 
-  // Initial & Live Load
-  const loadData = useCallback(async (silent = false) => {
+  // Initial & Live Load (DEV-422: on-demand archived history when History toggle is enabled)
+  const includeArchived = Boolean(filters.includePreviousDone || config?.kanban?.showDoneHistoryByDefault);
+  const loadData = useCallback(async (silent = false, includeArchivedOverride?: boolean) => {
     try {
       if (!silent) setLoading(true);
-      const data = await fetchBoardData();
+      const shouldIncludeArchived = includeArchivedOverride !== undefined ? includeArchivedOverride : includeArchived;
+      const data = await fetchBoardData({ includeArchived: shouldIncludeArchived });
       setBoardData(data);
       if (data.projects.length > 0) {
         if (data.singleProject || data.projects.length <= 1) {
@@ -207,7 +212,16 @@ export function useAppState(
     } finally {
       if (!silent) setLoading(false);
     }
-  }, [selectedProjectId, showToast, t]);
+  }, [selectedProjectId, showToast, t, includeArchived]);
+
+  // Reload board data on demand when the History toggle changes (DEV-422)
+  const prevIncludeArchivedRef = useRef<boolean>(includeArchived);
+  useEffect(() => {
+    if (prevIncludeArchivedRef.current !== includeArchived) {
+      prevIncludeArchivedRef.current = includeArchived;
+      loadData(true, includeArchived);
+    }
+  }, [includeArchived, loadData]);
 
   // Project switch effect
   useEffect(() => {

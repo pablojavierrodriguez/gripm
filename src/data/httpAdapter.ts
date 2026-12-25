@@ -25,8 +25,9 @@ function fetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response> 
  * interfaz no separe en dos los textos que ve el usuario.
  */
 export const httpAdapter: GripmApi = {
-  async fetchBoardData() {
-    const res = await fetch(`${API_BASE}/data`);
+  async fetchBoardData(options?: { includeArchived?: boolean }) {
+    const query = options?.includeArchived ? '?includeArchived=true' : '';
+    const res = await fetch(`${API_BASE}/data${query}`);
     if (!res.ok) {
       throw new Error(`Error fetching board data: ${res.statusText}`);
     }

@@ -22,6 +22,7 @@ import { runMcpMultiHarnessSetup } from './init/mcpSetup.js';
 import { parseUniversalExport, formatTaskMarkdown } from '../src/utils/universalImporter.ts';
 import { runAddCommand, printAddHelp } from './cliAdd.ts';
 import { runExportCommand, printExportHelp } from './cliExport.ts';
+import { runArchiveCommand, printArchiveHelp } from './cliArchive.ts';
 import { runCli as runAuditCli } from '@gripm/playbook/audit-engine';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -99,6 +100,7 @@ function printMainHelp() {
 
   Commands:
     gripm add "<title>" [options]  Quick task capture from the terminal without opening the browser
+    gripm archive [options]        Archive closed tasks to backlog/archive/<version>/ (--release, --dismissed, --dry-run)
     gripm export [options]         Generate consolidated BACKLOG.md on demand (--out, --check)
     gripm audit [options]          Static code health, LOC budget, and quality audit
     gripm mcp                      Start the stdio MCP server for AI agents
@@ -325,6 +327,16 @@ async function main() {
       process.exit(0);
     }
     await runAddCommand(args);
+    return;
+  }
+
+  // DEV-422: Handle 'archive' subcommand
+  if (command === 'archive') {
+    if (hasHelpFlag(args)) {
+      printArchiveHelp();
+      process.exit(0);
+    }
+    runArchiveCommand(args.slice(1));
     return;
   }
 
