@@ -11,6 +11,8 @@ entrada, modificar `releases.json` y ejecutar `npm run changelog`.
 
 ## [Unreleased]
 
+En preparación: `1.15.0`.
+
 ---
 
 ## [1.14.0] - 2026-12-24 - Native MCP Lifecycle Gates, Progressive Onboarding, and Multi-Harness Setup
