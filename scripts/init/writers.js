@@ -4,6 +4,12 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { loadRegistryFile, saveRegistryFile } from '../registryConfig.js';
 import { getSkillTemplate, getAgentsMdTemplate } from './catalog.js';
+import {
+  buildDefaultVisibleCardMetadata,
+  normalizeArchiveConfig,
+  normalizeLocale,
+  normalizeModules
+} from '../configSchema.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -38,11 +44,36 @@ export function writeConfig(targetRepo, configData, isEn = true) {
     } catch {}
   }
 
+  const methodology = configData.methodology || existing.methodology || 'kanban';
+  const locale = normalizeLocale(
+    configData.locale ?? configData.language,
+    existing.locale ?? existing.language
+  );
+  const modules = normalizeModules(
+    { ...(existing.modules || {}), ...(configData.modules || {}) },
+    { ...(existing.enabledTabs || {}), ...(configData.enabledTabs || {}) },
+    methodology,
+    configData.calendarExport ?? existing.calendarExport
+  );
+  const defaultMeta = buildDefaultVisibleCardMetadata(methodology);
+  const visibleCardMetadata = {
+    ...defaultMeta,
+    ...(existing.visibleCardMetadata || {}),
+    ...(configData.visibleCardMetadata || {})
+  };
+  if (methodology === 'kanban' && configData.visibleCardMetadata?.sprint === undefined && existing.visibleCardMetadata?.sprint === undefined) {
+    visibleCardMetadata.sprint = false;
+  }
+  const archive = normalizeArchiveConfig({
+    ...(existing.archive || {}),
+    ...(configData.archive || {})
+  });
+
   const explicitConfig = {
     projectName: configData.projectName || existing.projectName,
     projectId: configData.projectId || existing.projectId,
     codePrefix: configData.codePrefix || existing.codePrefix,
-    language: configData.language || existing.language || 'en',
+    locale,
     theme: configData.theme || existing.theme || 'dark',
     density: configData.density || existing.density || 'comfortable',
     autoSave: configData.autoSave !== undefined ? configData.autoSave : (existing.autoSave !== undefined ? existing.autoSave : true),
@@ -50,22 +81,11 @@ export function writeConfig(targetRepo, configData, isEn = true) {
     preset: configData.preset || existing.preset,
     governanceTier: configData.governanceTier || existing.governanceTier,
     automation: configData.automation || existing.automation,
-    methodology: configData.methodology || existing.methodology || 'kanban',
+    methodology,
     defaultView: configData.defaultView || existing.defaultView || 'kanban',
-    modules: {
-      sprint: Boolean(configData.modules?.sprint ?? existing.modules?.sprint),
-      release: configData.modules?.release !== undefined ? Boolean(configData.modules.release) : (existing.modules?.release !== undefined ? Boolean(existing.modules.release) : true),
-      timeline: Boolean(configData.modules?.timeline ?? existing.modules?.timeline),
-      metrics: Boolean(configData.modules?.metrics ?? existing.modules?.metrics),
-      calendar: Boolean(configData.modules?.calendar ?? existing.modules?.calendar)
-    },
-    enabledTabs: {
-      kanban: configData.enabledTabs?.kanban !== undefined ? Boolean(configData.enabledTabs.kanban) : (existing.enabledTabs?.kanban !== undefined ? Boolean(existing.enabledTabs.kanban) : true),
-      sprint: Boolean(configData.enabledTabs?.sprint ?? configData.modules?.sprint ?? existing.enabledTabs?.sprint ?? existing.modules?.sprint),
-      release: configData.enabledTabs?.release !== undefined ? Boolean(configData.enabledTabs.release) : (configData.modules?.release !== undefined ? Boolean(configData.modules.release) : (existing.enabledTabs?.release !== undefined ? Boolean(existing.enabledTabs.release) : true)),
-      timeline: Boolean(configData.enabledTabs?.timeline ?? configData.modules?.timeline ?? existing.enabledTabs?.timeline ?? existing.modules?.timeline),
-      metrics: Boolean(configData.enabledTabs?.metrics ?? configData.modules?.metrics ?? existing.enabledTabs?.metrics ?? existing.modules?.metrics)
-    },
+    modules,
+    visibleCardMetadata,
+    archive,
     kanban: {
       showIdeasByDefault: Boolean(configData.kanban?.showIdeasByDefault ?? existing.kanban?.showIdeasByDefault),
       showDoneHistoryByDefault: Boolean(configData.kanban?.showDoneHistoryByDefault ?? existing.kanban?.showDoneHistoryByDefault),
@@ -97,8 +117,8 @@ export function writeConfig(targetRepo, configData, isEn = true) {
   fs.writeFileSync(configFile, JSON.stringify(explicitConfig, null, 2) + '\n', 'utf8');
 
   console.log(isEn
-    ? `  ✅ .gripm/config.json saved (Project: ${explicitConfig.projectName}, Language: ${explicitConfig.language}, Mode: ${explicitConfig.mode === 'single' ? 'Single-Project' : 'Multi-Project Hub'}${explicitConfig.verifyCommand ? `, verify: ${explicitConfig.verifyCommand}` : ''})`
-    : `  ✅ .gripm/config.json guardado (Proyecto: ${explicitConfig.projectName}, Idioma: ${explicitConfig.language}, Modo: ${explicitConfig.mode === 'single' ? 'Mono-Proyecto' : 'Multi-Proyecto Hub'}${explicitConfig.verifyCommand ? `, verify: ${explicitConfig.verifyCommand}` : ''})`
+    ? `  ✅ .gripm/config.json saved (Project: ${explicitConfig.projectName}, Locale: ${explicitConfig.locale}, Mode: ${explicitConfig.mode === 'single' ? 'Single-Project' : 'Multi-Project Hub'}${explicitConfig.verifyCommand ? `, verify: ${explicitConfig.verifyCommand}` : ''})`
+    : `  ✅ .gripm/config.json guardado (Proyecto: ${explicitConfig.projectName}, Idioma: ${explicitConfig.locale}, Modo: ${explicitConfig.mode === 'single' ? 'Mono-Proyecto' : 'Multi-Proyecto Hub'}${explicitConfig.verifyCommand ? `, verify: ${explicitConfig.verifyCommand}` : ''})`
   );
 
   return explicitConfig;

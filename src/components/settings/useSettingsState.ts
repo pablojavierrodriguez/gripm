@@ -69,13 +69,14 @@ export function useSettingsState({
     release: isReleaseModuleActive(config),
     calendar: isCalendarModuleActive(config),
     timeline: isTimelineModuleActive(config),
+    metrics: isMetricsModuleActive(config),
   }));
   const [enabledTabs, setEnabledTabs] = useState({
     kanban: config.enabledTabs?.kanban !== false,
-    sprint: config.enabledTabs?.sprint !== undefined ? config.enabledTabs.sprint : true,
-    release: config.enabledTabs?.release !== false,
-    timeline: config.enabledTabs?.timeline !== false,
-    metrics: config.enabledTabs?.metrics !== false,
+    sprint: config.enabledTabs?.sprint !== undefined ? config.enabledTabs.sprint : isSprintModuleActive(config),
+    release: config.enabledTabs?.release !== undefined ? config.enabledTabs.release : isReleaseModuleActive(config),
+    timeline: config.enabledTabs?.timeline !== undefined ? config.enabledTabs.timeline : isTimelineModuleActive(config),
+    metrics: config.enabledTabs?.metrics !== undefined ? config.enabledTabs.metrics : isMetricsModuleActive(config),
   });
   const [autoSave, setAutoSave] = useState<boolean>(config.autoSave ?? true);
   const [rankingEnabled, setRankingEnabled] = useState<boolean>(config.rankingEnabled !== false);
@@ -85,7 +86,7 @@ export function useSettingsState({
   const [estimationMethod, setEstimationMethod] = useState<EstimationMethod>(config.estimation?.method || 'fibonacci');
   const [cardMetaState, setCardMetaState] = useState<VisibleCardMetadata>(() => ({
     module: config.visibleCardMetadata?.module ?? true,
-    sprint: config.visibleCardMetadata?.sprint ?? true,
+    sprint: config.visibleCardMetadata?.sprint ?? ((config.methodology || 'kanban') !== 'kanban'),
     release: config.visibleCardMetadata?.release ?? true,
     acProgress: config.visibleCardMetadata?.acProgress ?? true,
     priority: config.visibleCardMetadata?.priority ?? true,
@@ -136,13 +137,14 @@ export function useSettingsState({
       release: isReleaseModOn,
       calendar: isCalendarModuleActive(config),
       timeline: isTimelineModOn,
+      metrics: isMetricsModOn,
     });
     setEnabledTabs({
       kanban: config.enabledTabs?.kanban !== undefined ? config.enabledTabs.kanban : initialMethodology !== 'scrum',
-      sprint: config.enabledTabs?.sprint !== undefined ? config.enabledTabs.sprint : initialMethodology !== 'kanban',
-      release: config.enabledTabs?.release !== false,
-      timeline: config.enabledTabs?.timeline !== false,
-      metrics: config.enabledTabs?.metrics !== false,
+      sprint: config.enabledTabs?.sprint !== undefined ? config.enabledTabs.sprint : isSprintModOn,
+      release: config.enabledTabs?.release !== undefined ? config.enabledTabs.release : isReleaseModOn,
+      timeline: config.enabledTabs?.timeline !== undefined ? config.enabledTabs.timeline : isTimelineModOn,
+      metrics: config.enabledTabs?.metrics !== undefined ? config.enabledTabs.metrics : isMetricsModOn,
     });
     setAutoSave(config.autoSave ?? true);
     setRankingEnabled(config.rankingEnabled !== false);
@@ -152,7 +154,7 @@ export function useSettingsState({
     setEstimationMethod(config.estimation?.method || 'fibonacci');
     setCardMetaState({
       module: config.visibleCardMetadata?.module ?? true,
-      sprint: config.visibleCardMetadata?.sprint ?? true,
+      sprint: config.visibleCardMetadata?.sprint ?? (initialMethodology !== 'kanban'),
       release: config.visibleCardMetadata?.release ?? true,
       acProgress: config.visibleCardMetadata?.acProgress ?? true,
       priority: config.visibleCardMetadata?.priority ?? true,
@@ -176,8 +178,13 @@ export function useSettingsState({
       methodology,
       defaultView,
       mode: modeState,
-      modules: { ...modulesState },
-      enabledTabs: { ...enabledTabs },
+      modules: {
+        ...modulesState,
+        sprint: Boolean(modulesState.sprint && enabledTabs.sprint),
+        release: Boolean(modulesState.release && enabledTabs.release),
+        timeline: Boolean(modulesState.timeline && enabledTabs.timeline),
+        metrics: Boolean(enabledTabs.metrics),
+      },
       autoSave,
       rankingEnabled,
       kanban: {
@@ -197,6 +204,8 @@ export function useSettingsState({
       customItemTypes: taxonomy.customItemTypes,
       modulesList,
     };
+    delete raw.language;
+    delete raw.enabledTabs;
     return raw as GripmConfig;
   }, [
     config, theme, density, locale, methodology, defaultView, modeState, modulesState,

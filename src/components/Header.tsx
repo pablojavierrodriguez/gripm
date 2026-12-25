@@ -151,9 +151,7 @@ export const Header: FC<HeaderProps> = ({
 
   const isKanbanEnabled = true;
 
-  const isSprintEnabled = isSprintModule && (config?.enabledTabs?.sprint !== undefined
-    ? config.enabledTabs.sprint
-    : config?.methodology === 'scrum' || config?.methodology === 'scrumban');
+  const isSprintEnabled = isSprintModule && (config?.enabledTabs?.sprint !== false);
 
   const isReleaseEnabled = isReleaseModule && (config?.enabledTabs?.release !== false);
   const isTimelineEnabled = isTimelineModuleActive(config) && (config?.enabledTabs?.timeline !== false);

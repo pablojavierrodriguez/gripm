@@ -134,7 +134,6 @@ try {
 
     assert.strictEqual(res.profile, 'solo', 'Profile should normalize to solo');
     assert.strictEqual(res.methodology, 'kanban', 'Methodology should be kanban');
-    assert.strictEqual(res.enabledTabs.sprint, false, 'Sprint tab should be disabled');
     assert.strictEqual(res.modules.sprint, false, 'Sprint module should be disabled');
     assert.strictEqual(res.modules.release, false, 'Release module should be disabled by default in Solo / Minimal');
     assert.strictEqual(res.skill, true, 'Agent skill should be installed');
@@ -143,13 +142,16 @@ try {
     const config = JSON.parse(fs.readFileSync(path.join(repoMinimal, '.gripm/config.json'), 'utf8'));
     assert.strictEqual(config.methodology, 'kanban');
     assert.strictEqual(config.defaultView, 'kanban');
+    assert.strictEqual(config.locale, 'en');
+    assert.strictEqual(config.language, undefined, 'Legacy duplicate language key must not be written');
+    assert.strictEqual(config.enabledTabs, undefined, 'Legacy duplicate enabledTabs key must not be written');
     assert.strictEqual(config.modules.sprint, false);
     assert.strictEqual(config.modules.release, false);
     assert.strictEqual(config.modules.timeline, false);
     assert.strictEqual(config.modules.metrics, false);
     assert.strictEqual(config.modules.calendar, false);
-    assert.strictEqual(config.enabledTabs.sprint, false);
-    assert.strictEqual(config.enabledTabs.release, false);
+    assert.strictEqual(config.visibleCardMetadata.sprint, false, 'Kanban must default visibleCardMetadata.sprint to false');
+    assert.deepStrictEqual(config.archive, { autoOnRelease: true, includeDismissed: false });
     assert.strictEqual(config.estimation.enabled, false);
     assert.strictEqual(fs.existsSync(path.join(repoMinimal, '.agents/skills/gripm/SKILL.md')), true);
     assert.strictEqual(fs.existsSync(path.join(repoMinimal, 'AGENTS.md')), false);
@@ -176,7 +178,6 @@ try {
 
     assert.strictEqual(res.profile, 'hybrid', 'Profile should normalize to hybrid');
     assert.strictEqual(res.methodology, 'scrum', 'Methodology should be scrum');
-    assert.strictEqual(res.enabledTabs.sprint, true, 'Sprint tab should be enabled');
     assert.strictEqual(res.modules.sprint, true, 'Sprint module should be enabled');
     assert.strictEqual(res.modules.release, true, 'Release module should be enabled');
     assert.strictEqual(res.modules.timeline, true, 'Timeline module should be enabled');
