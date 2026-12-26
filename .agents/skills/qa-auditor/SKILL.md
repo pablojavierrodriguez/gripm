@@ -77,7 +77,8 @@ The headless test suite certifies both pure business logic and (when the project
 
 In CLI terminals, CI pipelines, and autonomous agent sessions, test runners must ensure deterministic, non-blocking execution:
 - **Bounded Test Timeouts:** Test runners (Vitest, Jest, Playwright) must enforce an explicit per-test timeout of at most **15 seconds** (`testTimeout: 15000`).
-- **Forced Non-Interactive Flags:** Commands executed by agents must run with deterministic flags (`--run`, `--no-watch`, `CI=true`).
+- **Forced Non-Interactive Flags:** Commands executed by agents or repo scripts must run with deterministic flags (`--run`, `--no-watch`, `CI=true`). Any invocation of `npx <pkg>` inside scripts, hooks, or CI workflows MUST pass `-y` (`npx -y <pkg>`) to prevent silent hangs on `Ok to proceed? (y)`.
+- **Interactive CLI Exit Hygiene:** Every interactive CLI flow (`readline`, prompts, TTY menus) MUST include a headless test that pipes input/EOF and asserts a clean exit (`code 0`) within `< 3s`, ensuring `stdin` is paused/unref'd and no open handles keep the process alive.
 - **Zombie Process & Server Hygiene:** If a test suite requires a local webserver (`npm run dev`), it must configure port re-use (`reuseExistingServer: true`) and abort cleanly within 5 seconds if unavailable, rather than waiting indefinitely.
 - **Safety Timeout in `gate-qa`:** The mechanical gate runner enforces a default per-step safety timeout of **2 minutes** (120s), configurable for large mature suites via `--timeout <seconds>`, `PLAYBOOK_TIMEOUT`, `.playbookrc.json` (`"timeout"`), or `package.json` (`"playbook": { "timeout": <seconds> }`). Any runner entering a deadlock or zombie loop is aborted mechanically to protect agent turns and token budget.
 
@@ -235,6 +236,10 @@ Execute invariants declared in `.agents/rules/`. Common generic ones (sign non-n
 - Every local storage, client cache, or database schema migration must include an automated upgrade-path test that hydrates data in the **current production payload/schema format** before executing the migration.
 - Verify lossless transformation, valid post-migration defaults/invariants, and idempotency when the migration runs more than once.
 
+### 9. Public Surface & Docs Parity
+
+- Whenever a diff modifies CLI flags, behavioral defaults, `.gripm/config.json` schema, or MCP tools, verify that `README.md` (and localized variants), `llms.txt`, affected `SKILL.md` / `.agents/rules/`, and relevant ADRs are updated in the same diff. Reject (`REJECTED`) any public surface change that leaves user-facing documentation describing obsolete behavior.
+
 ---
 
 ## Accessibility
@@ -250,25 +255,9 @@ Execute invariants declared in `.agents/rules/`. Common generic ones (sign non-n
 
 Every mechanical failure in `gate-qa`, `verify`, `anti-slop`, and `audit-repo` emits a stable canonical code in human, `--format json`, and `--format sarif` outputs. Run `npx -y @gripm/playbook explain <CODE>` (or `--list-codes`) for offline remediation steps:
 
-| Code | Category | Meaning |
-| :--- | :--- | :--- |
-| `GATE-001` | Gate | Invalid state for requested transition (T0/T1/T2) |
-| `GATE-002` | Gate | Anti-self-certification violation (`claimed_by` matches certifying actor) |
-| `GATE-003` | Gate | Unchecked or malformed acceptance criteria block |
-| `GATE-004` | Gate | Unresolved or missing task dependency |
-| `GATE-005` | Gate | Release (`done`/`releasedAt`) or terminal reason (`blocked`/`dismissed`) mismatch |
-| `GATE-006` | Gate | Malformed or ambiguous task frontmatter |
-| `GATE-007` | Gate | Duplicate task ID collision across `backlog/tasks/` |
-| `GATE-008` | Gate | Invalid task `priority` value (must be `high`, `medium`, or `low`) |
-| `GATE-009` | Gate | Task target file not found in `backlog/tasks/` |
-| `GATE-010` | Gate | Verification pyramid step failed or no verification steps ran |
-| `SLOP-001` | Anti-Slop | Type evasion via chained cast (`as unknown as` / `as any as`) |
-| `SLOP-002` | Anti-Slop | Quality suppression (`@ts-ignore`, `@ts-nocheck`, `eslint-disable`) in production code |
-| `SLOP-003` | Anti-Slop | File line-count ceiling exceeded (`>= 1000 LOC`) |
-| `DRIFT-001` | Drift | Living documentation references a missing file or directory path |
-| `DRIFT-002` | Drift | Living documentation references a missing `npm run <script>` in `package.json` |
-| `DRIFT-003` | Drift | Task frontmatter `scope`/`files` lists paths untouched by `git diff` |
-| `DRIFT-004` | Drift | `git diff` modified code files outside the task's declared `scope`/`files` |
+- **Gate:** `GATE-001` (invalid transition state), `GATE-002` (self-certification), `GATE-003` (unchecked/malformed ACs), `GATE-004` (unresolved dependency), `GATE-005` (`done`/`releasedAt` or terminal reason mismatch), `GATE-006` (malformed frontmatter), `GATE-007` (duplicate task ID), `GATE-008` (invalid priority), `GATE-009` (task not found), `GATE-010` (pyramid step failed or skipped).
+- **Anti-Slop:** `SLOP-001` (chained cast `as unknown as`), `SLOP-002` (quality suppression in prod), `SLOP-003` (`>= 1000 LOC`), `SLOP-004` (`.skip`/`.only`/`test.todo` in test diff), `SLOP-005` (net test assertion removal).
+- **Drift:** `DRIFT-001` (missing doc file/dir path), `DRIFT-002` (missing `npm run <script>`), `DRIFT-003` (declared `scope`/`files` untouched), `DRIFT-004` (diff modified code outside declared `scope`/`files`).
 
 ---
 

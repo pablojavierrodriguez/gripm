@@ -47,29 +47,18 @@ This skill works identically whether installed standalone via `npx skills add` o
 - **Explicit loading states:** `idle` / `loading` / `success` / `error` / `empty`. Empty state is **not** an error state.
 - **Persisted state hydration:** rehydration from local storage must never be destroyed by a transient null-session render. A `user === null` on cold start is not a reason to wipe what the user already had.
 - **Pure, idempotent state updaters:** state updater callbacks (functional state setters, reducers, and store transitions) must be pure and idempotent. Never perform side effects inside an updater callback - including ID generation, storage or cache writes, network sync calls, or cross-store mutations - because strict development and concurrent rendering wrappers invoke updaters multiple times. Compute IDs and trigger persistence or sync outside the updater boundary, and verify UI components under strict double-invocation test wrappers.
+- **Export / Backup / Purge Round-Trip Invariant:** any new persisted field added to a user entity or configuration store must be preserved losslessly across export/backup/restore flows (schema version, serializer, and import validator) and explicitly cleared on hard reset/purge so no stale or orphaned fields leak across sessions.
 
 ### 3. Domain Invariants
 
-Invariants are **declared before they are coded**. Recommended format:
+Invariants are **declared before they are coded**:
 
 ```ts
 // Invariant: <rule in one sentence>
 export function assert<X extends T>(x: X): X { /* ... */ throw new InvariantViolation() }
 ```
 
-Categories that appear in nearly every domain:
-
-| Category | Generic Example | Associated Trap |
-| :--- | :--- | :--- |
-| **Sign and magnitude consistency** | A consumption or decrement never increases inventory or capacity; it is subtracted. | Accumulating a reduction as if it were net availability. |
-| **Atomic rollback** | Unlinking or deleting a dependent item deterministically restores the parent's counter or state. | Leaving residual references or metrics after unlinking. |
-| **Absence is not deficit** | With 0 records, emit a calm neutral empty state, not an indicator that infers error. | Treating an empty list or initial state as a system failure. |
-| **Empty collection is server truth ("Empty Array != Fallback")** | An HTTP 200 with `[]` represents 0 records, clearing local caches. | Falling back to local cache when remote array is empty (`data?.length ? data : cache`), resurrecting deleted zombie entities. |
-| **Unit normalization** | Every aggregation or projection converts heterogeneous magnitudes (time, bytes, measures) to the canonical target unit. | Adding milliseconds to seconds, or kilobytes to megabytes without conversion. |
-| **Entity identity** | Every entity created on the client carries a valid identifier for the target schema. | Malformed IDs rejected by the database or API. |
-
-> [!IMPORTANT]
-> If the project already declares its invariants in `.agents/rules/`, **those take precedence**. Do not override the project rule with the generic table.
+Common cross-domain invariants to check before coding: **sign/magnitude consistency** (decrements never add), **atomic rollback** (unlinking restores parent counters), **absence is not deficit** (0 records -> calm empty state), **empty array is server truth** (`[]` clears local cache, never falls back to stale cache), **unit normalization**, **entity identity**, and **export/backup/purge round-trip** (persisted fields survive backup/restore and clear on purge). Project-specific invariants in `.agents/rules/` always take precedence.
 
 ### 4. Security and Data
 
@@ -95,6 +84,7 @@ Categories that appear in nearly every domain:
 ### 7. Deliverables
 
 - Clean, concise code following project patterns.
+- **Public Surface & Docs Parity:** Any change to CLI flags, defaults, `.gripm/config.json` schema, or MCP tools MUST update in the same diff: `README.md` (and localized variants), `llms.txt`, affected `SKILL.md` / `.agents/rules/`, and add/update an ADR if an invariant changes.
 - Brief technical breakdown in the final summary / PR (Standalone Mode) or in the `[TECH ARCHITECTURE]` section of the sprint spec (Tracked Mode).
 - Confirmation that verification is green (`npx -y @gripm/playbook verify` / `npx -y @gripm/playbook gate --diff` in Standalone Mode, or `npx -y @gripm/playbook gate submit <ID>` in Tracked Mode).
 
@@ -116,6 +106,7 @@ Speculative over-engineering is the default vice of an AI agent. Faced with a ta
 **2. Mandatory reuse before creation.** Before writing a helper or installing a package: inspect the repository for existing utilities, and consider the language standard library. A third-party dependency to solve a ten-line operation is a defect, not a decision. **Inspect Setup First (tests):** Before authoring a new test file, inspect the test runner's global `setupFiles` and shared test utilities (`test-utils`) to avoid re-declaring global polyfills (`window.matchMedia`, `ResizeObserver`, `localStorage`, `scrollIntoView`), environment stubs, or provider wrappers.
 
 **3. Blast radius mapping before editing.** Identify all contact points the change may affect (callers, tests, fixtures, exports, configuration, documentation) before modifying code. "Never break what already works" is a planning requirement, not a matter of good intent.
+   - **Cross-Cutting Mode/Flag Propagation Checklist:** Whenever introducing a new calculation mode, filter, or visibility flag, explicitly enumerate and inspect all secondary consumers before writing code - dashboards/charts, reports/summaries, detail views, exports/backups, and external channels (APIs, webhooks, notifications) - so the new mode or flag is never wired only to the primary screen while leaking inconsistent behavior across secondary surfaces.
 
 **4. Mandatory honest closure.** Every intervention ends by declaring, in one or two lines: **what was not tested, what was consciously skipped, and what residual risk remains for the user.** A report that only lists what worked is an incomplete report, however well-intentioned.
 
@@ -236,6 +227,7 @@ Follow this diagnostic protocol:
 - [ ] Targeted inner-loop tests are green and single outer-loop compliance gate passed (no redundant back-to-back full-suite runs)
 - [ ] Taskless diff & pyramid check passed (`npx -y @gripm/playbook verify` / `npx -y @gripm/playbook gate --diff` in Standalone Mode) or ACs checked (`- [x]`) and `submit` passed (Tracked Mode)
 - [ ] Repository health score maintained or improved (no new LOC violations or anti-slop debt)
+- [ ] Public surface docs (`README.md`, `llms.txt`, `SKILL.md`, ADRs) updated in the same diff when CLI flags, defaults, schemas, or MCP tools changed
 - [ ] Project invariants respected (`.agents/rules/` if present)
 - [ ] No secrets or sensitive data in code
 - [ ] No performance regression on touched paths
