@@ -1,7 +1,9 @@
 ---
 id: DEV-424
 title: Web discoverability, SEO metadata, robots-sitemap, absolute npm README images, and llms.txt sync
-status: ready
+status: done
+releasedAt: "v1.15.0"
+milestone: "1.15.0"
 type: feature
 priority: medium
 labels:
@@ -9,7 +11,7 @@ labels:
   - discoverability
   - docs
 created_date: '2026-12-25'
-updated_date: '2026-12-25'
+updated_date: '2026-12-26'
 ---
 
 ## Description

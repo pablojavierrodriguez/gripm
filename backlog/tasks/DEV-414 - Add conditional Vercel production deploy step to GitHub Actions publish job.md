@@ -1,10 +1,11 @@
 ---
 id: DEV-414
 title: "Add conditional Vercel production deploy step to GitHub Actions publish job"
-status: ready
+status: done
+releasedAt: "v1.15.0"
 claimed_by: "antigravity:0edb4890-3232-4bd3-ab9e-1c64c2bddd5e"
 created_date: '2026-12-24'
-updated_date: '2026-12-24'
+updated_date: '2026-12-26'
 labels:
   - "ci"
   - "deploy"

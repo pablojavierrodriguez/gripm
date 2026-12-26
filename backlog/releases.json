@@ -5,7 +5,7 @@
     "version": "1.15.0",
     "date": "2026-12-25",
     "targetDate": "2026-12-25",
-    "status": "unreleased",
+    "status": "released",
     "title": "v1.15.0 - Automatic Release Archiving, Canonical Config Schema, and Web Discoverability",
     "summary": "Minor release 1.15.0 of Gripm Board: automatic release archiving into backlog/archive/vX.Y.Z/ with on-demand History loading and cross-zone ID integrity, single canonical .gripm/config.json schema with pure Kanban defaults and backwards-compatible read normalization, SEO and web discoverability upgrades (OpenGraph, JSON-LD, robots.txt, sitemap.xml, Google Search Console verification, synced 22-tool llms.txt, and absolute npm README images), plus production deploy and static CI guardrail hardening.",
     "scopeNotes": "Minor release 1.15.0: automatic release archiving, canonical config schema, web discoverability, and deploy/CI hardening.",
