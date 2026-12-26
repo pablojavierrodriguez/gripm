@@ -38,10 +38,40 @@ console.log(`\n  ${c.bold('gripm')} ${c.dim('·')} Verificando sincronización d
 const cwd = process.cwd();
 const currentRepoDir = fs.existsSync(path.join(cwd, 'backlog/tasks')) ? cwd : ROOT_DIR;
 const tasksDir = path.join(currentRepoDir, 'backlog/tasks');
+const archiveDir = path.join(currentRepoDir, 'backlog/archive');
 if (!fs.existsSync(tasksDir)) {
   console.log(`  ${c.dim('ℹ')} No se encontró carpeta backlog/tasks. Omitiendo verificación.\n`);
   process.exit(0);
 }
+
+function collectArchiveTaskFiles(dir) {
+  if (!fs.existsSync(dir)) return [];
+  const results = [];
+  function walk(current) {
+    let entries;
+    try {
+      entries = fs.readdirSync(current, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const entry of entries) {
+      const fullPath = path.join(current, entry.name);
+      if (entry.isDirectory()) {
+        walk(fullPath);
+      } else if (entry.isFile() && entry.name.endsWith('.md')) {
+        results.push({
+          file: entry.name,
+          relPath: path.relative(currentRepoDir, fullPath).replace(/\\/g, '/'),
+          filePath: fullPath,
+        });
+      }
+    }
+  }
+  walk(dir);
+  return results;
+}
+
+const archivedDiskFiles = collectArchiveTaskFiles(archiveDir);
 
 /**
  * Obtiene la lista de archivos actualmente staged en el índice de Git.
@@ -255,7 +285,15 @@ if (fs.existsSync(releasesJsonPath)) {
     for (const rel of releases) {
       if (rel.status === 'released' && Array.isArray(rel.itemCodes)) {
         for (const code of rel.itemCodes) {
-          const entry = taskEntries.find(e => e.file.toLowerCase().startsWith(code.toLowerCase() + ' ') || e.file.toLowerCase().startsWith(code.toLowerCase() + '-'));
+          let entry = taskEntries.find(e => e.file.toLowerCase().startsWith(code.toLowerCase() + ' ') || e.file.toLowerCase().startsWith(code.toLowerCase() + '-'));
+          if (!entry && archivedDiskFiles.length > 0) {
+            const arch = archivedDiskFiles.find(a => a.file.toLowerCase().startsWith(code.toLowerCase() + ' ') || a.file.toLowerCase().startsWith(code.toLowerCase() + '-'));
+            if (arch) {
+              try {
+                entry = { file: arch.relPath, filePath: arch.filePath, content: fs.readFileSync(arch.filePath, 'utf8') };
+              } catch {}
+            }
+          }
           if (entry) {
             const statusMatch = entry.content.match(/^status:\s*['"]?([A-Za-z0-9_-]+)['"]?/m);
             const status = (statusMatch ? statusMatch[1] : '').toLowerCase();
@@ -329,12 +367,12 @@ const allDiskFiles = fs.existsSync(tasksDir)
 const stagedContentByFile = new Map(taskEntries.map(e => [e.file, e.content]));
 const idGroups = new Map();
 
-function registerCollisionCandidate(fileName, raw, isStagedEntry) {
+function registerCollisionCandidate(fileName, raw, isStagedEntry, zone = 'tasks') {
   const fmBlock = raw.match(/^---\r?\n([\s\S]*?)\r?\n---/);
   if (!fmBlock) return;
   const fmBody = fmBlock[1];
   const dupIdMatch = fmBody.match(/^id:\s*['"]?([A-Za-z0-9_-]+)['"]?/m);
-  const parsedId = dupIdMatch ? dupIdMatch[1].trim() : fileName.split(' - ')[0].trim();
+  const parsedId = dupIdMatch ? dupIdMatch[1].trim() : path.basename(fileName).split(' - ')[0].trim();
   if (!parsedId) return;
   const dupStatusMatch = fmBody.match(/^status:\s*['"]?([A-Za-z0-9_-]+)['"]?/m);
   const parsedStatus = dupStatusMatch ? dupStatusMatch[1].toLowerCase() : '(missing)';
@@ -347,6 +385,7 @@ function registerCollisionCandidate(fileName, raw, isStagedEntry) {
     status: parsedStatus,
     sprintId: parsedSprint,
     staged: isStagedEntry,
+    zone,
   });
 }
 
@@ -360,14 +399,22 @@ for (const fileName of allDiskFiles) {
       continue;
     }
   }
-  registerCollisionCandidate(fileName, raw, isStagedEntry);
+  registerCollisionCandidate(fileName, raw, isStagedEntry, 'tasks');
+}
+
+// DEV-422: Scan backlog/archive/** for ID uniqueness across active and archived tasks
+for (const arch of archivedDiskFiles) {
+  try {
+    const raw = fs.readFileSync(arch.filePath, 'utf8');
+    registerCollisionCandidate(arch.relPath, raw, false, 'archive');
+  } catch {}
 }
 
 // En --hook mode, un archivo recién creado y stageado podría no existir en diskEntries previas si git rm/rename, pero sí existe en WD o index.
 if (isHookMode) {
   for (const entry of taskEntries) {
     if (allDiskFiles.includes(entry.file)) continue;
-    registerCollisionCandidate(entry.file, entry.content, true);
+    registerCollisionCandidate(entry.file, entry.content, true, 'tasks');
   }
 }
 
@@ -376,8 +423,9 @@ for (const [dupId, copies] of idGroups.entries()) {
   const fileList = copies.map(entry => `"${entry.file}" [${entry.status}]`).join(' y ');
   const touchesActiveSprint = copies.some(entry => entry.sprintId && activeSprintIds.has(entry.sprintId));
   const hasNonHistoricalStatus = copies.some(entry => !HISTORICAL_TASK_STATUSES.has(entry.status));
+  const crossesTasksAndArchive = copies.some(entry => entry.zone === 'tasks') && copies.some(entry => entry.zone === 'archive');
 
-  if (isStrictMode || touchesActiveSprint || hasNonHistoricalStatus) {
+  if (isStrictMode || touchesActiveSprint || hasNonHistoricalStatus || crossesTasksAndArchive) {
     console.error(`  ${c.red('✖')} [Error de Unicidad] El ID de tarea "${dupId}" está duplicado en ${fileList}.`);
     errorsFound++;
   } else {

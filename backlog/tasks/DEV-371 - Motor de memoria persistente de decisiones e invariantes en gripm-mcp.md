@@ -1,9 +1,9 @@
 ---
 id: DEV-371
 title: "Motor de memoria persistente de decisiones e invariantes en gripm-mcp"
-status: draft
+status: ideas
 created_date: '2026-11-14'
-updated_date: '2026-11-14'
+updated_date: '2026-12-25'
 labels:
   - "mcp"
   - "memory"

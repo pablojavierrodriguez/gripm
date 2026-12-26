@@ -25,7 +25,12 @@ console.log('🧪 Iniciando verificación geométrica de densidad UX (DEV-321)..
 console.log('\n--- Test 1: Presupuesto horizontal de Header (1366x768 y 1280x800) ---');
 {
   const headerPath = path.join(ROOT, 'src', 'components', 'Header.tsx');
-  const headerContent = fs.readFileSync(headerPath, 'utf8');
+  const headerTabsPath = path.join(ROOT, 'src', 'components', 'header', 'HeaderNavTabs.tsx');
+  const headerSelectorPath = path.join(ROOT, 'src', 'components', 'header', 'HeaderProjectSelector.tsx');
+  const headerContent = [headerPath, headerTabsPath, headerSelectorPath]
+    .filter((p) => fs.existsSync(p))
+    .map((p) => fs.readFileSync(p, 'utf8'))
+    .join('\n');
 
   // Invariante 1: No debe existir xl:min-w-[88px] que infle las 5 pestañas
   assert.ok(

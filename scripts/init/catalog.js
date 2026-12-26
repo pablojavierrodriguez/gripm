@@ -35,13 +35,6 @@ const SOLO_PRESET = {
     metrics: false,
     calendar: false
   },
-  enabledTabs: {
-    kanban: true,
-    sprint: false,
-    release: false,
-    timeline: false,
-    metrics: false
-  },
   kanban: {
     showIdeasByDefault: false,
     showDoneHistoryByDefault: false,
@@ -91,13 +84,6 @@ const STANDARD_PRESET = {
     metrics: false,
     calendar: false
   },
-  enabledTabs: {
-    kanban: true,
-    sprint: false,
-    release: true,
-    timeline: false,
-    metrics: false
-  },
   kanban: {
     showIdeasByDefault: false,
     showDoneHistoryByDefault: false,
@@ -135,13 +121,6 @@ const HYBRID_PRESET = {
     timeline: true,
     metrics: true,
     calendar: true
-  },
-  enabledTabs: {
-    kanban: true,
-    sprint: true,
-    release: true,
-    timeline: true,
-    metrics: true
   },
   kanban: {
     showIdeasByDefault: true,

@@ -15,8 +15,11 @@ export {
  * Reads full project backlog (items, releases, sprints) with ZERO disk mutations.
  * Delegates 100% of domain logic to BacklogService (DEV-299).
  */
-export function readProjectBacklog(project: ProjectMeta): ProjectBacklog {
-  return BacklogService.readProjectBacklog(project);
+export function readProjectBacklog(
+  project: ProjectMeta,
+  options?: { includeArchived?: boolean }
+): ProjectBacklog {
+  return BacklogService.readProjectBacklog(project, options);
 }
 
 /**

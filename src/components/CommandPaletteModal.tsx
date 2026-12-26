@@ -115,11 +115,7 @@ export const CommandPaletteModal: FC<CommandPaletteModalProps> = ({
   }, [isOpen]);
 
   // Tab feature flags
-  const isSprintTabEnabled = isSprintModuleActive(config) && (
-    config?.enabledTabs?.sprint !== undefined
-      ? config.enabledTabs.sprint
-      : config?.methodology === 'scrum' || config?.methodology === 'scrumban'
-  );
+  const isSprintTabEnabled = isSprintModuleActive(config) && (config?.enabledTabs?.sprint !== false);
   const isReleaseTabEnabled = isReleaseModuleActive(config) && (config?.enabledTabs?.release !== false);
   const isTimelineTabEnabled = isTimelineModuleActive(config) && (config?.enabledTabs?.timeline !== false);
   const isMetricsTabEnabled = isMetricsModuleActive(config) && (config?.enabledTabs?.metrics !== false);

@@ -1,9 +1,9 @@
 ---
 id: DEV-372
 title: "Panel visual de Memoria del Proyecto y Decisiones en el Cockpit Web"
-status: draft
+status: ideas
 created_date: '2026-11-14'
-updated_date: '2026-11-14'
+updated_date: '2026-12-25'
 labels:
   - "ui"
   - "memory"

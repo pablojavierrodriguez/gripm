@@ -112,14 +112,12 @@ export async function runInitWizard(targetRepo = process.cwd(), options = {}) {
   let mode = options.mode || (options.hub || options.multi ? 'multi' : (options.single ? 'single' : basePreset.mode));
   let methodology = options.methodology || basePreset.methodology;
   let modules = { ...basePreset.modules, ...(options.modules || {}) };
-  let enabledTabs = {
-    ...basePreset.enabledTabs,
-    ...(options.enabledTabs || {})
-  };
-
-  // Synchronize options overrides if passed
-  if (options.enabledTabs?.sprint !== undefined) modules.sprint = options.enabledTabs.sprint;
-  if (options.modules?.sprint !== undefined) enabledTabs.sprint = options.modules.sprint;
+  if (options.enabledTabs) {
+    if (options.enabledTabs.sprint !== undefined && options.modules?.sprint === undefined) modules.sprint = Boolean(options.enabledTabs.sprint);
+    if (options.enabledTabs.release !== undefined && options.modules?.release === undefined) modules.release = Boolean(options.enabledTabs.release);
+    if (options.enabledTabs.timeline !== undefined && options.modules?.timeline === undefined) modules.timeline = Boolean(options.enabledTabs.timeline);
+    if (options.enabledTabs.metrics !== undefined && options.modules?.metrics === undefined) modules.metrics = Boolean(options.enabledTabs.metrics);
+  }
 
   let estimation = options.estimation || { ...basePreset.estimation };
   let kanban = options.kanban || { ...basePreset.kanban };
@@ -199,7 +197,6 @@ export async function runInitWizard(targetRepo = process.cwd(), options = {}) {
         methodology = chosenPreset.methodology;
         mode = chosenPreset.mode;
         modules = { ...chosenPreset.modules };
-        enabledTabs = { ...chosenPreset.enabledTabs };
         estimation = { ...chosenPreset.estimation };
         kanban = { ...chosenPreset.kanban };
         installSkill = chosenPreset.assets.skill;
@@ -259,7 +256,12 @@ export async function runInitWizard(targetRepo = process.cwd(), options = {}) {
       methodology = options.methodology || chosenPreset.methodology;
       mode = options.mode || (options.hub || options.multi ? 'multi' : (options.single ? 'single' : chosenPreset.mode));
       modules = { ...chosenPreset.modules, ...(options.modules || {}) };
-      enabledTabs = { ...chosenPreset.enabledTabs, ...(options.enabledTabs || {}) };
+      if (options.enabledTabs) {
+        if (options.enabledTabs.sprint !== undefined && options.modules?.sprint === undefined) modules.sprint = Boolean(options.enabledTabs.sprint);
+        if (options.enabledTabs.release !== undefined && options.modules?.release === undefined) modules.release = Boolean(options.enabledTabs.release);
+        if (options.enabledTabs.timeline !== undefined && options.modules?.timeline === undefined) modules.timeline = Boolean(options.enabledTabs.timeline);
+        if (options.enabledTabs.metrics !== undefined && options.modules?.metrics === undefined) modules.metrics = Boolean(options.enabledTabs.metrics);
+      }
       estimation = options.estimation || { ...chosenPreset.estimation };
       kanban = options.kanban || { ...chosenPreset.kanban };
       if (options.skill === undefined) installSkill = chosenPreset.assets.skill;
@@ -302,12 +304,12 @@ export async function runInitWizard(targetRepo = process.cwd(), options = {}) {
     projectId,
     codePrefix,
     mode,
+    locale: language,
     language,
     profile,
     governanceTier,
     methodology,
     modules,
-    enabledTabs,
     verifyCommand: verifyCommand || null,
     recommendedProfile,
     auditReport: auditReport ? { score: auditReport.score, summary: auditReport.summary } : null,
@@ -336,11 +338,10 @@ export async function runInitWizard(targetRepo = process.cwd(), options = {}) {
       projectName,
       projectId,
       codePrefix,
-      language,
+      locale: language,
       mode,
       methodology,
       modules,
-      enabledTabs,
       kanban,
       estimation,
       verifyCommand,
@@ -350,8 +351,10 @@ export async function runInitWizard(targetRepo = process.cwd(), options = {}) {
       automation: installPlaybook ? normalizedPlaybookOptions.automation : undefined
     }, isEnOutput);
     results.gripmConfig = true;
-    results.enabledTabs = savedConfig.enabledTabs;
+    results.locale = savedConfig.locale;
     results.modules = savedConfig.modules;
+    results.visibleCardMetadata = savedConfig.visibleCardMetadata;
+    results.archive = savedConfig.archive;
     results.verifyCommand = savedConfig.verifyCommand || null;
 
     // 2. Tasks directory

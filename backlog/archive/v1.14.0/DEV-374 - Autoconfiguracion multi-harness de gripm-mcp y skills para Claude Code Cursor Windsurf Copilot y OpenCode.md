@@ -1,10 +1,11 @@
 ---
 id: DEV-374
 title: "Autoconfiguracion multi-harness de gripm-mcp y skills para Claude Code Cursor Windsurf Copilot y OpenCode"
-status: ready
+status: done
+releasedAt: "v1.14.0"
 claimed_by: "antigravity:0edb4890-3232-4bd3-ab9e-1c64c2bddd5e"
 created_date: '2026-11-14'
-updated_date: '2026-12-22'
+updated_date: '2026-12-24'
 labels:
   - "mcp"
   - "onboarding"
@@ -15,7 +16,7 @@ dependencies:
   - "DEV-373"
 priority: high
 type: feature
-milestone: "1.13.0"
+milestone: "1.14.0"
 ---
 
 ## Description

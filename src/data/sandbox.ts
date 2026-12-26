@@ -145,7 +145,7 @@ export function resetSandbox(): void {
 
 export const sandboxAdapter: GripmApi = {
   // --- Tablero -------------------------------------------------------------
-  async fetchBoardData() {
+  async fetchBoardData(_options?: { includeArchived?: boolean }) {
     return clone(state);
   },
 

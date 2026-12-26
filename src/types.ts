@@ -107,6 +107,9 @@ export interface BacklogItem {
   isDeleted?: boolean;
   deletedAt?: string;
   previousStatus?: ItemStatus; // Status before soft-delete, for restore
+  // DEV-422: Archived task metadata (backlog/archive/<version>/)
+  archived?: boolean;
+  archivePath?: string;
 }
 
 export type ReleaseStatus = 'unreleased' | 'released';
@@ -206,6 +209,11 @@ export interface ModulesConfig {
   metrics?: boolean;
 }
 
+export interface ArchiveConfig {
+  autoOnRelease?: boolean;
+  includeDismissed?: boolean;
+}
+
 export interface GripmConfig {
   theme?: 'dark' | 'light' | 'system';
   density?: 'comfortable' | 'compact';
@@ -214,6 +222,7 @@ export interface GripmConfig {
   mode?: 'single' | 'multi';
   modules?: ModulesConfig;
   modulesList?: string[];
+  /** @deprecated Legacy alias normalized into `modules` on read (DEV-423). */
   enabledTabs?: {
     kanban?: boolean;
     sprint?: boolean;
@@ -224,6 +233,7 @@ export interface GripmConfig {
   kanban?: KanbanSettings;
   estimation?: EstimationConfig;
   visibleCardMetadata?: VisibleCardMetadata;
+  archive?: ArchiveConfig;
   rankingEnabled?: boolean;
   autoSave?: boolean;
   calendarExport?: boolean;

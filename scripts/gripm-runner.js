@@ -19,9 +19,12 @@ import { findAvailablePort } from './portUtils.js';
 import { parsePlaybookCliOptions } from './init/playbookOptions.js';
 import { runGripmPlaybookSync } from './init/playbookSync.js';
 import { runMcpMultiHarnessSetup } from './init/mcpSetup.js';
-import { parseUniversalExport, formatTaskMarkdown } from '../src/utils/universalImporter.ts';
 import { runAddCommand, printAddHelp } from './cliAdd.ts';
 import { runExportCommand, printExportHelp } from './cliExport.ts';
+import { runArchiveCommand, printArchiveHelp } from './cliArchive.ts';
+import { printAuditHelp, printInitHelp, printMainHelp, printMcpHelp, printPlaybookHelp, printImportHelp } from './cliHelp.js';
+import { runImportCommand } from './cliImport.js';
+import { runInitSubcommand } from './cliInitDispatch.js';
 import { runCli as runAuditCli } from '@gripm/playbook/audit-engine';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -64,163 +67,6 @@ function isHelpFlag(arg) {
 
 function hasHelpFlag(argList) {
   return Array.isArray(argList) && argList.some(isHelpFlag);
-}
-
-function printAuditHelp() {
-  console.log(`
-  gripm audit - Static code health and quality audit
-
-  Usage:
-    gripm audit [options] [path]
-
-  Description:
-    Runs a static repository diagnostic analyzing line-count (LOC) budgets,
-    quality suppressions (@ts-ignore, eslint-disable), test coverage infrastructure, and TODO markers.
-
-  Options:
-    --format json, --json          Emit structured JSON output only
-    --strict                       Exit with code 1 on critical violations (>= 1000 LOC or suppressions)
-    --quiet, -q                    Quiet mode with minimal one-line summary
-    --repo, -r <path>              Target directory to inspect (default: current directory)
-    --max, --max-lines <n>         Hard line-count ceiling per file (default: 1000)
-    --warn, --warn-lines <n>       Warning line-count threshold (default: 500)
-    --exclude <pattern>            Additional exclusion pattern
-    --help, -h                     Show this help
-`);
-}
-
-function printMainHelp() {
-  console.log(`
-  gripm CLI - Local-first Git backlog and AI agent cockpit
-
-  Usage:
-    gripm [options]                Launch Gripm Board in the browser (default)
-    gripm <command> [options]      Run a specific subcommand
-
-  Commands:
-    gripm add "<title>" [options]  Quick task capture from the terminal without opening the browser
-    gripm export [options]         Generate consolidated BACKLOG.md on demand (--out, --check)
-    gripm audit [options]          Static code health, LOC budget, and quality audit
-    gripm mcp                      Start the stdio MCP server for AI agents
-    gripm mcp --setup              Auto-configure gripm-mcp for Claude Code, Cursor, VS Code Copilot, Windsurf, OpenCode
-    gripm playbook sync            Synchronize Gripm Playbook materials into the current project
-    gripm import --file <path>     Import tasks from Jira, Linear, or CSV into the local backlog
-
-  Cockpit Options:
-    --port, -p <port>              Web server port (default: 4100)
-    --host <host>                  Bind address (default: 127.0.0.1)
-    --repo, -r <path>              Target project directory (default: current directory)
-    --dev                          Start in Vite HMR development mode (requires devDependencies)
-    --no-open                      Do not open the browser automatically
-    --single                       Force single-project mode
-    --hub, --multi                 Open in multi-project hub mode
-
-  Initialization & Management Options:
-    --init                         Configure Gripm Board in the current project
-    --lite, --solo, --minimal      Lite AI-First / Zero-Ceremony preset (Kanban + MCP + mechanical gates)
-    --standard                     Standard Board + Playbook preset (Kanban + Releases + pragmatic Playbook)
-    --strict                       Strict Governance preset (Full Agile + strict gates + 1000 LOC ceiling)
-    --hybrid, --full               Hybrid Team / Agile preset (Sprints, Releases, Changelog, AGENTS.md)
-    --preset <tier>                Select preset: lite, standard, strict, solo, hybrid (aliases: minimal, full)
-    --tier <lite|standard|strict>  Governance adoption tier aligned with @gripm/playbook
-    --language, --lang <es|en>     Project language for scaffolding and templates (default: en)
-    --with-playbook, --playbook    Also install Gripm Playbook (@gripm/playbook) agent roles
-    --no-playbook                  Skip Gripm Playbook installation (keep repository clean)
-    --playbook-harness <id>        Playbook harness; repeatable
-    --playbook-skills <list>       Comma-separated skill selection, "all", or "none"
-    --playbook-rules <list>        Playbook rules selection
-    --playbook-scripts <list>      Playbook scripts selection
-    --playbook-docs <list>         Playbook docs selection
-    --playbook-preset <value>      Rigor: pragmatic or strict
-    --playbook-automation <value>  Automated or manual delivery
-    --yes, -y                      Accept defaults non-interactively (for CI / scripts)
-    --uninstall, --clean           Detach gripm from this repository (never deletes backlog/)
-    --global, --all                With --uninstall: also purge global device registry
-    --remove-agents                With --uninstall: remove agent skill and AGENTS.md
-
-  General Options:
-    --version, -v                  Show installed version
-    --help, -h                     Show this help
-
-  AI Agent Integration (MCP):
-    For clients like Cursor, Claude Code, or Antigravity, you can also configure
-    the 'gripm-mcp' stdio command directly (bundled with @gripm/board).
-`);
-}
-
-function printMcpHelp() {
-  console.log(`
-  gripm mcp - Model Context Protocol (MCP) server for AI agents
-
-  Usage:
-    gripm mcp [options]
-    gripm mcp --setup [options]
-    gripm-mcp [options]
-
-  Description:
-    Starts the Gripm MCP server over stdio (JSON-RPC 2.0), or with --setup
-    non-destructively merges gripm-mcp entries into project harness configs
-    (.mcp.json, .cursor/mcp.json, .vscode/mcp.json, .windsurf/mcp.json, opencode.json).
-
-  Options:
-    --setup                        Non-destructively configure gripm-mcp in project harness JSON files
-    --harness <list>               Comma-separated harnesses (claude,cursor,copilot,windsurf,opencode,all)
-    --all                          Configure all supported project-level harnesses
-    --dry-run                      With --setup: preview changes without writing files
-    --repo, -r <path>              Target repository path (default: current directory)
-    --version, -v                  Show installed version
-    --help, -h                     Show this help
-`);
-}
-
-function printPlaybookHelp() {
-  console.log(`
-  gripm playbook - Gripm Playbook tools and synchronization
-
-  Usage:
-    gripm playbook sync [options]
-
-  Commands:
-    sync                           Synchronize Gripm Playbook files and templates into the current project
-
-  Options:
-    --repo, -r <path>              Target project directory (default: current directory)
-    --skills <list>                Sync specific skills without overwriting local git rules
-    --commands, --slash-commands   Sync slash commands only while preserving local git rules
-    --tier <lite|standard|strict>  Target governance tier for synced templates
-    --harness <id>                 Target harness adapter (repeatable)
-    --preserve-git-rules           Explicitly preserve local .agents/rules/git-workflow.md
-    --branch, -b <branch>          Remote Git branch to synchronize (default: main)
-    --remote <url>                 Remote Gripm Playbook repository URL
-    --dry-run                      Preview changes without writing to disk
-    --force                        Overwrite existing files
-    --help, -h                     Show this help
-
-  Note:
-    This command synchronizes Gripm Playbook materials into a project; it does not install @gripm/playbook as a standalone CLI.
-`);
-}
-
-function printImportHelp() {
-  console.log(`
-  gripm import - Universal offline backlog importer (Jira, Linear, CSV)
-
-  Usage:
-    gripm import --file <path> [options]
-    gripm import -f <path> [options]
-
-  Description:
-    Parses a Jira (JSON or CSV), Linear (CSV or JSON), or generic CSV export,
-    converting each item into an individual Markdown task in backlog/tasks/
-    100% locally with zero cloud calls.
-
-  Options:
-    --file, -f <path>              Path to the file to import (JSON, CSV, or MD) [Required]
-    --repo, -r <path>              Target repository path (default: current directory)
-    --prefix <prefix>              Task code prefix (e.g., DEV, TASK)
-    --dry-run                      Preview detected tasks without writing to disk
-    --help, -h                     Show this help
-`);
 }
 
 async function main() {
@@ -270,7 +116,7 @@ async function main() {
   }
 
   const command = nonFlagArgs[0];
-  if (command && !['mcp', 'playbook', 'help', 'import', 'add', 'audit', 'export'].includes(command)) {
+  if (command && !['init', 'archive', 'mcp', 'playbook', 'help', 'import', 'add', 'audit', 'export'].includes(command)) {
     console.error(`Unknown command: "${command}". Run "gripm --help" to see available commands.`);
     process.exitCode = 1;
     return;
@@ -279,6 +125,14 @@ async function main() {
   // Handle 'help' subcommand alias
   if (command === 'help') {
     const sub = nonFlagArgs[1];
+    if (sub === 'init') {
+      printInitHelp();
+      process.exit(0);
+    }
+    if (sub === 'archive') {
+      printArchiveHelp();
+      process.exit(0);
+    }
     if (sub === 'audit') {
       printAuditHelp();
       process.exit(0);
@@ -325,6 +179,16 @@ async function main() {
       process.exit(0);
     }
     await runAddCommand(args);
+    return;
+  }
+
+  // DEV-422: Handle 'archive' subcommand
+  if (command === 'archive') {
+    if (hasHelpFlag(args)) {
+      printArchiveHelp();
+      process.exit(0);
+    }
+    runArchiveCommand(args.slice(1));
     return;
   }
 
@@ -406,106 +270,13 @@ async function main() {
       printImportHelp();
       process.exit(0);
     }
-
-    const fileIdx = args.findIndex(a => a === '--file' || a === '-f');
-    const filePath = fileIdx !== -1 ? args[fileIdx + 1] : undefined;
-    if (!filePath) {
-      console.error('Error: Specify the file to import with --file <path> or -f <path>.');
-      console.error('Run "gripm import --help" to see available options.');
-      process.exitCode = 1;
-      return;
-    }
-
-    const absoluteFilePath = path.resolve(filePath);
-    if (!fs.existsSync(absoluteFilePath)) {
-      console.error(`Error: File "${filePath}" does not exist.`);
-      process.exitCode = 1;
-      return;
-    }
-
-    const repoIdx = args.findIndex(a => a === '--repo' || a === '-r');
-    const targetRepo = repoIdx !== -1 && args[repoIdx + 1] ? path.resolve(args[repoIdx + 1]) : process.cwd();
-    const dryRun = args.includes('--dry-run');
-    const prefixIdx = args.findIndex(a => a === '--prefix');
-    const customPrefix = prefixIdx !== -1 ? args[prefixIdx + 1]?.toUpperCase() : undefined;
-
-    const fileContent = fs.readFileSync(absoluteFilePath, 'utf8');
-    const result = parseUniversalExport(fileContent);
-
-    if (result.items.length === 0) {
-      console.log(`\n  ${c.yellow('▲')}  No tasks detected to import in ${path.basename(filePath)} (${result.label}).`);
-      return;
-    }
-
-    console.log(`\n  ${c.cyan('ℹ')}  ${c.bold(result.label)}`);
-
-    const tasksDir = path.join(targetRepo, 'backlog/tasks');
-    if (!dryRun && !fs.existsSync(tasksDir)) {
-      fs.mkdirSync(tasksDir, { recursive: true });
-    }
-
-    // Determine prefix and max numeric ID
-    let prefix = customPrefix;
-    let maxNum = 0;
-
-    if (fs.existsSync(tasksDir)) {
-      const taskFiles = fs.readdirSync(tasksDir).filter(f => f.endsWith('.md'));
-      const prefixCounts = {};
-      for (const f of taskFiles) {
-        const m = f.match(/^([A-Za-z0-9_-]+)-(\d+)/);
-        if (m) {
-          const p = m[1].toUpperCase();
-          const n = parseInt(m[2], 10);
-          prefixCounts[p] = (prefixCounts[p] || 0) + 1;
-          if (n > maxNum) maxNum = n;
-        }
-      }
-      if (!prefix) {
-        let bestPrefix = '';
-        let maxCount = 0;
-        for (const [p, count] of Object.entries(prefixCounts)) {
-          if (count > maxCount) {
-            maxCount = count;
-            bestPrefix = p;
-          }
-        }
-        if (bestPrefix) prefix = bestPrefix;
-      }
-    }
-
-    if (!prefix) {
-      const identity = resolveProjectIdentity(targetRepo);
-      prefix = identity.codePrefix || 'TASK';
-    }
-
-    console.log(`  ${c.dim('Task prefix:')} ${c.bold(prefix)} (next ID: ${prefix}-${String(maxNum + 1).padStart(3, '0')})`);
-    if (dryRun) {
-      console.log(`  ${c.yellow('Dry-run mode (--dry-run):')} No files will be modified.\n`);
-    }
-
-    let importedCount = 0;
-    for (const item of result.items) {
-      maxNum++;
-      const taskId = `${prefix}-${String(maxNum).padStart(3, '0')}`;
-      const cleanTitle = (item.title || 'Untitled').replace(/[/\\?%*:|"<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 120);
-      const filename = `${taskId} - ${cleanTitle}.md`;
-      const taskContent = formatTaskMarkdown(item, taskId);
-
-      if (dryRun) {
-        console.log(`  [DRY-RUN] ${taskId} · ${item.title} (${item.status}, ${item.priority})`);
-      } else {
-        fs.writeFileSync(path.join(tasksDir, filename), taskContent, 'utf8');
-      }
-      importedCount++;
-    }
-
-    if (dryRun) {
-      console.log(`\n  ${c.green('✔')}  Dry-run complete: ${importedCount} tasks ready to import.`);
-    } else {
-      console.log(`\n  ${c.green('✔')}  Imported ${importedCount} tasks into backlog/tasks/`);
-      console.log(`  ${c.dim('Run "gripm export" if you need to generate a consolidated BACKLOG.md.')}`);
-    }
+    runImportCommand(args, c);
     return;
+  }
+
+  if (command === 'init' && hasHelpFlag(args)) {
+    printInitHelp();
+    process.exit(0);
   }
 
   if (args.includes('--version') || args.includes('-v')) {
@@ -562,74 +333,10 @@ async function main() {
   process.env.GRIPM_TARGET_REPO = targetRepo;
   process.env.GRIPM_HOST = host;
 
-  // DEV-042 & DEV-109 & DEV-219: Handle --init flag to bootstrap .gripm/, backlog/, skills, AGENTS.md, gitignore
-  if (args.includes('--init')) {
-    const isYes = args.includes('--yes') || args.includes('-y') || args.includes('--defaults');
-    const isHubInit = args.includes('--hub') || args.includes('--multi');
-    const isSingleInit = args.includes('--single');
-    const langIdx = args.findIndex(a => a === '--language' || a === '--lang');
-    const cliLang = langIdx !== -1 && args[langIdx + 1] ? args[langIdx + 1].toLowerCase() : undefined;
-    const isSolo = args.includes('--solo') || args.includes('--minimal');
-    const isHybrid = args.includes('--hybrid') || args.includes('--full');
-    const isLite = args.includes('--lite');
-    const isStandard = args.includes('--standard');
-    const isStrict = args.includes('--strict');
-    const presetIdx = args.findIndex(a => a === '--preset');
-    const cliPreset = presetIdx !== -1 && args[presetIdx + 1] ? args[presetIdx + 1].toLowerCase() : undefined;
-    const tierIdx = args.findIndex(a => a === '--tier');
-    const cliTier = tierIdx !== -1 && args[tierIdx + 1] ? args[tierIdx + 1].toLowerCase() : undefined;
-    const isWithPlaybook = args.includes('--with-playbook') || args.includes('--playbook');
-    const isNoPlaybook = args.includes('--no-playbook');
-    const isNoBoard = args.includes('--no-board');
-    const isBoard = args.includes('--board');
-    const prefixIdx = args.findIndex(a => a === '--prefix');
-    const cliPrefix = prefixIdx !== -1 && args[prefixIdx + 1] ? args[prefixIdx + 1].toUpperCase() : undefined;
-    const nameIdx = args.findIndex(a => a === '--name');
-    const cliName = nameIdx !== -1 && args[nameIdx + 1] ? args[nameIdx + 1] : undefined;
-    const idIdx = args.findIndex(a => a === '--id');
-    const cliId = idIdx !== -1 && args[idIdx + 1] ? args[idIdx + 1] : undefined;
-    const modeIdx = args.findIndex(a => a === '--mode');
-    const rawMode = modeIdx !== -1 && args[modeIdx + 1] ? args[modeIdx + 1].toLowerCase() : undefined;
-    const cliSpeedMode = rawMode === 'quick' || rawMode === 'granular' ? rawMode : undefined;
-    const cliInstMode = rawMode === 'single' || rawMode === 'multi' ? rawMode : undefined;
-    
-    const initResult = await runInitWizard(targetRepo, {
-      yes: isYes,
-      solo: isSolo,
-      hybrid: isHybrid,
-      lite: isLite,
-      standard: isStandard,
-      strict: isStrict,
-      minimal: isSolo,
-      full: isHybrid,
-      preset: cliPreset,
-      tier: cliTier,
-      profile: cliPreset || (isLite ? 'lite' : (isStandard ? 'standard' : (isStrict ? 'strict' : (isSolo ? 'solo' : (isHybrid ? 'hybrid' : undefined))))),
-      mode: isHubInit ? 'multi' : (isSingleInit ? 'single' : cliInstMode),
-      speedMode: cliSpeedMode,
-      language: cliLang,
-      name: cliName,
-      id: cliId,
-      codePrefix: cliPrefix,
-      board: isNoBoard ? false : (isBoard ? true : undefined),
-      playbook: isNoPlaybook ? false : (isWithPlaybook ? true : undefined),
-      skill: args.includes('--no-skill') ? false : (args.includes('--skill') ? true : undefined),
-      agentsMd: args.includes('--no-agents') ? false : (args.includes('--agents') ? true : undefined),
-      packageJson: args.includes('--no-scripts') ? false : (args.includes('--scripts') ? true : undefined),
-      gitignore: args.includes('--no-gitignore') ? false : (args.includes('--gitignore') ? true : undefined),
-      mcpSetup: args.includes('--no-mcp-setup') ? false : true,
-      mcpHarnesses: (() => {
-        const idx = args.findIndex(a => a === '--mcp-harness' || a === '--mcp-harnesses');
-        return idx !== -1 && args[idx + 1] ? args[idx + 1] : undefined;
-      })(),
-      importTodos: args.includes('--import-todos') || args.includes('--todos') ? true : undefined,
-      playbookOptions: parsePlaybookCliOptions(args),
-      force: args.includes('--force')
-    });
-    if (initResult.success === false) {
-      process.exitCode = 1;
-      return;
-    }
+  // Handle `gripm init` subcommand and `--init` flag
+  if (command === 'init' || args.includes('--init')) {
+    const ok = await runInitSubcommand(targetRepo, args, runInitWizard, parsePlaybookCliOptions);
+    if (!ok) return;
     process.exit(0);
   }
 

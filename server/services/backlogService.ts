@@ -149,6 +149,19 @@ import {
   deleteTask,
   restoreTask
 } from './backlog/taskMutations.ts';
+import {
+  archiveTasks,
+  listArchivedTaskFiles
+} from './archiveService.ts';
+
+export {
+  archiveTasks,
+  getProjectArchiveDir,
+  listArchivedTaskFiles,
+  normalizeReleaseFolderName,
+  type ArchiveTasksOptions,
+  type ArchiveTasksResult
+} from './archiveService.ts';
 
 export class BacklogService {
   /**
@@ -197,6 +210,46 @@ export class BacklogService {
         }
 
         pruneStaleCacheEntries(tasksDir, activePaths);
+      }
+
+      if (options?.includeArchived === true) {
+        const archivedRefs = listArchivedTaskFiles(project);
+        const seenIds = new Set(items.map(it => String(it.code || it.id || '').toUpperCase()).filter(Boolean));
+        let archiveOrderIdx = items.length + 1;
+
+        for (const ref of archivedRefs) {
+          try {
+            const stat = fs.statSync(ref.filePath);
+            const cached = getTaskCacheEntry(ref.filePath);
+
+            let canonical: any;
+            if (cached && cached.mtimeMs === stat.mtimeMs && cached.size === stat.size) {
+              recordCacheHit();
+              canonical = { ...cached.canonical };
+            } else {
+              recordCacheMiss();
+              const raw = fs.readFileSync(ref.filePath, 'utf8');
+              const fallbackId = ref.filename.split(' - ')[0] || ref.filename.replace(/\.md$/, '');
+              const parsed = parseBacklogMd(raw, fallbackId);
+              canonical = mapMarkdownTaskToCanonical(parsed, project, ref.filename, stat);
+              setTaskCacheEntry(ref.filePath, {
+                mtimeMs: stat.mtimeMs,
+                size: stat.size,
+                parsed,
+                canonical: { ...canonical }
+              });
+            }
+
+            const key = String(canonical.code || canonical.id || '').toUpperCase();
+            if (key && seenIds.has(key)) continue;
+            if (key) seenIds.add(key);
+
+            canonical.archived = true;
+            canonical.archivePath = ref.archiveRelPath;
+            if (canonical.order === 0) canonical.order = archiveOrderIdx++;
+            items.push(canonical);
+          } catch {}
+        }
       }
     } else {
       const jsonPath = resolveJsonBacklogPath(project);
@@ -308,17 +361,35 @@ export class BacklogService {
     const includeDeleted = options?.includeDeleted !== false;
 
     if (project) {
-      const tasks = BacklogService.listTasks(project, { includeDeleted: true });
-      const match = tasks.find(t =>
+      const activeTasks = BacklogService.listTasks(project, { includeDeleted: true, includeArchived: false });
+      const activeMatch = activeTasks.find(t =>
         (t.id && t.id.toLowerCase() === cleanId) ||
         (t.code && t.code.toLowerCase() === cleanId)
       );
-      if (match && (includeDeleted || !match.isDeleted)) {
+      if (activeMatch && (includeDeleted || !activeMatch.isDeleted)) {
         return {
           found: true,
           project: { id: project.id, name: project.name, storageType: project.storageType },
-          task: match
+          task: activeMatch
         };
+      }
+
+      // Transparent fallback to backlog/archive/** when not found in active tasks (DEV-422)
+      if (isBacklogMdProject(project) && project.repoPath) {
+        const archivedTasks = BacklogService.listTasks(project, { includeDeleted: true, includeArchived: true });
+        const archivedMatch = archivedTasks.find(t =>
+          t.archived === true && (
+            (t.id && t.id.toLowerCase() === cleanId) ||
+            (t.code && t.code.toLowerCase() === cleanId)
+          )
+        );
+        if (archivedMatch && (includeDeleted || !archivedMatch.isDeleted)) {
+          return {
+            found: true,
+            project: { id: project.id, name: project.name, storageType: project.storageType },
+            task: archivedMatch
+          };
+        }
       }
     }
 
@@ -370,6 +441,26 @@ export class BacklogService {
             const n = parseInt(m[1], 10);
             if (!isNaN(n) && n > maxNum) maxNum = n;
           }
+        }
+      }
+
+      // DEV-422: Scan backlog/archive/** so archived task IDs are never reused
+      const archivedFiles = listArchivedTaskFiles(project);
+      for (const ref of archivedFiles) {
+        const m = ref.filename.match(regex);
+        if (m) {
+          const n = parseInt(m[1], 10);
+          if (!isNaN(n) && n > maxNum) maxNum = n;
+        } else {
+          try {
+            const raw = fs.readFileSync(ref.filePath, 'utf8');
+            const idMatch = raw.match(/^id:\s*['"]?([A-Za-z0-9_-]+)['"]?/m);
+            const fmMatch = idMatch ? idMatch[1].match(regex) : null;
+            if (fmMatch) {
+              const n = parseInt(fmMatch[1], 10);
+              if (!isNaN(n) && n > maxNum) maxNum = n;
+            }
+          } catch {}
         }
       }
     }
@@ -442,9 +533,17 @@ export class BacklogService {
    * Reads full project backlog (items, releases, sprints) with ZERO disk mutations (AC 5).
    * Does NOT auto-close sprints, does NOT auto-write releases.json or sprints.json.
    */
-  static readProjectBacklog = (project: ProjectMeta): ProjectBacklog => {
-    return readProjectBacklog(project, BacklogService.listTasks);
+  static readProjectBacklog = (
+    project: ProjectMeta,
+    options?: { includeArchived?: boolean }
+  ): ProjectBacklog => {
+    return readProjectBacklog(project, BacklogService.listTasks, options);
   };
+
+  /**
+   * Archives closed tasks from backlog/tasks/ into backlog/archive/<version>/.
+   */
+  static archiveTasks = archiveTasks;
 
   /**
    * Reads releases from disk guarded by atomic file lock.

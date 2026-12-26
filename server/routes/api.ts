@@ -143,8 +143,9 @@ export async function handleApiRequest(req: any, res: any): Promise<void> {
       });
     }
 
-    // GET /api/data
+    // GET /api/data (DEV-422: supports ?includeArchived=true for on-demand History)
     if (req.method === 'GET' && (pathname === '/api/data' || url === '/api/data')) {
+      const includeArchived = searchParams.get('includeArchived') === 'true';
       const allItems: any[] = [];
       const allReleases: any[] = [];
       const allSprints: any[] = [];
@@ -155,7 +156,7 @@ export async function handleApiRequest(req: any, res: any): Promise<void> {
         : getVisibleProjects(registry.projects, activeProject);
 
       for (const p of projectsToProcess) {
-        const backlog = readProjectBacklog(p);
+        const backlog = readProjectBacklog(p, { includeArchived });
         const proj = backlog.project || p;
         const docsPath = getProjectDocsPath(proj);
         resolvedProjects.push({
@@ -183,6 +184,35 @@ export async function handleApiRequest(req: any, res: any): Promise<void> {
         updateAvailable: updateInfo || null,
         lastUpdated: new Date().toISOString()
       });
+    }
+
+    // POST /api/archive (DEV-422: archive closed tasks to backlog/archive/<version>/)
+    if (req.method === 'POST' && pathname === '/api/archive') {
+      const body = await getBody(req, res);
+      const projectId = body?.projectId || searchParams.get('projectId') || registry.activeProjectId;
+      const project = (isSingleMode && activeProject)
+        ? activeProject
+        : (registry.projects.find(p => p.id === projectId) || registry.projects[0]);
+      if (!project) return sendJson(res, 400, { error: 'No active project found' });
+
+      try {
+        const result = BacklogService.archiveTasks(project, {
+          release: body?.release,
+          includeDismissed: body?.includeDismissed === true,
+          dryRun: body?.dryRun === true
+        });
+        if (!result.dryRun && (result.archivedCount > 0 || result.dismissedCount > 0)) {
+          broadcastSse('backlog_changed', {
+            projectId: project.id,
+            action: 'archived',
+            count: result.archivedCount + result.dismissedCount,
+            timestamp: Date.now()
+          });
+        }
+        return sendJson(res, 200, result);
+      } catch (err: any) {
+        return sendJson(res, 400, { ok: false, error: err.message || 'Archive failed' });
+      }
     }
 
     // GET /api/updates

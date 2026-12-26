@@ -24,7 +24,7 @@
  * - A check that cannot run is reported as SKIPPED, never as PASSED.
  */
 
-import { execSync } from 'node:child_process';
+import { execFileSync, execSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -63,7 +63,7 @@ function stagedFiles() {
 /** Read the staged content, not the working tree: they can differ. */
 function stagedContent(file) {
   try {
-    return execSync(`git show ":${file}"`, {
+    return execFileSync('git', ['show', `:${file}`], {
       cwd: ROOT,
       encoding: 'utf8',
       maxBuffer: 64 * 1024 * 1024,
@@ -158,8 +158,9 @@ function checkEsmPaths(file, content) {
 
     // Resolve the identifier back to its declaration, so the check judges the
     // actual value rather than the variable name.
+    const escapedIdentifier = identifier.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const declRe = new RegExp(
-      `\\b(?:const|let|var)\\s+${identifier.replace(/\$/g, '\\$')}\\s*=\\s*([^;]+)`,
+      `\\b(?:const|let|var)\\s+${escapedIdentifier}\\s*=\\s*([^;]+)`,
     );
     const decl = content.match(declRe)?.[1];
 
@@ -392,6 +393,57 @@ async function checkMcpBinarySync(filesList, isAllMode) {
   }
 }
 
+// --- 8. Static anti-hanging & security guardrails (DEV-415) -----------------
+
+function checkBareNpx(file, content) {
+  const norm = file.replace(/\\/g, '/');
+  const isWorkflow = norm.startsWith('.github/workflows/');
+  const isScript = norm.startsWith('scripts/');
+  if (!isWorkflow && !isScript) return;
+  if (norm === 'scripts/verify-changes.js' || /scripts\/(test|verify)-/.test(norm)) return;
+
+  const lines = content.split(/\r?\n/);
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    const trimmed = line.trim();
+    if (trimmed.startsWith('#') || trimmed.startsWith('//') || trimmed.startsWith('*')) continue;
+    // In scripts/, only inspect actual command execution calls (not UI help/printed strings)
+    if (isScript && !/\b(exec|execSync|spawn|spawnSync)\s*\(/.test(line)) continue;
+    // Flag `npx <pkg>` without `-y` / `--yes` in commands (exclude local `tsc` / `--no-install`)
+    const match = /\bnpx\s+(?!-y\b|--yes\b|--no-install\b|tsc\b)([a-zA-Z0-9@/_.-]+)/.exec(line);
+    if (match) {
+      fail(
+        `${file}:${i + 1}`,
+        `Uso de \`npx ${match[1]}\` sin flag \`-y\` (riesgo de cuelgue interactivo en CI/agentes).`,
+        `Reemplaza por \`npx -y ${match[1]}\`.`
+      );
+    }
+  }
+}
+
+function checkDynamicRegExp(file, content) {
+  const norm = file.replace(/\\/g, '/');
+  if (!norm.startsWith('scripts/') && !norm.startsWith('server/')) return;
+  if (norm === 'scripts/verify-changes.js' || /scripts\/(test|verify)-/.test(norm)) return;
+
+  const lines = content.split(/\r?\n/);
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    const trimmed = line.trim();
+    if (trimmed.startsWith('//') || trimmed.startsWith('*')) continue;
+    const match = /\bnew\s+RegExp\s*\(\s*`[^`]*\$\{([^}]+)\}/.exec(line);
+    if (match) {
+      const expr = match[1].trim();
+      if (/^(escaped|clean)[A-Z_]/.test(expr)) continue;
+      fail(
+        `${file}:${i + 1}`,
+        `Construccion de \`new RegExp(...)\` con interpolacion sin sanitizar (\`${expr}\`).`,
+        'Usa comparacion literal (`startsWith`/`includes`) o escapa el valor en una variable `escaped*` / `clean*`.'
+      );
+    }
+  }
+}
+
 // --- run ---------------------------------------------------------------------
 
 const isAll = process.argv.includes('--all');
@@ -410,9 +462,12 @@ for (const file of files) {
   if (e === '.yml' || e === '.yaml') {
     checkYamlNoTabs(file, content);
     checkYaml(file, content, pyyaml);
+    checkBareNpx(file, content);
   }
   if (CODE.has(e)) {
     checkEsmPaths(file, content);
+    checkBareNpx(file, content);
+    checkDynamicRegExp(file, content);
   }
   if (CODE.has(e) || e === '.md' || e === '.json' || e === '.sh' || e === '.yml' || e === '.yaml' || e === '.html' || e === '.css') {
     checkCorruption(file, content);

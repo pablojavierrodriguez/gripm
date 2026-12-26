@@ -104,9 +104,9 @@ export function runDeploy(args = process.argv.slice(2), { exec = execSync } = {}
 
   console.log('🚀 Iniciando despliegue de Producción en Vercel...');
   if (isDryRun) {
-    console.log('ℹ️  [dry-run] npx vercel --prod --yes no ejecutado.');
+    console.log('ℹ️  [dry-run] npx -y vercel --prod --yes no ejecutado.');
   } else {
-    exec('npx vercel --prod --yes', { stdio: 'inherit' });
+    exec('npx -y vercel --prod --yes', { stdio: 'inherit' });
     console.log('\n✅ Despliegue de producción completado exitosamente.');
     console.log('🌐 URL Canónica: https://gripm.vercel.app');
   }

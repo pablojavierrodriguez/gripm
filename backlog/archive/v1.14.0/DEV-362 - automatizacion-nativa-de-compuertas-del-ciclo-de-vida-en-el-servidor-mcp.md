@@ -1,10 +1,11 @@
 ---
 id: DEV-362
 title: "Automatizacion nativa de compuertas del ciclo de vida en el servidor MCP (start, submit, certify, unblock)"
-status: ready
+status: done
+releasedAt: "v1.14.0"
 claimed_by: "antigravity:0edb4890-3232-4bd3-ab9e-1c64c2bddd5e"
 created_date: '2026-11-02'
-updated_date: '2026-12-22'
+updated_date: '2026-12-24'
 labels:
   - "mcp"
   - "automation"

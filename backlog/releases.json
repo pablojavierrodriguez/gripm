@@ -1,11 +1,33 @@
 [
   {
+    "id": "rel-1-15-0",
+    "projectId": "gripm",
+    "version": "1.15.0",
+    "date": "2026-12-25",
+    "targetDate": "2026-12-25",
+    "status": "unreleased",
+    "title": "v1.15.0 - Automatic Release Archiving, Canonical Config Schema, and Web Discoverability",
+    "summary": "Minor release 1.15.0 of Gripm Board: automatic release archiving into backlog/archive/vX.Y.Z/ with on-demand History loading and cross-zone ID integrity, single canonical .gripm/config.json schema with pure Kanban defaults and backwards-compatible read normalization, SEO and web discoverability upgrades (OpenGraph, JSON-LD, robots.txt, sitemap.xml, Google Search Console verification, synced 22-tool llms.txt, and absolute npm README images), plus production deploy and static CI guardrail hardening.",
+    "scopeNotes": "Minor release 1.15.0: automatic release archiving, canonical config schema, web discoverability, and deploy/CI hardening.",
+    "itemCodes": [
+      "DEV-413",
+      "DEV-414",
+      "DEV-415",
+      "DEV-416",
+      "DEV-422",
+      "DEV-423",
+      "DEV-424"
+    ],
+    "markdownContent": "## [1.15.0] - 2026-12-25 - Automatic Release Archiving, Canonical Config Schema, and Web Discoverability\n\n### Highlights\n*Version 1.15.0 keeps active backlogs lean with automatic release archiving, eliminates duplicate configuration keys in `.gripm/config.json`, adds full web and npm discoverability metadata, and hardens production deploy and static verification gates.*\n\n### Added\n- **Automatic Release Archiving (`backlog/archive/vX.Y.Z/`):** Closed `done` tasks now archive automatically by release version (configurable via `archive: { autoOnRelease, includeDismissed }` in `.gripm/config.json`) or on demand via `gripm archive`, `POST /api/archive`, and the new `gripm_archive_tasks` MCP tool (bringing the catalog to 22 tools). Historical tasks remain queryable on demand via the board **History** toggle and `includeArchived: true` in MCP/REST, with cross-zone ID uniqueness enforced by `backlog:check`.\n- **Web & Ecosystem Discoverability:** Added OpenGraph, Twitter Card, JSON-LD `SoftwareApplication` structured data, semantic `<noscript>` fallback, Google Search Console verification, `robots.txt`, and `sitemap.xml` to the web cockpit; synchronized `llms.txt` and `public/llms.txt` with absolute URLs and all 22 MCP tools; and switched README images to absolute `raw.githubusercontent.com` URLs with direct npm cross-links to `@gripm/playbook`.\n\n### Improved\n- **Single Canonical `.gripm/config.json` Schema:** Consolidated configuration around canonical `locale`, `modules`, `visibleCardMetadata`, and `archive` keys with pure Kanban defaults (`modules.sprint: false`, `visibleCardMetadata.sprint: false`) while preserving transparent backwards-compatible normalization when reading legacy `language` and `enabledTabs` keys.\n- **Deploy, CI & Static Verification Hardening:** Hardened non-interactive `npx -y` invocation in `deploy:prod`, added conditional Vercel production deploy support in CI, added static anti-hanging and dynamic RegExp guardrails to `verify-changes.js`, and refreshed dependencies cleanly.",
+    "createdAt": "2026-12-25T20:10:00.000Z"
+  },
+  {
     "id": "rel-1-14-0",
     "projectId": "gripm",
     "version": "1.14.0",
     "date": "2026-12-24",
     "targetDate": "2026-12-24",
-    "status": "unreleased",
+    "status": "released",
     "title": "v1.14.0 - Native MCP Lifecycle Gates, Progressive Onboarding, and Multi-Harness Setup",
     "summary": "Minor release 1.14.0 of Gripm Board: native lifecycle state-machine gates exposed directly in gripm-mcp (start, submit, certify, unblock) with atomic claim enforcement, progressive Zero-Ceremony onboarding tiers in gripm --init aligned with @gripm/playbook v3.1.1, non-destructive multi-harness MCP auto-configuration for Claude Code, Cursor, Windsurf, VS Code Copilot, and OpenCode, CodeQL regex/escaping hardening, and streamlined CI execution.",
     "scopeNotes": "Minor release 1.14.0: native MCP lifecycle gates, progressive init tiers, multi-harness MCP auto-setup, CodeQL security hardening, and streamlined CI workflow.",

@@ -16,7 +16,7 @@ import {
   parseReleaseNotesMd
 } from '../services/storage.ts';
 import { BacklogService } from '../services/backlogService.ts';
-import { isBacklogMdProject } from '../services/registry.ts';
+import { isBacklogMdProject, readProjectConfig } from '../services/registry.ts';
 import { atomicWriteFileSync } from '../services/atomicWrite.ts';
 import { broadcastSse } from '../sse/sseManager.ts';
 import { getBody, sendJson } from '../middleware/security.ts';
@@ -134,7 +134,24 @@ export async function handleCyclesRoutes(
     }
 
     writeProjectBacklog(project, backlog);
-    sendJson(res, 201, { ok: true, release });
+
+    // DEV-422: Auto-archive released done tasks into backlog/archive/vX.Y.Z/ when enabled
+    let archiveResult = undefined;
+    if (isReleased && isBacklogMdProject(project) && body.autoArchive !== false) {
+      const projectConfig = readProjectConfig(project);
+      if (projectConfig?.archive?.autoOnRelease !== false) {
+        try {
+          archiveResult = BacklogService.archiveTasks(project, {
+            release: release.version,
+            includeDismissed: Boolean(projectConfig?.archive?.includeDismissed)
+          });
+        } catch (err: any) {
+          console.warn(`[gripm Release] Auto-archive skipped for v${release.version}:`, err.message);
+        }
+      }
+    }
+
+    sendJson(res, 201, { ok: true, release, ...(archiveResult ? { archiveResult } : {}) });
     return true;
   }
 

@@ -59,8 +59,9 @@ The MCP server is included in the `@gripm/board` package. It exposes Board's bac
 | :--- | :--- | :--- |
 | **`gripm_list_projects`** | Lists registered projects in the cockpit. | None |
 | **`gripm_get_stats`** | Gets project health and progress metrics. | `projectId` |
-| **`gripm_list_tasks`** | Lists tasks in the active project. Supports compact token-efficient filtering. | `projectId`, `status`, `openOnly`, `search`, `priority`, `format` |
+| **`gripm_list_tasks`** | Lists tasks in the active project. Supports compact token-efficient filtering and optional archived history. | `projectId`, `status`, `openOnly`, `includeArchived`, `search`, `priority`, `format` |
 | **`gripm_bulk_update_tasks`** | Batch updates tasks by IDs or prefix in a single atomic call. | `projectId`, `taskIds`, `updates` |
+| **`gripm_archive_tasks`** | Archives closed `done` (and optionally `dismissed`) tasks into `backlog/archive/<version>/`. | `projectId`, `version`, `includeDismissed`, `dryRun` |
 | **`gripm_list_releases`** | Inspects releases, changelog notes and associated items. | `projectId`, `version` |
 | **`gripm_get_task`** | Reads full task details and acceptance criteria. | `taskId` (e.g. `"DEV-001"`) |
 | **`gripm_create_task`** | Creates a new task in the backlog. | `title`, `description`, `type`, `priority`, `acceptanceCriteria` |

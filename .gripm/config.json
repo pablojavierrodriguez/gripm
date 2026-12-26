@@ -107,25 +107,18 @@
   },
   "version": "1.0.0",
   "mode": "multi",
-  "language": "en",
   "projectName": "gripm",
   "projectId": "gripm",
   "codePrefix": "DEV",
   "methodology": "kanban",
-  "enabledTabs": {
-    "kanban": true,
-    "sprint": false,
-    "release": true,
-    "timeline": true,
-    "metrics": false
-  },
   "locale": "en",
   "defaultView": "kanban",
   "modules": {
     "sprint": false,
     "release": true,
     "calendar": false,
-    "timeline": true
+    "timeline": true,
+    "metrics": false
   },
   "rankingEnabled": true,
   "customItemTypes": [],
@@ -136,13 +129,17 @@
   },
   "visibleCardMetadata": {
     "module": true,
-    "sprint": true,
+    "sprint": false,
     "release": true,
     "acProgress": true,
     "priority": true,
     "parent": true,
     "blocked": true,
     "estimate": true
+  },
+  "archive": {
+    "autoOnRelease": true,
+    "includeDismissed": false
   },
   "modulesList": [],
   "audit": {

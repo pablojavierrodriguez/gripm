@@ -184,7 +184,8 @@ export function mapMarkdownTaskToCanonical(
 
 export function readProjectBacklog(
   project: ProjectMeta,
-  listTasksFn: (project: ProjectMeta, options?: any) => any[]
+  listTasksFn: (project: ProjectMeta, options?: any) => any[],
+  options?: { includeArchived?: boolean }
 ): ProjectBacklog {
   if (isBacklogMdProject(project)) {
     const tasksDir = getProjectTasksDir(project);
@@ -200,7 +201,10 @@ export function readProjectBacklog(
       }
 
       // 1. Read items
-      const items = listTasksFn(project, { includeDeleted: true });
+      const items = listTasksFn(project, {
+        includeDeleted: true,
+        includeArchived: options?.includeArchived === true
+      });
 
       // 2. Read releases
       let releases: any[] = [];

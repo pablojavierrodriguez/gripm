@@ -1,11 +1,11 @@
-# Gripm (@gripm/board)
+# Gripm Board (@gripm/board)
 
-> The Verified Delivery Cockpit for Tech Leads & AI Builders: local-first Git backlog (`backlog/tasks/`), multi-workspace MCP server (`gripm-mcp`), embedded MCP App board, mechanical quality gates, and CLI. Agents ship to `ready`; humans ship to `done`.
+> The Verified Delivery Cockpit for Tech Leads & AI Builders: local-first Git backlog (`backlog/tasks/`), automatic release archiving (`backlog/archive/vX.Y.Z/`), multi-workspace MCP server (`gripm-mcp`), embedded MCP App board, mechanical quality gates, and CLI. Agents ship to `ready`; humans ship to `done`.
 
 ## Installation & 60-Second Wedge
 
 - Audit repository health, LOC budgets, and suppressions immediately: `npx @gripm/board audit`
-- Initialize with 2 clear presets (`Solo / Minimal` or `Hybrid Team / Agile`): `npx @gripm/board --init` (`--solo` / `--hybrid`)
+- Initialize with minimalist Kanban + MCP default (plus optional `--playbook`): `npx @gripm/board init` (`--init` alias supported)
 - Launch the visual Kanban cockpit immediately: `npx @gripm/board`
 - Install globally for direct CLI and MCP commands: `npm install -g @gripm/board`
 - Install the agent skill via skills.sh: `npx skills add pablojavierrodriguez/gripm`
@@ -15,22 +15,24 @@
 ## CLI Commands
 
 - `gripm` / `npx @gripm/board` - Start the local web Kanban cockpit and API server
-- `gripm --init [--solo|--hybrid]` - Initialize `backlog/tasks/`, `.gripm/config.json`, and `skills/gripm/SKILL.md` using the `Solo / Minimal` or `Hybrid Team / Agile` preset
+- `gripm init [options]` - Initialize `backlog/tasks/`, canonical `.gripm/config.json` (pure Kanban default), MCP configs, and `skills/gripm/SKILL.md` (`--playbook`, `--no-playbook`, `--yes`)
 - `gripm audit` - Run static repository health, LOC limits, and suppression diagnostics
 - `gripm export [--out <path>] [--check]` - Export a consolidated `BACKLOG.md` report strictly on demand
+- `gripm archive [--release vX.Y.Z] [--dismissed] [--dry-run]` - Move closed `done` (and optional `dismissed`) tasks into `backlog/archive/<version>/`
 - `gripm-mcp` - Start the stdio Model Context Protocol (MCP) server with multi-workspace `roots/list` and `repoPath` resolution
 - `gripm add "<title>"` - Create a new Markdown task in `backlog/tasks/`
 - `gripm import --file <path>` - Offline importer for Jira (JSON/CSV), Linear (CSV), and generic CSV exports
 
-## MCP Tools (21 Model-Visible Tools)
+## MCP Tools (22 Model-Visible Tools)
 
 - `gripm_list_projects` - Discover active Gripm projects and storage backends
-- `gripm_list_tasks` - Filter backlog tasks by status, sprint, release, priority, or `repoPath`
+- `gripm_list_tasks` - Filter backlog tasks by status, sprint, release, priority, `includeArchived`, or `repoPath`
 - `gripm_get_stats` - Summarize backlog counts, completion, and sprint progress
-- `gripm_get_task` - Read full Markdown task details, acceptance criteria, and plan
+- `gripm_get_task` - Read full Markdown task details, acceptance criteria, and plan (resolves active and archived tasks)
 - `gripm_create_task` - Create a new task with structured acceptance criteria and metadata
 - `gripm_update_task` - Update status (`draft`, `doing`, `review`, `ready`, `done`), acceptance criteria, or fields
 - `gripm_bulk_update_tasks` - Apply atomic updates across multiple task IDs
+- `gripm_archive_tasks` - Archive closed `done` (and optional `dismissed`) tasks into `backlog/archive/<version>/`
 - `gripm_get_task_evidence` - Collect verifiable review evidence for a task (diff summary, quality gates, `claimed_by`, worktree)
 - `gripm_review_task` - Execute structured review decisions: Approve (`review` -> `ready`) or Request Changes (`review` -> `doing`)
 - `gripm_run_ac_check` - Run a declarative, allowlisted executable acceptance criterion check safely
@@ -46,11 +48,13 @@
 - `gripm_get_repo_health` - Run deterministic repository health, LOC, and debt diagnostics
 - `gripm_open_board` - Open the embedded interactive Kanban board inside MCP Apps (`aux_pane`)
 
-## Skills, Plugin & Documentation
+## Skills, Packages & Documentation
 
-- [gripm Skill](./skills/gripm/SKILL.md) - Agent workflow instructions for querying, updating, and verifying Gripm backlogs
-- [Antigravity Plugin Manifest](./plugin.json) - Native Antigravity plugin metadata (`mcp_config.json`, `skills/gripm/SKILL.md`)
-- [Antigravity Marketplace Guide](./docs/ANTIGRAVITY_MARKETPLACE.md) - Validation checklist and plugin vs. `gripm --init` coexistence
-- [README](./README.md) - Full product overview, architecture, and configuration reference
-- [Gripm Playbook](https://github.com/pablojavierrodriguez/gripm-playbook) - Independent multi-agent agile governance framework (roles, state machine, verification pyramid)
-- [Live Demo](https://gripm.vercel.app) - Hosted read-only demo cockpit and static `/llms.txt`
+- [gripm Skill](https://github.com/pablojavierrodriguez/gripm/blob/main/skills/gripm/SKILL.md) - Agent workflow instructions for querying, updating, and verifying Gripm backlogs
+- [Antigravity Plugin Manifest](https://github.com/pablojavierrodriguez/gripm/blob/main/plugin.json) - Native Antigravity plugin metadata (`mcp_config.json`, `skills/gripm/SKILL.md`)
+- [Antigravity Marketplace Guide](https://github.com/pablojavierrodriguez/gripm/blob/main/docs/ANTIGRAVITY_MARKETPLACE.md) - Validation checklist and plugin vs. `gripm --init` coexistence
+- [README](https://github.com/pablojavierrodriguez/gripm/blob/main/README.md) - Full product overview, architecture, and configuration reference
+- [npm: @gripm/board](https://www.npmjs.com/package/@gripm/board) - Published npm package for Gripm Board, CLI, and `gripm-mcp`
+- [GitHub: Gripm Playbook](https://github.com/pablojavierrodriguez/gripm-playbook) - Independent deterministic governance, static auditors, and role skills for AI coding agents
+- [npm: @gripm/playbook](https://www.npmjs.com/package/@gripm/playbook) - Published npm package for Gripm Playbook
+- [Live Demo](https://gripm.vercel.app/) - Hosted read-only demo cockpit and static `/llms.txt`

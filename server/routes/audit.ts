@@ -267,7 +267,7 @@ export async function handleAuditRoutes(
       }
 
       const projectConfig = readProjectConfig(project);
-      const isSpanish = (projectConfig?.language || '').toLowerCase().startsWith('es');
+      const isSpanish = (projectConfig?.locale || projectConfig?.language || '').toLowerCase().startsWith('es');
 
       // Deduplication: look up existing tasks in the project
       const existingTasks = BacklogService.listTasks(project, { includeDeleted: false });

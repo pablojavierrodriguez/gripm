@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <script>
@@ -17,10 +17,47 @@
       })();
     </script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>gripm - Verified Delivery Cockpit for Tech Leads &amp; AI Builders</title>
+    <title>Gripm Board (@gripm/board) - Verified Delivery Cockpit for Tech Leads &amp; AI Builders</title>
+    <meta name="description" content="Local-first Git backlog cockpit, stdio MCP server (gripm-mcp), and mechanical quality gates for AI coding agents. Agents ship to ready; humans ship to done." />
+    <meta name="google-site-verification" content="KWRwah51Gi9yC4iDWL01SDvlzny4_LI-3xtWS2qO1ZE" />
+    <link rel="canonical" href="https://gripm.vercel.app/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://gripm.vercel.app/" />
+    <meta property="og:title" content="Gripm Board (@gripm/board) - Verified Delivery Cockpit for Tech Leads &amp; AI Builders" />
+    <meta property="og:description" content="Local-first Git backlog cockpit, stdio MCP server (gripm-mcp), and mechanical quality gates for AI coding agents." />
+    <meta property="og:image" content="https://raw.githubusercontent.com/pablojavierrodriguez/gripm/main/docs/screenshots/01-kanban-dark.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Gripm Board (@gripm/board) - Verified Delivery Cockpit for Tech Leads &amp; AI Builders" />
+    <meta name="twitter:description" content="Local-first Git backlog cockpit, stdio MCP server (gripm-mcp), and mechanical quality gates for AI coding agents." />
+    <meta name="twitter:image" content="https://raw.githubusercontent.com/pablojavierrodriguez/gripm/main/docs/screenshots/01-kanban-dark.png" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="icon" type="image/png" sizes="64x64" href="/favicon.png" />
     <link rel="apple-touch-icon" href="/favicon.png" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        "name": "Gripm Board (@gripm/board)",
+        "alternateName": ["gripm", "@gripm/board", "gripm-mcp"],
+        "applicationCategory": "DeveloperApplication",
+        "operatingSystem": "Cross-platform (Node.js >= 20)",
+        "url": "https://gripm.vercel.app/",
+        "description": "Local-first Git backlog cockpit, stdio MCP server (gripm-mcp), embedded MCP App board, and mechanical quality gates for AI coding agents.",
+        "license": "https://opensource.org/licenses/MIT",
+        "softwareVersion": "1.15.0",
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "USD"
+        },
+        "sameAs": [
+          "https://github.com/pablojavierrodriguez/gripm",
+          "https://www.npmjs.com/package/@gripm/board",
+          "https://github.com/pablojavierrodriguez/gripm-playbook",
+          "https://www.npmjs.com/package/@gripm/playbook"
+        ]
+      }
+    </script>
   </head>
   <body class="antialiased min-h-screen">
     <div id="root">
@@ -41,15 +78,33 @@
         <div style="display: flex; flex-direction: column; align-items: center; gap: 6px;">
           <div style="display: flex; align-items: center; gap: 7px;">
             <span style="font-size: 16px; font-weight: 700; letter-spacing: -0.02em; color: inherit;">gripm</span>
-            <span style="font-size: 9px; font-family: 'JetBrains Mono', monospace; font-weight: 600; padding: 1.5px 5px; border-radius: 4px; background: rgba(99, 102, 241, 0.12); color: #818cf8; border: 1px solid rgba(99, 102, 241, 0.25); text-transform: uppercase; letter-spacing: 0.05em;">tablero</span>
+            <span style="font-size: 9px; font-family: 'JetBrains Mono', monospace; font-weight: 600; padding: 1.5px 5px; border-radius: 4px; background: rgba(99, 102, 241, 0.12); color: #818cf8; border: 1px solid rgba(99, 102, 241, 0.25); text-transform: uppercase; letter-spacing: 0.05em;">board</span>
           </div>
           <div style="display: flex; align-items: center; gap: 7px; font-size: 11px; font-family: 'JetBrains Mono', monospace; opacity: 0.6;">
             <span style="display: inline-block; width: 6px; height: 6px; border-radius: 50%; background-color: #6366f1; animation: gripmDotPulse 1.4s ease-in-out infinite;"></span>
-            <span>Iniciando tablero ágil...</span>
+            <span>Starting delivery cockpit...</span>
           </div>
         </div>
       </div>
     </div>
+    <noscript>
+      <main style="max-width: 720px; margin: 40px auto; padding: 24px; font-family: system-ui, sans-serif; line-height: 1.6;">
+        <h1>Gripm Board (@gripm/board)</h1>
+        <p>Verified Delivery Cockpit for Tech Leads &amp; AI Builders - local-first Git backlog (<code>backlog/tasks/*.md</code>), native stdio MCP server (<code>gripm-mcp</code>), and mechanical quality gates. Agents ship to <code>ready</code>; humans ship to <code>done</code>.</p>
+        <h2>Quickstart</h2>
+        <pre><code>npx @gripm/board --init
+npx @gripm/board
+npx @gripm/board audit</code></pre>
+        <h2>Links</h2>
+        <ul>
+          <li><a href="https://github.com/pablojavierrodriguez/gripm">GitHub: pablojavierrodriguez/gripm</a></li>
+          <li><a href="https://www.npmjs.com/package/@gripm/board">npm: @gripm/board</a></li>
+          <li><a href="https://github.com/pablojavierrodriguez/gripm-playbook">GitHub: pablojavierrodriguez/gripm-playbook</a></li>
+          <li><a href="https://www.npmjs.com/package/@gripm/playbook">npm: @gripm/playbook</a></li>
+          <li><a href="https://gripm.vercel.app/llms.txt">llms.txt</a></li>
+        </ul>
+      </main>
+    </noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

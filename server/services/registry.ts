@@ -3,6 +3,11 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { ProjectMeta } from '../types.ts';
 import { loadRegistryFile, saveRegistryFile, resolveProjectIdentity } from '../../scripts/registryConfig.js';
+import {
+  DEFAULT_ARCHIVE_CONFIG,
+  normalizeGripmConfig,
+  buildCanonicalConfigForWrite
+} from '../../scripts/configSchema.js';
 import { atomicWriteFileSync } from './atomicWrite.ts';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -194,9 +199,29 @@ export function getConfigFilepath(project?: ProjectMeta): string {
 }
 
 export const DEFAULT_CONFIG = {
+  locale: 'en',
   theme: 'dark',
   density: 'comfortable',
   autoSave: true,
+  methodology: 'kanban',
+  modules: {
+    sprint: false,
+    release: true,
+    calendar: false,
+    timeline: false,
+    metrics: false
+  },
+  visibleCardMetadata: {
+    module: true,
+    sprint: false,
+    release: true,
+    acProgress: true,
+    priority: true,
+    parent: true,
+    blocked: true,
+    estimate: true
+  },
+  archive: { ...DEFAULT_ARCHIVE_CONFIG },
   kanban: {
     showIdeasByDefault: false,
     showDoneHistoryByDefault: false,
@@ -211,19 +236,25 @@ export const DEFAULT_CONFIG = {
 
 export function readProjectConfig(project?: ProjectMeta): any {
   if (project?.isDemo || project?.id === 'demo') {
-    return { ...DEFAULT_CONFIG };
+    return normalizeGripmConfig({ ...DEFAULT_CONFIG });
   }
   const configFile = getConfigFilepath(project);
   try {
     if (fs.existsSync(configFile)) {
       const raw = fs.readFileSync(configFile, 'utf8');
       const parsed = JSON.parse(raw);
-      return { ...DEFAULT_CONFIG, ...parsed, _filepath: configFile };
+      const normalized: Record<string, any> = normalizeGripmConfig(parsed);
+      return {
+        ...DEFAULT_CONFIG,
+        ...normalized,
+        kanban: { ...DEFAULT_CONFIG.kanban, ...(normalized.kanban || {}) },
+        _filepath: configFile
+      };
     }
   } catch (err: any) {
     console.warn(`[gripm Config] Failed to read ${configFile}:`, err.message);
   }
-  return { ...DEFAULT_CONFIG, _filepath: configFile };
+  return { ...normalizeGripmConfig({ ...DEFAULT_CONFIG }), _filepath: configFile };
 }
 
 export function writeProjectConfig(config: any, project?: ProjectMeta): string {
@@ -233,8 +264,13 @@ export function writeProjectConfig(config: any, project?: ProjectMeta): string {
   if (!fs.existsSync(dir)) {
     fs.mkdirSync(dir, { recursive: true });
   }
-  const toSave = { ...config };
-  delete toSave._filepath;
-  atomicWriteFileSync(configFile, JSON.stringify(toSave, null, 2), 'utf8');
+  let existing = {};
+  if (fs.existsSync(configFile)) {
+    try {
+      existing = JSON.parse(fs.readFileSync(configFile, 'utf8'));
+    } catch {}
+  }
+  const toSave = buildCanonicalConfigForWrite(config, existing);
+  atomicWriteFileSync(configFile, JSON.stringify(toSave, null, 2) + '\n', 'utf8');
   return configFile;
 }

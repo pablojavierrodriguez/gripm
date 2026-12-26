@@ -48,6 +48,10 @@ export const CANONICAL_TOOLS: McpToolDefinition[] = [
           type: 'boolean',
           description: 'If true, excludes closed/done/dismissed tasks, returning only active or backlog tasks.'
         },
+        includeArchived: {
+          type: 'boolean',
+          description: 'If true, also loads archived historical tasks from backlog/archive/** (default: false, active backlog/tasks/ only).'
+        },
         priority: { type: 'string', description: 'Filter by priority: "urgent", "high", "medium", "low".' },
         sprint: { type: 'string', description: 'Filter by assigned sprint (e.g. "Sprint 8").' },
         milestone: { type: 'string', description: 'Filter by milestone or release version.' },
@@ -65,6 +69,20 @@ export const CANONICAL_TOOLS: McpToolDefinition[] = [
           enum: ['detailed', 'compact'], 
           description: 'Output format. "compact" returns a 1-line summary per task (saves ~90% tokens).' 
         }
+      }
+    }
+  },
+  {
+    name: 'gripm_archive_tasks',
+    description: 'Archives closed done tasks (with release) from backlog/tasks/ into backlog/archive/vX.Y.Z/, and optionally dismissed tasks into backlog/archive/dismissed/.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        repoPath: REPO_PATH_PROP,
+        projectId: { type: 'string', description: 'Project ID. If omitted, uses active project.' },
+        release: { type: 'string', description: 'Optional release version filter (e.g. "v1.15.0" or "1.15.0").' },
+        includeDismissed: { type: 'boolean', description: 'If true, also archive dismissed/cancelled tasks into backlog/archive/dismissed/.' },
+        dryRun: { type: 'boolean', description: 'If true, preview archive moves without modifying files on disk.' }
       }
     }
   },

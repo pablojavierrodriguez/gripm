@@ -460,9 +460,10 @@ try {
     force: true
   });
 
-  assert.strictEqual(resEn.language, 'en', 'Language should be english');
+  assert.strictEqual(resEn.locale, 'en', 'Locale should be english');
   const enConfig = JSON.parse(fs.readFileSync(path.join(testInitRepo, '.gripm/config.json'), 'utf8'));
-  assert.strictEqual(enConfig.language, 'en', 'Config should persist language: en');
+  assert.strictEqual(enConfig.locale, 'en', 'Config should persist canonical locale: en');
+  assert.strictEqual(enConfig.language, undefined, 'Config should not persist duplicate language key');
   const canonicalEnSkill = fs.readFileSync(path.join(testInitRepo, '.agents/skills/gripm/SKILL.md'), 'utf8');
   assert.ok(canonicalEnSkill.includes('gripm') && canonicalEnSkill.includes('This skill instructs'), 'Canonical English skill should be generated');
   const enAgents = fs.readFileSync(path.join(testInitRepo, 'AGENTS.md'), 'utf8');
@@ -479,12 +480,13 @@ try {
     });
     assert.strictEqual(resMinimal.profile, 'solo', 'Profile --minimal alias should normalize to solo');
     assert.strictEqual(resMinimal.methodology, 'kanban', 'Methodology should be kanban');
-    assert.strictEqual(resMinimal.enabledTabs.sprint, false, 'Sprint tab should be disabled');
-    assert.strictEqual(resMinimal.enabledTabs.kanban, true, 'Kanban tab should be enabled');
+    assert.strictEqual(resMinimal.modules.sprint, false, 'Sprint module should be disabled');
     assert.strictEqual(fs.existsSync(path.join(testMinimalRepo, '.gripm/config.json')), true, 'Config should exist');
     const minimalConfig = JSON.parse(fs.readFileSync(path.join(testMinimalRepo, '.gripm/config.json'), 'utf8'));
     assert.strictEqual(minimalConfig.methodology, 'kanban', 'Config should persist methodology: kanban');
-    assert.strictEqual(minimalConfig.enabledTabs.sprint, false, 'Config should persist enabledTabs.sprint: false');
+    assert.strictEqual(minimalConfig.modules.sprint, false, 'Config should persist modules.sprint: false');
+    assert.strictEqual(minimalConfig.visibleCardMetadata.sprint, false, 'Kanban config should default visibleCardMetadata.sprint: false');
+    assert.strictEqual(minimalConfig.enabledTabs, undefined, 'Config should not persist duplicate enabledTabs');
     assert.strictEqual(fs.existsSync(path.join(testMinimalRepo, '.agents/skills/gripm/SKILL.md')), true, 'Skill should be installed');
     assert.strictEqual(fs.existsSync(path.join(testMinimalRepo, 'AGENTS.md')), false, 'Minimal profile should NOT create AGENTS.md');
   } finally {
@@ -500,11 +502,12 @@ try {
     });
     assert.strictEqual(resFull.profile, 'hybrid', 'Profile --full alias should normalize to hybrid');
     assert.strictEqual(resFull.methodology, 'scrum', 'Methodology should be scrum');
-    assert.strictEqual(resFull.enabledTabs.sprint, true, 'Sprint tab should be enabled');
+    assert.strictEqual(resFull.modules.sprint, true, 'Sprint module should be enabled');
     assert.strictEqual(fs.existsSync(path.join(testFullRepo, '.gripm/config.json')), true, 'Config should exist');
     const fullConfig = JSON.parse(fs.readFileSync(path.join(testFullRepo, '.gripm/config.json'), 'utf8'));
     assert.strictEqual(fullConfig.methodology, 'scrum', 'Config should persist methodology: scrum');
-    assert.strictEqual(fullConfig.enabledTabs.sprint, true, 'Config should persist enabledTabs.sprint: true');
+    assert.strictEqual(fullConfig.modules.sprint, true, 'Config should persist modules.sprint: true');
+    assert.strictEqual(fullConfig.visibleCardMetadata.sprint, true, 'Scrum config should default visibleCardMetadata.sprint: true');
     assert.strictEqual(fs.existsSync(path.join(testFullRepo, '.agents/skills/gripm/SKILL.md')), true, 'Skill should be installed');
     assert.strictEqual(fs.existsSync(path.join(testFullRepo, 'AGENTS.md')), true, 'Full profile should create AGENTS.md');
   } finally {
