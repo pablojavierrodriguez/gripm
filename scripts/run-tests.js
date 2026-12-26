@@ -43,6 +43,7 @@ const c = {
 
 const STEPS = [
   ['parser', 'scripts/test-parser.js'],
+  ['parser-integrity', 'scripts/test-parser-integrity.js'],
   ['integration', 'scripts/verify-integration.js'],
   ['backlog-service', 'scripts/test-backlog-service.js'],
   ['commit-msg', 'scripts/test-commit-msg.js'],
@@ -55,6 +56,7 @@ const STEPS = [
   ['sse', 'scripts/verify-sse.js'],
   ['legacy-import', 'scripts/verify-legacy-import.js'],
   ['mcp-binary', 'scripts/verify-mcp-binary.js'],
+  ['mcp-lifecycle', 'scripts/verify-mcp-lifecycle.js'],
   ['mcp-app', 'scripts/test-mcp-app.js'],
   ['mcp-workspace-resolver', 'scripts/test-mcp-workspace-resolver.js'],
   ['antigravity-plugin', 'scripts/test-antigravity-plugin.js'],
@@ -70,6 +72,7 @@ const STEPS = [
   ['density-1366', 'scripts/verify-density-1366.js'],
   ['cli-add', 'scripts/test-cli-add.js'],
   ['init-suite', 'scripts/test-init-suite.js'],
+  ['init-advanced', 'scripts/test-init-advanced.js'],
   ['deploy-prod', 'scripts/test-deploy-prod.js'],
   ['task-cache', 'scripts/test-task-cache.js'],
   ['timeline-date-engine', 'scripts/test-timeline-date-engine.js'],
@@ -82,6 +85,7 @@ const STEPS = [
   ['verify-backlog-sync', 'scripts/test-verify-backlog-sync.js'],
   ['config-schema', 'scripts/test-config-schema.js'],
   ['archive-service', 'scripts/test-archive-service.js'],
+  ['cli-dispatch', 'scripts/test-cli-dispatch.js'],
 ];
 
 const DEFAULT_TIMEOUT_SECONDS = 180;

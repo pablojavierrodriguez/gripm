@@ -51,7 +51,7 @@ export function runArchiveCommand(args: string[] = []): ArchiveTasksResult | nul
   }
 
   const repoArg = getFlagValue(args, ['--repo', '-r']);
-  const releaseArg = getFlagValue(args, ['--release', '-v']);
+  const releaseArg = getFlagValue(args, ['--release', '--version', '-v']);
   const includeDismissed = args.includes('--dismissed') || args.includes('--include-dismissed');
   const dryRun = args.includes('--dry-run');
   const asJson = args.includes('--json');

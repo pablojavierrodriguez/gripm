@@ -59,22 +59,20 @@ Scan any repository for hidden `@ts-ignore` suppressions, files over 1000 LOC, a
 npx @gripm/board audit
 ```
 
-### 2. Initialize your project with 2 clear presets
+### 2. Initialize your project (minimalist Kanban + MCP default)
 
 Run inside your repository:
 
 ```bash
-npx @gripm/board --init
+npx @gripm/board init
 ```
 
-Pick the preset that fits your workflow from second 1 - every module can be toggled anytime in **Settings > Modules & Add-ons**:
-- **`Solo / Minimal` (`--solo`, alias `--minimal`):** Kanban + MCP + mechanical quality gates. Zero ceremony, zero timeboxes.
-- **`Hybrid Team / Agile` (`--hybrid`, alias `--full`):** Adds Sprints/Cycles, Releases, Changelog, Timeline, Metrics, Estimation, and `AGENTS.md` governance.
+Starts with a clean minimalist default (pure Kanban, canonical `.gripm/config.json`, `backlog/tasks/`, and project MCP configs) - every optional module (Sprints, Releases, Timeline, Metrics) can be toggled anytime in **Settings > Modules & Add-ons**:
 
 *Non-interactive initialization for CI or scripts:*
 ```bash
-npx @gripm/board --init --solo -y
-npx @gripm/board --init --hybrid --with-playbook -y
+npx @gripm/board init --yes --no-playbook
+npx @gripm/board init --playbook --yes
 ```
 
 ### 3. Launch the visual cockpit
@@ -145,7 +143,7 @@ The MCP server enforces delivery integrity before allowing transitions to `ready
 | `gripm_create_task` | Creates a new task in native Markdown or JSON format. | `title`, `description`, `type`, `priority`, `acceptanceCriteria` |
 | `gripm_update_task` | Updates status, toggles acceptance criteria, or updates plans. | `taskId`, `status`, `toggleAcIndex`, `implementationPlan`, `verifyCommand` |
 | `gripm_bulk_update_tasks` | Atomic batch update across multiple tasks (by prefix or ID list). | `projectId`, `taskIds`, `filterPrefix`, `updates` |
-| `gripm_archive_tasks` | Archives closed `done` (and optionally `dismissed`) tasks into `backlog/archive/<version>/`. | `projectId`, `version`, `includeDismissed`, `dryRun` |
+| `gripm_archive_tasks` | Archives closed `done` (and optionally `dismissed`) tasks into `backlog/archive/<version>/`. | `projectId`, `release`, `includeDismissed`, `dryRun` |
 | `gripm_get_task_evidence` | Collects verifiable review evidence for a task (diff summary, quality gates, `claimed_by`, worktree). | `taskId`, `repoPath` |
 | `gripm_review_task` | Executes structured review decisions: Approve (`review` -> `ready`) or Request Changes (`review` -> `doing`). | `taskId`, `decision`, `comment`, `repoPath` |
 | `gripm_run_ac_check` | Executes a declarative, allowlisted executable Acceptance Criterion check safely. | `taskId`, `acIndex`, `repoPath` |
@@ -214,10 +212,10 @@ Because Gripm stores items as independent Markdown files, merging branches back 
 | Command / Flag | Purpose |
 | :--- | :--- |
 | `gripm` | Starts the web cockpit on `http://localhost:4100` and launches the browser. |
-| `gripm --init [--solo\|--hybrid]` | Onboarding wizard with 2 presets (`Solo / Minimal` or `Hybrid Team / Agile`). |
+| `gripm init [options]` | Initialize Gripm Board with minimalist Kanban + MCP default (`--playbook`, `--no-playbook`, `--yes`; `--init` alias supported). |
 | `gripm add "<title>" [options]` | Quick task capture from the terminal (`--priority`, `--type`, `--due`, `--labels`). |
 | `gripm export [options]` | Generates a consolidated `BACKLOG.md` report strictly on demand (`--out`, `--check`). |
-| `gripm archive [options]` | Moves closed `done` (and optionally `--include-dismissed`) tasks into `backlog/archive/<version>/` (`--version`, `--dry-run`). |
+| `gripm archive [options]` | Moves closed `done` (and optionally `--dismissed`) tasks into `backlog/archive/<version>/` (`--release`, `--dry-run`). |
 | `gripm audit [options]` | Static repository health, LOC budget, and suppression diagnostics. |
 | `gripm import --file <path>` | Universal offline importer for Jira (JSON/CSV), Linear (CSV), or generic CSV files. |
 | `gripm mcp` | Starts the `stdio` MCP server (identical to `gripm-mcp`). |

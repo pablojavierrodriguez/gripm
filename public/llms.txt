@@ -5,7 +5,7 @@
 ## Installation & 60-Second Wedge
 
 - Audit repository health, LOC budgets, and suppressions immediately: `npx @gripm/board audit`
-- Initialize with 2 clear presets (`Solo / Minimal` or `Hybrid Team / Agile`): `npx @gripm/board --init` (`--solo` / `--hybrid`)
+- Initialize with minimalist Kanban + MCP default (plus optional `--playbook`): `npx @gripm/board init` (`--init` alias supported)
 - Launch the visual Kanban cockpit immediately: `npx @gripm/board`
 - Install globally for direct CLI and MCP commands: `npm install -g @gripm/board`
 - Install the agent skill via skills.sh: `npx skills add pablojavierrodriguez/gripm`
@@ -15,10 +15,10 @@
 ## CLI Commands
 
 - `gripm` / `npx @gripm/board` - Start the local web Kanban cockpit and API server
-- `gripm --init [--solo|--hybrid]` - Initialize `backlog/tasks/`, canonical `.gripm/config.json`, and `skills/gripm/SKILL.md` using the `Solo / Minimal` or `Hybrid Team / Agile` preset
+- `gripm init [options]` - Initialize `backlog/tasks/`, canonical `.gripm/config.json` (pure Kanban default), MCP configs, and `skills/gripm/SKILL.md` (`--playbook`, `--no-playbook`, `--yes`)
 - `gripm audit` - Run static repository health, LOC limits, and suppression diagnostics
 - `gripm export [--out <path>] [--check]` - Export a consolidated `BACKLOG.md` report strictly on demand
-- `gripm archive [--version vX.Y.Z] [--include-dismissed] [--dry-run]` - Move closed `done` (and optional `dismissed`) tasks into `backlog/archive/<version>/`
+- `gripm archive [--release vX.Y.Z] [--dismissed] [--dry-run]` - Move closed `done` (and optional `dismissed`) tasks into `backlog/archive/<version>/`
 - `gripm-mcp` - Start the stdio Model Context Protocol (MCP) server with multi-workspace `roots/list` and `repoPath` resolution
 - `gripm add "<title>"` - Create a new Markdown task in `backlog/tasks/`
 - `gripm import --file <path>` - Offline importer for Jira (JSON/CSV), Linear (CSV), and generic CSV exports

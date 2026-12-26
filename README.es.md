@@ -59,22 +59,20 @@ Detecta supresiones ocultas (`@ts-ignore`), archivos mayores a 1000 LOC y deuda 
 npx @gripm/board audit
 ```
 
-### 2. Inicializa tu proyecto con 2 presets claros
+### 2. Inicializa tu proyecto (default minimalista Kanban + MCP)
 
 Ejecuta en la raíz de tu repositorio:
 
 ```bash
-npx @gripm/board --init
+npx @gripm/board init
 ```
 
-Elige el preset que encaja con tu flujo desde el segundo 1 - todos los módulos se activan o desactivan en cualquier momento desde **Ajustes > Módulos & Add-ons**:
-- **`Solo / Minimal` (`--solo`, alias `--minimal`):** Kanban + MCP + compuertas mecánicas de calidad. Cero ceremonias ni timeboxes.
-- **`Hybrid Team / Agile` (`--hybrid`, alias `--full`):** Suma Sprints/Cycles, Releases, Changelog, Timeline, Métricas, Estimación y gobernanza `AGENTS.md`.
+Arranca con un default minimalista limpio (Kanban puro, `.gripm/config.json` canónico sin claves duplicadas, `backlog/tasks/` y configuración MCP) - todos los módulos opcionales (Sprints, Releases, Timeline, Métricas) se activan o desactivan en cualquier momento desde **Ajustes > Módulos & Add-ons**:
 
 *Inicialización no interactiva para CI o scripts:*
 ```bash
-npx @gripm/board --init --solo -y
-npx @gripm/board --init --hybrid --with-playbook -y
+npx @gripm/board init --yes --no-playbook
+npx @gripm/board init --playbook --yes
 ```
 
 ### 3. Abre el cockpit visual
@@ -145,7 +143,7 @@ El servidor MCP actúa como guardián de calidad antes de autorizar transiciones
 | `gripm_create_task` | Crea una tarea en formato Markdown o JSON. | `title`, `description`, `type`, `priority`, `acceptanceCriteria` |
 | `gripm_update_task` | Actualiza estado, tilda criterios de aceptación secuencialmente o define planes. | `taskId`, `status`, `toggleAcIndex`, `implementationPlan`, `verifyCommand` |
 | `gripm_bulk_update_tasks` | Actualización atómica por lotes (por prefijo o lista de IDs). | `projectId`, `taskIds`, `filterPrefix`, `updates` |
-| `gripm_archive_tasks` | Archiva tareas cerradas `done` (y opcionalmente `dismissed`) en `backlog/archive/<version>/`. | `projectId`, `version`, `includeDismissed`, `dryRun` |
+| `gripm_archive_tasks` | Archiva tareas cerradas `done` (y opcionalmente `dismissed`) en `backlog/archive/<version>/`. | `projectId`, `release`, `includeDismissed`, `dryRun` |
 | `gripm_get_task_evidence` | Recolecta evidencia verificable por tarjeta (diff, quality gates, `claimed_by` y worktree). | `taskId`, `repoPath` |
 | `gripm_review_task` | Ejecuta decisiones estructuradas de revisión: Aprobar (`review` -> `ready`) o Pedir cambios (`review` -> `doing`). | `taskId`, `decision`, `comment`, `repoPath` |
 | `gripm_run_ac_check` | Ejecuta de forma segura un Criterio de Aceptación declarativo permitido. | `taskId`, `acIndex`, `repoPath` |
@@ -214,10 +212,10 @@ Como Gripm guarda cada tarea como un archivo Markdown independiente, la reintegr
 | Comando / Opción | Propósito |
 | :--- | :--- |
 | `gripm` | Inicia el cockpit web en `http://localhost:4100` y abre el navegador. |
-| `gripm --init [--solo\|--hybrid]` | Asistente con 2 presets (`Solo / Minimal` o `Hybrid Team / Agile`). |
+| `gripm init [options]` | Inicializa Gripm Board con default minimalista Kanban + MCP (`--playbook`, `--no-playbook`, `--yes`; alias `--init` soportado). |
 | `gripm add "<título>" [opciones]` | Captura rápida de tareas desde la terminal (`--priority`, `--type`, `--due`, `--labels`). |
 | `gripm export [opciones]` | Genera `BACKLOG.md` consolidado bajo demanda (`--out`, `--check`). |
-| `gripm archive [opciones]` | Mueve tareas cerradas `done` (y opcionalmente `--include-dismissed`) a `backlog/archive/<version>/` (`--version`, `--dry-run`). |
+| `gripm archive [opciones]` | Mueve tareas cerradas `done` (y opcionalmente `--dismissed`) a `backlog/archive/<version>/` (`--release`, `--dry-run`). |
 | `gripm audit [opciones]` | Diagnóstico estático de salud del repositorio, límites LOC y supresiones. |
 | `gripm import --file <ruta>` | Importador universal offline para Jira (JSON/CSV), Linear (CSV) o CSVs genéricos. |
 | `gripm mcp` | Inicia el servidor MCP sobre `stdio` (equivalente a `gripm-mcp`). |

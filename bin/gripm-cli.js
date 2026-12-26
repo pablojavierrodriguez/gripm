@@ -4540,6 +4540,360 @@ function saveTask(project, item) {
 // server/services/backlog/taskMutations.ts
 import fs11 from "node:fs";
 import path13 from "node:path";
+
+// server/services/backlog/taskMutationHelpers.ts
+function asStringArray(value) {
+  return Array.isArray(value) ? value.map(String) : [];
+}
+function asOptionalString(value) {
+  return typeof value === "string" && value ? value : void 0;
+}
+function buildInitialTaskData(project, data, code, today) {
+  let acList = [];
+  if (Array.isArray(data.acceptanceCriteria)) {
+    acList = data.acceptanceCriteria.map((item, i) => {
+      if (typeof item === "string") {
+        return { index: i + 1, text: item, checked: false };
+      }
+      const rec = item && typeof item === "object" ? item : {};
+      return {
+        index: typeof rec.index === "number" ? rec.index : i + 1,
+        text: typeof rec.text === "string" ? rec.text : "",
+        checked: Boolean(rec.checked)
+      };
+    });
+  } else if (Array.isArray(data.acceptanceCriteriaList)) {
+    acList = data.acceptanceCriteriaList.map((item, i) => {
+      const rec = item && typeof item === "object" ? item : {};
+      return {
+        index: typeof rec.index === "number" ? rec.index : i + 1,
+        text: typeof rec.text === "string" ? rec.text : "",
+        checked: Boolean(rec.checked)
+      };
+    });
+  }
+  let initialEstimate;
+  if (data.estimate !== void 0 && data.estimate !== null && data.estimate !== "") {
+    const num = Number(data.estimate);
+    if (!Number.isNaN(num) && typeof data.estimate !== "boolean" && !String(data.estimate).includes(" ")) {
+      initialEstimate = num;
+    } else if (typeof data.estimate === "string" || typeof data.estimate === "number") {
+      initialEstimate = data.estimate;
+    }
+  }
+  const rawSprint = asOptionalString(data.sprint) || asOptionalString(data.targetSprint);
+  const legSprint = rawSprint ? resolveLegibleSprint(project, rawSprint) : void 0;
+  const firstRelease = Array.isArray(data.releases) && data.releases.length > 0 ? String(data.releases[0] || "") : "";
+  const rawRel = String(
+    data.release || data.targetRelease || data.milestone || firstRelease || ""
+  ).trim();
+  const relArr = Array.isArray(data.releases) ? data.releases.filter(Boolean).map(String).filter((r) => !r.toLowerCase().includes("sprint")) : rawRel ? [rawRel] : [];
+  const normalizedSt = normalizeStatus(typeof data.status === "string" ? data.status : "draft");
+  const taskData = {
+    id: code,
+    title: typeof data.title === "string" && data.title ? data.title : "Sin t\xEDtulo",
+    status: normalizedSt,
+    priority: normalizePriority(typeof data.priority === "string" ? data.priority : "medium"),
+    type: typeof data.type === "string" && data.type ? data.type : "feature",
+    createdDate: today,
+    updatedDate: today,
+    startDate: asOptionalString(data.startDate) || asOptionalString(data.start_date),
+    dueDate: asOptionalString(data.dueDate) || asOptionalString(data.due_date) || asOptionalString(data.targetDate) || asOptionalString(data.target_date),
+    milestone: rawRel || void 0,
+    sprint: legSprint || void 0,
+    targetSprint: legSprint || void 0,
+    sprints: legSprint ? [legSprint] : asStringArray(data.sprints),
+    releases: relArr,
+    estimate: initialEstimate,
+    description: typeof data.description === "string" ? data.description : "",
+    acceptanceCriteria: acList,
+    implementationPlan: typeof data.implementationPlan === "string" ? data.implementationPlan : "",
+    implementationNotes: asOptionalString(data.implementationNotes) || asOptionalString(data.notes) || asOptionalString(data.fix),
+    assignees: asStringArray(data.assignees),
+    labels: asStringArray(data.labels),
+    dependencies: asStringArray(data.dependencies),
+    parentId: asOptionalString(data.parentId),
+    blocks: asStringArray(data.blocks),
+    blockedBy: asStringArray(data.blockedBy),
+    blockedReason: asOptionalString(data.blockedReason),
+    dismissedReason: asOptionalString(data.dismissedReason),
+    relatedTo: asStringArray(data.relatedTo),
+    module: asOptionalString(data.module),
+    impactedFile: asOptionalString(data.impactedFile),
+    risk: asOptionalString(data.risk),
+    epic: asOptionalString(data.epic),
+    category: asOptionalString(data.category),
+    fix: asOptionalString(data.fix)
+  };
+  return { taskData, acList, normalizedSt };
+}
+function assertNoOptimisticConflict(taskLabel, currentMtime, currentItem, options) {
+  if (!options?.force && typeof options?.expectedMtime === "number") {
+    if (currentMtime > options.expectedMtime) {
+      throw new ConflictError(
+        `Task "${taskLabel}" was modified on disk by another process or agent.`,
+        currentMtime,
+        currentItem
+      );
+    }
+  }
+}
+function applyAcceptanceCriteriaUpdates(acList, norm, taskLabel) {
+  if (norm.checkAllAcs !== void 0 && acList) {
+    return acList.map((ac) => ({
+      ...ac,
+      checked: Boolean(norm.checkAllAcs)
+    }));
+  }
+  if (norm.toggleAcIndex !== void 0) {
+    if (typeof norm.toggleAcIndex !== "number" || !Number.isInteger(norm.toggleAcIndex) || norm.toggleAcIndex < 1) {
+      throw new Error(`[Validation] Invalid parameter 'toggleAcIndex': must be a positive integer (1-indexed), received '${norm.toggleAcIndex}'.`);
+    }
+    const list = acList || [];
+    const foundAc = list.find((ac) => ac.index === norm.toggleAcIndex);
+    if (!foundAc) {
+      throw new Error(`[Validation] Acceptance criterion #${norm.toggleAcIndex} not found in task '${taskLabel}'.`);
+    }
+    return list.map(
+      (ac) => ac.index === norm.toggleAcIndex ? { ...ac, checked: !ac.checked } : ac
+    );
+  }
+  return acList;
+}
+function applyMarkdownTaskUpdates(current, norm, updates, today) {
+  if (norm.status) current.status = normalizeStatus(norm.status);
+  if (norm.title !== void 0) current.title = norm.title;
+  if (norm.description !== void 0) current.description = norm.description;
+  if (norm.priority) current.priority = norm.priority;
+  if (norm.type) current.type = norm.type;
+  if (norm.implementationPlan !== void 0) current.implementationPlan = norm.implementationPlan;
+  if (norm.implementationNotes !== void 0) {
+    current.implementationNotes = norm.implementationNotes;
+    if (!current.rawExtraFrontmatter) current.rawExtraFrontmatter = {};
+    current.rawExtraFrontmatter.fix = norm.implementationNotes;
+  }
+  if (norm.milestone !== void 0) current.milestone = norm.milestone;
+  if (norm.labels !== void 0) current.labels = norm.labels;
+  if (norm.assignees !== void 0) current.assignees = norm.assignees;
+  if (norm.parentId !== void 0) current.parentId = norm.parentId || void 0;
+  if (norm.blocks !== void 0) current.blocks = norm.blocks;
+  if (norm.blockedBy !== void 0) current.blockedBy = norm.blockedBy;
+  if (norm.blockedReason !== void 0) current.blockedReason = norm.blockedReason || void 0;
+  if (norm.dismissedReason !== void 0) current.dismissedReason = norm.dismissedReason || void 0;
+  if (norm.relatedTo !== void 0) current.relatedTo = norm.relatedTo;
+  if (norm.dependencies !== void 0) current.dependencies = norm.dependencies;
+  if (norm.module !== void 0) current.module = norm.module || void 0;
+  if (norm.epic !== void 0) current.epic = norm.epic || void 0;
+  if (norm.category !== void 0) current.category = norm.category || void 0;
+  if (norm.impactedFile !== void 0) current.impactedFile = norm.impactedFile || void 0;
+  if (norm.risk !== void 0) current.risk = norm.risk || void 0;
+  if (norm.clearSprint) {
+    current.sprint = void 0;
+    current.targetSprint = void 0;
+    current.sprints = [];
+    if (current.rawExtraFrontmatter) {
+      delete current.rawExtraFrontmatter.sprint;
+      delete current.rawExtraFrontmatter.targetSprint;
+    }
+  } else if (norm.sprint !== void 0) {
+    current.sprint = norm.sprint;
+    current.targetSprint = norm.sprint;
+    current.sprints = norm.sprints || [norm.sprint];
+    if (!current.rawExtraFrontmatter) current.rawExtraFrontmatter = {};
+    current.rawExtraFrontmatter.sprint = norm.sprint;
+    current.rawExtraFrontmatter.targetSprint = norm.sprint;
+  } else if (norm.sprints !== void 0) {
+    current.sprints = norm.sprints;
+  }
+  if (norm.estimate !== void 0) {
+    if (norm.estimate === null) {
+      current.estimate = void 0;
+      if (current.rawExtraFrontmatter) delete current.rawExtraFrontmatter.estimate;
+    } else {
+      current.estimate = norm.estimate;
+      if (current.rawExtraFrontmatter) current.rawExtraFrontmatter.estimate = String(norm.estimate);
+    }
+  }
+  current.updatedDate = today;
+  if (updates?.appendReviewFeedback && typeof updates.appendReviewFeedback === "object") {
+    const existingFeedback = Array.isArray(current.reviewFeedback) ? current.reviewFeedback : [];
+    current.reviewFeedback = [...existingFeedback, updates.appendReviewFeedback];
+  }
+  current.acceptanceCriteria = applyAcceptanceCriteriaUpdates(
+    current.acceptanceCriteria,
+    norm,
+    current.id
+  );
+}
+function applyJsonTaskUpdates(current, norm, updates, now) {
+  const wasDone = current.status === "done";
+  if (norm.status) current.status = normalizeStatus(norm.status);
+  const isNowDone = current.status === "done";
+  if (norm.title !== void 0) current.title = norm.title;
+  if (norm.description !== void 0) current.description = norm.description;
+  if (norm.priority) current.priority = norm.priority;
+  if (norm.type) current.type = norm.type;
+  if (norm.implementationPlan !== void 0) current.implementationPlan = norm.implementationPlan;
+  if (norm.implementationNotes !== void 0) {
+    current.implementationNotes = norm.implementationNotes;
+    current.fix = norm.implementationNotes;
+  }
+  if (norm.milestone !== void 0) {
+    current.milestone = norm.milestone;
+    current.release = norm.release;
+    current.targetRelease = norm.targetRelease;
+    current.releases = norm.releases;
+  }
+  if (norm.labels !== void 0) current.labels = norm.labels;
+  if (norm.assignees !== void 0) current.assignees = norm.assignees;
+  if (norm.parentId !== void 0) current.parentId = norm.parentId || void 0;
+  if (norm.blocks !== void 0) current.blocks = norm.blocks;
+  if (norm.blockedBy !== void 0) current.blockedBy = norm.blockedBy;
+  if (norm.blockedReason !== void 0) current.blockedReason = norm.blockedReason || void 0;
+  if (norm.dismissedReason !== void 0) current.dismissedReason = norm.dismissedReason || void 0;
+  if (norm.relatedTo !== void 0) current.relatedTo = norm.relatedTo;
+  if (norm.dependencies !== void 0) current.dependencies = norm.dependencies;
+  if (norm.module !== void 0) current.module = norm.module || void 0;
+  if (norm.epic !== void 0) current.epic = norm.epic || void 0;
+  if (norm.category !== void 0) current.category = norm.category || void 0;
+  if (norm.impactedFile !== void 0) current.impactedFile = norm.impactedFile || void 0;
+  if (norm.risk !== void 0) current.risk = norm.risk || void 0;
+  if (norm.clearSprint) {
+    current.sprint = void 0;
+    current.targetSprint = void 0;
+    current.sprints = [];
+  } else if (norm.sprint !== void 0) {
+    current.sprint = norm.sprint;
+    current.targetSprint = norm.sprint;
+    current.sprints = norm.sprints || [norm.sprint];
+  } else if (norm.sprints !== void 0) {
+    current.sprints = norm.sprints;
+  }
+  if (norm.estimate !== void 0) {
+    current.estimate = norm.estimate === null ? void 0 : norm.estimate;
+  }
+  current.updatedAt = now;
+  if (updates?.appendReviewFeedback && typeof updates.appendReviewFeedback === "object") {
+    const existingFeedback = Array.isArray(current.reviewFeedback) ? current.reviewFeedback : [];
+    current.reviewFeedback = [...existingFeedback, updates.appendReviewFeedback];
+  }
+  if (isNowDone && !wasDone) {
+    current.completedAt = now;
+  } else if (!isNowDone) {
+    current.completedAt = void 0;
+  }
+  const acList = Array.isArray(current.acceptanceCriteriaList) ? current.acceptanceCriteriaList : void 0;
+  const updatedAcs = applyAcceptanceCriteriaUpdates(
+    acList,
+    norm,
+    String(current.id || current.code || "")
+  );
+  if (updatedAcs !== void 0) {
+    current.acceptanceCriteriaList = updatedAcs;
+  }
+}
+function attachUpdateAuditMetadata(params) {
+  const { resp, taskLabel, norm, effectiveOptions, lifecycleResult, gateResult, now } = params;
+  if (lifecycleResult.transition) {
+    resp.transition = lifecycleResult.transition;
+  }
+  if (norm.usedUpdatesObject) {
+    resp.warning = "Notice: Applied 'status' received inside 'updates' object. For maximum compatibility with AGENTS.md, passing 'status' as a top-level field is recommended.";
+  }
+  if (effectiveOptions?.force || lifecycleResult.bypassed) {
+    const reason = effectiveOptions?.force ? "force" : lifecycleResult.bypassReason || "manual-override";
+    let forceWarning = reason === "manual-override" ? `[MCP Gatekeeper Audit] Project automation is set to 'manual-override' in .gripm/config.json; bypassed Gatekeeper validations for task '${taskLabel}'.` : `[MCP Gatekeeper Audit] Used 'force: true' to force update task '${taskLabel}', bypassing Gatekeeper validations.`;
+    if (gateResult && typeof gateResult === "object" && gateResult.locViolations && gateResult.locViolations.length > 0) {
+      forceWarning += ` Bypassed LOC ceiling guardrail: ${gateResult.locViolations.map((v) => `${v.file} (${v.lines} lines)`).join(", ")}.`;
+    }
+    resp.warning = resp.warning ? `${resp.warning} ${forceWarning}` : forceWarning;
+    resp.audit = {
+      bypassedGatekeeper: true,
+      reason,
+      timestamp: now
+    };
+  }
+  return resp;
+}
+function applyMarkdownSoftDelete(raw, previousStatus, nowIso) {
+  let updated = raw;
+  updated = updated.replace(/^[iI]s[dD]eleted:.*\r?\n?/gm, "");
+  updated = updated.replace(/^[dD]eleted[aA]t:.*\r?\n?/gm, "");
+  updated = updated.replace(/^[pP]revious[sS]tatus:.*\r?\n?/gm, "");
+  if (/^status:.*$/m.test(updated)) {
+    return updated.replace(
+      /^(status:.*$)/m,
+      `$1
+isDeleted: true
+deletedAt: "${nowIso}"
+previousStatus: "${previousStatus}"`
+    );
+  }
+  return updated.replace(
+    /^---\r?\n/,
+    `---
+isDeleted: true
+deletedAt: "${nowIso}"
+previousStatus: "${previousStatus}"
+`
+  );
+}
+function applyMarkdownRestore(raw) {
+  const prevMatch = raw.match(/^[pP]revious[sS]tatus:\s*"?([^"\r\n]+)"?/m);
+  const restoreStatus = prevMatch ? prevMatch[1].trim() : "draft";
+  let updated = raw;
+  if (/^status:.*$/m.test(updated)) {
+    updated = updated.replace(/^status:.*$/m, `status: ${restoreStatus}`);
+  }
+  updated = updated.replace(/^[iI]s[dD]eleted:.*\r?\n?/gm, "");
+  updated = updated.replace(/^[dD]eleted[aA]t:.*\r?\n?/gm, "");
+  updated = updated.replace(/^[pP]revious[sS]tatus:.*\r?\n?/gm, "");
+  return updated;
+}
+function applyLifecyclePostActions(task, lifecycleResult) {
+  if (lifecycleResult.stampedClaimedBy) {
+    task.claimedBy = lifecycleResult.stampedClaimedBy;
+    if (!task.rawExtraFrontmatter) task.rawExtraFrontmatter = {};
+    task.rawExtraFrontmatter.claimed_by = lifecycleResult.stampedClaimedBy;
+  }
+  if (lifecycleResult.clearedBlockedReason) {
+    task.blockedReason = void 0;
+    if (task.rawExtraFrontmatter) {
+      delete task.rawExtraFrontmatter.blocked_reason;
+      delete task.rawExtraFrontmatter.blockedReason;
+    }
+  }
+  if (task.rawExtraFrontmatter) {
+    delete task.rawExtraFrontmatter.verifyCommand;
+    delete task.rawExtraFrontmatter.verify_command;
+    delete task.rawExtraFrontmatter.verifyCmd;
+  }
+}
+function buildBulkUpdateResponse(params) {
+  const { project, updatedCount, updatedIds, failedUpdates, options, locViolations } = params;
+  const resp = {
+    ok: failedUpdates.length === 0,
+    projectId: project.id,
+    storageType: project.storageType || "markdown",
+    updatedCount,
+    updatedIds,
+    ...failedUpdates.length > 0 ? { failedUpdates, error: `${failedUpdates.length} task(s) failed to update.` } : {}
+  };
+  if (options?.force) {
+    let forceWarning = `[MCP Gatekeeper Audit] Used 'force: true' to force bulk task updates, bypassing Gatekeeper validations.`;
+    if (locViolations && locViolations.length > 0) {
+      forceWarning += ` Bypassed LOC ceiling guardrail: ${locViolations.map((v) => `${v.file} (${v.lines} lines)`).join(", ")}.`;
+    }
+    resp.warning = forceWarning;
+    resp.audit = {
+      bypassedGatekeeper: true,
+      timestamp: (/* @__PURE__ */ new Date()).toISOString()
+    };
+  }
+  return resp;
+}
+
+// server/services/backlog/taskMutations.ts
 function createTask(project, data, listTasksFn, computeNextTaskIdFn) {
   const lockPath = getProjectTaskAllocationLockPath(project);
   return withFileLockSync(lockPath, () => {
@@ -4547,67 +4901,7 @@ function createTask(project, data, listTasksFn, computeNextTaskIdFn) {
     const code = typeof data.code === "string" && data.code.trim() ? data.code.trim() : computeNextTaskIdFn(project);
     const today = (/* @__PURE__ */ new Date()).toISOString().split("T")[0];
     const now = (/* @__PURE__ */ new Date()).toISOString();
-    let acList = [];
-    if (Array.isArray(data.acceptanceCriteria)) {
-      acList = data.acceptanceCriteria.map((item, i) => {
-        if (typeof item === "string") {
-          return { index: i + 1, text: item, checked: false };
-        }
-        return { index: item.index || i + 1, text: item.text || "", checked: Boolean(item.checked) };
-      });
-    } else if (Array.isArray(data.acceptanceCriteriaList)) {
-      acList = data.acceptanceCriteriaList.map((item, i) => ({
-        index: item.index || i + 1,
-        text: item.text || "",
-        checked: Boolean(item.checked)
-      }));
-    }
-    let initialEstimate;
-    if (data.estimate !== void 0 && data.estimate !== null && data.estimate !== "") {
-      const num = Number(data.estimate);
-      initialEstimate = !isNaN(num) && typeof data.estimate !== "boolean" && !String(data.estimate).includes(" ") ? num : data.estimate;
-    }
-    const rawSprint = data.sprint || data.targetSprint;
-    const legSprint = rawSprint ? resolveLegibleSprint(project, rawSprint) : void 0;
-    const rawRel = (data.release || data.targetRelease || data.milestone || (Array.isArray(data.releases) && data.releases.length > 0 ? data.releases[0] : "") || "").trim();
-    const relArr = Array.isArray(data.releases) ? data.releases.filter(Boolean).filter((r) => !r.toLowerCase().includes("sprint")) : rawRel ? [rawRel] : [];
-    const normalizedSt = normalizeStatus(data.status || "draft");
-    const taskData = {
-      id: code,
-      title: data.title || "Sin t\xEDtulo",
-      status: normalizedSt,
-      priority: normalizePriority(data.priority || "medium"),
-      type: data.type || "feature",
-      createdDate: today,
-      updatedDate: today,
-      startDate: data.startDate || data.start_date || void 0,
-      dueDate: data.dueDate || data.due_date || data.targetDate || data.target_date || void 0,
-      milestone: rawRel || void 0,
-      sprint: legSprint || void 0,
-      targetSprint: legSprint || void 0,
-      sprints: legSprint ? [legSprint] : Array.isArray(data.sprints) ? data.sprints : [],
-      releases: relArr,
-      estimate: initialEstimate,
-      description: data.description || "",
-      acceptanceCriteria: acList,
-      implementationPlan: data.implementationPlan || "",
-      implementationNotes: data.implementationNotes || data.notes || data.fix,
-      assignees: Array.isArray(data.assignees) ? data.assignees : [],
-      labels: Array.isArray(data.labels) ? data.labels : [],
-      dependencies: Array.isArray(data.dependencies) ? data.dependencies : [],
-      parentId: data.parentId || void 0,
-      blocks: Array.isArray(data.blocks) ? data.blocks : [],
-      blockedBy: Array.isArray(data.blockedBy) ? data.blockedBy : [],
-      blockedReason: data.blockedReason || void 0,
-      dismissedReason: data.dismissedReason || void 0,
-      relatedTo: Array.isArray(data.relatedTo) ? data.relatedTo : [],
-      module: data.module || void 0,
-      impactedFile: data.impactedFile || void 0,
-      risk: data.risk || void 0,
-      epic: data.epic || void 0,
-      category: data.category || void 0,
-      fix: data.fix || void 0
-    };
+    const { taskData, acList, normalizedSt } = buildInitialTaskData(project, data || {}, code, today);
     if (isBacklogMdProject(project) && project.repoPath) {
       const tasksDir = getProjectTasksDir(project);
       if (!fs11.existsSync(tasksDir)) fs11.mkdirSync(tasksDir, { recursive: true });
@@ -4669,92 +4963,11 @@ function updateTask(project, taskId, updates, options, listTasksFn) {
     const previousClaimedBy2 = current2.claimedBy || current2.rawExtraFrontmatter?.claimed_by;
     const fileStat = fs11.existsSync(filePath) ? fs11.statSync(filePath) : void 0;
     const currentMtime2 = fileStat ? Math.round(fileStat.mtimeMs) : Date.now();
-    if (!options?.force && typeof options?.expectedMtime === "number") {
-      if (currentMtime2 > options.expectedMtime) {
-        const canonicalCurrent = mapMarkdownTaskToCanonical(current2, project, filename, fileStat);
-        throw new ConflictError(
-          `Task "${current2.id}" was modified on disk by another process or agent.`,
-          currentMtime2,
-          canonicalCurrent
-        );
-      }
+    if (!options?.force && typeof options?.expectedMtime === "number" && currentMtime2 > options.expectedMtime) {
+      const canonicalCurrent = mapMarkdownTaskToCanonical(current2, project, filename, fileStat);
+      assertNoOptimisticConflict(current2.id, currentMtime2, canonicalCurrent, options);
     }
-    if (norm.status) current2.status = norm.status;
-    if (norm.title !== void 0) current2.title = norm.title;
-    if (norm.description !== void 0) current2.description = norm.description;
-    if (norm.priority) current2.priority = norm.priority;
-    if (norm.type) current2.type = norm.type;
-    if (norm.implementationPlan !== void 0) current2.implementationPlan = norm.implementationPlan;
-    if (norm.implementationNotes !== void 0) {
-      current2.implementationNotes = norm.implementationNotes;
-      if (!current2.rawExtraFrontmatter) current2.rawExtraFrontmatter = {};
-      current2.rawExtraFrontmatter.fix = norm.implementationNotes;
-    }
-    if (norm.milestone !== void 0) current2.milestone = norm.milestone;
-    if (norm.labels !== void 0) current2.labels = norm.labels;
-    if (norm.assignees !== void 0) current2.assignees = norm.assignees;
-    if (norm.parentId !== void 0) current2.parentId = norm.parentId || void 0;
-    if (norm.blocks !== void 0) current2.blocks = norm.blocks;
-    if (norm.blockedBy !== void 0) current2.blockedBy = norm.blockedBy;
-    if (norm.blockedReason !== void 0) current2.blockedReason = norm.blockedReason || void 0;
-    if (norm.dismissedReason !== void 0) current2.dismissedReason = norm.dismissedReason || void 0;
-    if (norm.relatedTo !== void 0) current2.relatedTo = norm.relatedTo;
-    if (norm.dependencies !== void 0) current2.dependencies = norm.dependencies;
-    if (norm.module !== void 0) current2.module = norm.module || void 0;
-    if (norm.epic !== void 0) current2.epic = norm.epic || void 0;
-    if (norm.category !== void 0) current2.category = norm.category || void 0;
-    if (norm.impactedFile !== void 0) current2.impactedFile = norm.impactedFile || void 0;
-    if (norm.risk !== void 0) current2.risk = norm.risk || void 0;
-    if (norm.clearSprint) {
-      current2.sprint = void 0;
-      current2.targetSprint = void 0;
-      current2.sprints = [];
-      if (current2.rawExtraFrontmatter) {
-        delete current2.rawExtraFrontmatter.sprint;
-        delete current2.rawExtraFrontmatter.targetSprint;
-      }
-    } else if (norm.sprint !== void 0) {
-      current2.sprint = norm.sprint;
-      current2.targetSprint = norm.sprint;
-      current2.sprints = norm.sprints || [norm.sprint];
-      if (!current2.rawExtraFrontmatter) current2.rawExtraFrontmatter = {};
-      current2.rawExtraFrontmatter.sprint = norm.sprint;
-      current2.rawExtraFrontmatter.targetSprint = norm.sprint;
-    } else if (norm.sprints !== void 0) {
-      current2.sprints = norm.sprints;
-    }
-    if (norm.estimate !== void 0) {
-      if (norm.estimate === null) {
-        current2.estimate = void 0;
-        if (current2.rawExtraFrontmatter) delete current2.rawExtraFrontmatter.estimate;
-      } else {
-        current2.estimate = norm.estimate;
-        if (current2.rawExtraFrontmatter) current2.rawExtraFrontmatter.estimate = String(norm.estimate);
-      }
-    }
-    current2.updatedDate = today;
-    if (updates?.appendReviewFeedback && typeof updates.appendReviewFeedback === "object") {
-      const existingFeedback = Array.isArray(current2.reviewFeedback) ? current2.reviewFeedback : [];
-      current2.reviewFeedback = [...existingFeedback, updates.appendReviewFeedback];
-    }
-    if (norm.checkAllAcs !== void 0 && current2.acceptanceCriteria) {
-      current2.acceptanceCriteria = current2.acceptanceCriteria.map((ac) => ({
-        ...ac,
-        checked: Boolean(norm.checkAllAcs)
-      }));
-    } else if (norm.toggleAcIndex !== void 0) {
-      if (typeof norm.toggleAcIndex !== "number" || !Number.isInteger(norm.toggleAcIndex) || norm.toggleAcIndex < 1) {
-        throw new Error(`[Validation] Invalid parameter 'toggleAcIndex': must be a positive integer (1-indexed), received '${norm.toggleAcIndex}'.`);
-      }
-      const acList = current2.acceptanceCriteria || [];
-      const foundAc = acList.find((ac) => ac.index === norm.toggleAcIndex);
-      if (!foundAc) {
-        throw new Error(`[Validation] Acceptance criterion #${norm.toggleAcIndex} not found in task '${current2.id}'.`);
-      }
-      current2.acceptanceCriteria = acList.map(
-        (ac) => ac.index === norm.toggleAcIndex ? { ...ac, checked: !ac.checked } : ac
-      );
-    }
+    applyMarkdownTaskUpdates(current2, norm, updates || {}, today);
     const targetStatus2 = norm.status || current2.status;
     const hasDeps = Array.isArray(current2.dependencies) && current2.dependencies.length > 0 || Array.isArray(current2.blockedBy) && current2.blockedBy.length > 0;
     const allTasks = effectiveOptions.allTasks || (hasDeps && listTasksFn ? listTasksFn(project, { includeDeleted: false }) : []);
@@ -4768,23 +4981,7 @@ function updateTask(project, taskId, updates, options, listTasksFn) {
       repoPath: project.repoPath
     });
     const gateResult2 = validateGatekeeperTransition(current2, targetStatus2, effectiveOptions, project.repoPath);
-    if (lifecycleResult2.stampedClaimedBy) {
-      current2.claimedBy = lifecycleResult2.stampedClaimedBy;
-      if (!current2.rawExtraFrontmatter) current2.rawExtraFrontmatter = {};
-      current2.rawExtraFrontmatter.claimed_by = lifecycleResult2.stampedClaimedBy;
-    }
-    if (lifecycleResult2.clearedBlockedReason) {
-      current2.blockedReason = void 0;
-      if (current2.rawExtraFrontmatter) {
-        delete current2.rawExtraFrontmatter.blocked_reason;
-        delete current2.rawExtraFrontmatter.blockedReason;
-      }
-    }
-    if (current2.rawExtraFrontmatter) {
-      delete current2.rawExtraFrontmatter.verifyCommand;
-      delete current2.rawExtraFrontmatter.verify_command;
-      delete current2.rawExtraFrontmatter.verifyCmd;
-    }
+    applyLifecyclePostActions(current2, lifecycleResult2);
     const serialized = serializeBacklogMd(current2);
     atomicWriteFileSync(filePath, serialized, "utf8");
     invalidateTaskCache(filePath);
@@ -4799,30 +4996,21 @@ function updateTask(project, taskId, updates, options, listTasksFn) {
     }
     const freshStat = fs11.existsSync(filePath) ? fs11.statSync(filePath) : void 0;
     const canonical = mapMarkdownTaskToCanonical(current2, project, filename, freshStat);
-    const resp2 = { ok: true, updatedTask: canonical, filePath };
-    if (lifecycleResult2.transition) {
-      resp2.transition = lifecycleResult2.transition;
-    }
-    if (backlogSynced) {
-      resp2.backlogSynced = true;
-    }
-    if (norm.usedUpdatesObject) {
-      resp2.warning = "Notice: Applied 'status' received inside 'updates' object. For maximum compatibility with AGENTS.md, passing 'status' as a top-level field is recommended.";
-    }
-    if (effectiveOptions?.force || lifecycleResult2.bypassed) {
-      const reason = effectiveOptions?.force ? "force" : lifecycleResult2.bypassReason || "manual-override";
-      let forceWarning = reason === "manual-override" ? `[MCP Gatekeeper Audit] Project automation is set to 'manual-override' in .gripm/config.json; bypassed Gatekeeper validations for task '${current2.id}'.` : `[MCP Gatekeeper Audit] Used 'force: true' to force update task '${current2.id}', bypassing Gatekeeper validations.`;
-      if (gateResult2 && typeof gateResult2 === "object" && gateResult2.locViolations && gateResult2.locViolations.length > 0) {
-        forceWarning += ` Bypassed LOC ceiling guardrail: ${gateResult2.locViolations.map((v) => `${v.file} (${v.lines} lines)`).join(", ")}.`;
-      }
-      resp2.warning = resp2.warning ? `${resp2.warning} ${forceWarning}` : forceWarning;
-      resp2.audit = {
-        bypassedGatekeeper: true,
-        reason,
-        timestamp: now
-      };
-    }
-    return resp2;
+    const resp2 = {
+      ok: true,
+      updatedTask: canonical,
+      filePath,
+      ...backlogSynced ? { backlogSynced: true } : {}
+    };
+    return attachUpdateAuditMetadata({
+      resp: resp2,
+      taskLabel: current2.id,
+      norm,
+      effectiveOptions,
+      lifecycleResult: lifecycleResult2,
+      gateResult: gateResult2,
+      now
+    });
   }
   const jsonPath = resolveJsonBacklogPath(project);
   if (!fs11.existsSync(jsonPath)) {
@@ -4839,91 +5027,10 @@ function updateTask(project, taskId, updates, options, listTasksFn) {
   const current = data.items[idx];
   const jsonStat = fs11.existsSync(jsonPath) ? fs11.statSync(jsonPath) : void 0;
   const currentMtime = typeof current.mtime === "number" ? current.mtime : jsonStat ? Math.round(jsonStat.mtimeMs) : Date.now();
-  if (!options?.force && typeof options?.expectedMtime === "number") {
-    if (currentMtime > options.expectedMtime) {
-      throw new ConflictError(
-        `Task "${current.code || current.id}" was modified on disk by another process or agent.`,
-        currentMtime,
-        current
-      );
-    }
-  }
+  assertNoOptimisticConflict(String(current.code || current.id), currentMtime, current, options);
   const previousStatus = normalizeStatus(current.status);
   const previousClaimedBy = current.claimedBy || current.claimed_by;
-  const wasDone = current.status === "done";
-  if (norm.status) current.status = norm.status;
-  const isNowDone = current.status === "done";
-  if (norm.title !== void 0) current.title = norm.title;
-  if (norm.description !== void 0) current.description = norm.description;
-  if (norm.priority) current.priority = norm.priority;
-  if (norm.type) current.type = norm.type;
-  if (norm.implementationPlan !== void 0) current.implementationPlan = norm.implementationPlan;
-  if (norm.implementationNotes !== void 0) {
-    current.implementationNotes = norm.implementationNotes;
-    current.fix = norm.implementationNotes;
-  }
-  if (norm.milestone !== void 0) {
-    current.milestone = norm.milestone;
-    current.release = norm.release;
-    current.targetRelease = norm.targetRelease;
-    current.releases = norm.releases;
-  }
-  if (norm.labels !== void 0) current.labels = norm.labels;
-  if (norm.assignees !== void 0) current.assignees = norm.assignees;
-  if (norm.parentId !== void 0) current.parentId = norm.parentId || void 0;
-  if (norm.blocks !== void 0) current.blocks = norm.blocks;
-  if (norm.blockedBy !== void 0) current.blockedBy = norm.blockedBy;
-  if (norm.blockedReason !== void 0) current.blockedReason = norm.blockedReason || void 0;
-  if (norm.dismissedReason !== void 0) current.dismissedReason = norm.dismissedReason || void 0;
-  if (norm.relatedTo !== void 0) current.relatedTo = norm.relatedTo;
-  if (norm.dependencies !== void 0) current.dependencies = norm.dependencies;
-  if (norm.module !== void 0) current.module = norm.module || void 0;
-  if (norm.epic !== void 0) current.epic = norm.epic || void 0;
-  if (norm.category !== void 0) current.category = norm.category || void 0;
-  if (norm.impactedFile !== void 0) current.impactedFile = norm.impactedFile || void 0;
-  if (norm.risk !== void 0) current.risk = norm.risk || void 0;
-  if (norm.clearSprint) {
-    current.sprint = void 0;
-    current.targetSprint = void 0;
-    current.sprints = [];
-  } else if (norm.sprint !== void 0) {
-    current.sprint = norm.sprint;
-    current.targetSprint = norm.sprint;
-    current.sprints = norm.sprints || [norm.sprint];
-  } else if (norm.sprints !== void 0) {
-    current.sprints = norm.sprints;
-  }
-  if (norm.estimate !== void 0) {
-    current.estimate = norm.estimate === null ? void 0 : norm.estimate;
-  }
-  current.updatedAt = now;
-  if (updates?.appendReviewFeedback && typeof updates.appendReviewFeedback === "object") {
-    const existingFeedback = Array.isArray(current.reviewFeedback) ? current.reviewFeedback : [];
-    current.reviewFeedback = [...existingFeedback, updates.appendReviewFeedback];
-  }
-  if (isNowDone && !wasDone) {
-    current.completedAt = now;
-  } else if (!isNowDone) {
-    current.completedAt = void 0;
-  }
-  if (norm.checkAllAcs !== void 0 && current.acceptanceCriteriaList) {
-    current.acceptanceCriteriaList = current.acceptanceCriteriaList.map((ac) => ({
-      ...ac,
-      checked: Boolean(norm.checkAllAcs)
-    }));
-  } else if (norm.toggleAcIndex !== void 0) {
-    if (typeof norm.toggleAcIndex !== "number" || !Number.isInteger(norm.toggleAcIndex) || norm.toggleAcIndex < 1) {
-      throw new Error(`[Validation] Invalid parameter 'toggleAcIndex': must be a positive integer (1-indexed), received '${norm.toggleAcIndex}'.`);
-    }
-    const acList = current.acceptanceCriteriaList || [];
-    const foundAc = acList.find((ac) => ac.index === norm.toggleAcIndex);
-    if (!foundAc) {
-      throw new Error(`[Validation] Acceptance criterion #${norm.toggleAcIndex} not found in task '${current.id || current.code}'.`);
-    }
-    current.acceptanceCriteriaList = acList.map(
-      (ac) => ac.index === norm.toggleAcIndex ? { ...ac, checked: !ac.checked } : ac
-    );
-  }
+  applyJsonTaskUpdates(current, norm, updates || {}, now);
   const targetStatus = norm.status || current.status;
   const lifecycleResult = validateLifecycleTransition({
     task: current,
@@ -4948,26 +5055,15 @@ function updateTask(project, taskId, updates, options, listTasksFn) {
   const freshJsonStat = fs11.existsSync(jsonPath) ? fs11.statSync(jsonPath) : void 0;
   current.mtime = freshJsonStat ? Math.round(freshJsonStat.mtimeMs) : Date.now();
   const resp = { ok: true, updatedTask: current, filePath: jsonPath };
-  if (lifecycleResult.transition) {
-    resp.transition = lifecycleResult.transition;
-  }
-  if (norm.usedUpdatesObject) {
-    resp.warning = "Notice: Applied 'status' received inside 'updates' object. For maximum compatibility with AGENTS.md, passing 'status' as a top-level field is recommended.";
-  }
-  if (effectiveOptions?.force || lifecycleResult.bypassed) {
-    const reason = effectiveOptions?.force ? "force" : lifecycleResult.bypassReason || "manual-override";
-    let forceWarning = reason === "manual-override" ? `[MCP Gatekeeper Audit] Project automation is set to 'manual-override' in .gripm/config.json; bypassed Gatekeeper validations for task '${current.id || current.code}'.` : `[MCP Gatekeeper Audit] Used 'force: true' to force update task '${current.id || current.code}', bypassing Gatekeeper validations.`;
-    if (gateResult && typeof gateResult === "object" && gateResult.locViolations && gateResult.locViolations.length > 0) {
-      forceWarning += ` Bypassed LOC ceiling guardrail: ${gateResult.locViolations.map((v) => `${v.file} (${v.lines} lines)`).join(", ")}.`;
-    }
-    resp.warning = resp.warning ? `${resp.warning} ${forceWarning}` : forceWarning;
-    resp.audit = {
-      bypassedGatekeeper: true,
-      reason,
-      timestamp: now
-    };
-  }
-  return resp;
+  return attachUpdateAuditMetadata({
+    resp,
+    taskLabel: String(current.id || current.code),
+    norm,
+    effectiveOptions,
+    lifecycleResult,
+    gateResult,
+    now
+  });
 }
 function bulkUpdateTasks(project, targetFilter, updates, options, listTasksFn) {
   if (Array.isArray(targetFilter.items)) {
@@ -4987,22 +5083,7 @@ function bulkUpdateTasks(project, targetFilter, updates, options, listTasksFn) {
         failedUpdates2.push({ id: targetId, error: err.message });
       }
     }
-    const resp2 = {
-      ok: failedUpdates2.length === 0,
-      projectId: project.id,
-      storageType: project.storageType || "markdown",
-      updatedCount: updatedCount2,
-      updatedIds: updatedIds2,
-      ...failedUpdates2.length > 0 ? { failedUpdates: failedUpdates2, error: `${failedUpdates2.length} task(s) failed to update.` } : {}
-    };
-    if (options?.force) {
-      resp2.warning = `[MCP Gatekeeper Audit] Used 'force: true' to force bulk task updates, bypassing Gatekeeper validations.`;
-      resp2.audit = {
-        bypassedGatekeeper: true,
-        timestamp: (/* @__PURE__ */ new Date()).toISOString()
-      };
-    }
-    return resp2;
+    return buildBulkUpdateResponse({ project, updatedCount: updatedCount2, updatedIds: updatedIds2, failedUpdates: failedUpdates2, options });
   }
   const cleanIds = Array.isArray(targetFilter.taskIds) ? new Set(targetFilter.taskIds.map((id) => String(id).toLowerCase())) : null;
   const pfxFilter = targetFilter.filterPrefix ? String(targetFilter.filterPrefix).toLowerCase() : null;
@@ -5048,26 +5129,14 @@ function bulkUpdateTasks(project, targetFilter, updates, options, listTasksFn) {
       failedUpdates.push({ id: t.id || t.code, error: err.message });
     }
   }
-  const resp = {
-    ok: failedUpdates.length === 0,
-    projectId: project.id,
-    storageType: project.storageType || "markdown",
+  return buildBulkUpdateResponse({
+    project,
     updatedCount,
     updatedIds,
-    ...failedUpdates.length > 0 ? { failedUpdates, error: `${failedUpdates.length} task(s) failed to update.` } : {}
-  };
-  if (options?.force) {
-    let forceWarning = `[MCP Gatekeeper Audit] Used 'force: true' to force bulk task updates, bypassing Gatekeeper validations.`;
-    if (bulkLocViolations.length > 0) {
-      forceWarning += ` Bypassed LOC ceiling guardrail: ${bulkLocViolations.map((v) => `${v.file} (${v.lines} lines)`).join(", ")}.`;
-    }
-    resp.warning = forceWarning;
-    resp.audit = {
-      bypassedGatekeeper: true,
-      timestamp: (/* @__PURE__ */ new Date()).toISOString()
-    };
-  }
-  return resp;
+    failedUpdates,
+    options,
+    locViolations: bulkLocViolations
+  });
 }
 function deleteTask(project, taskId, options) {
   const isPurge = options?.purge === true;
@@ -5088,23 +5157,7 @@ function deleteTask(project, taskId, options) {
     }
     const previousStatus = task.status || "draft";
     const raw = fs11.readFileSync(filePath, "utf8");
-    let updated = raw;
-    updated = updated.replace(/^[iI]s[dD]eleted:.*\r?\n?/gm, "");
-    updated = updated.replace(/^[dD]eleted[aA]t:.*\r?\n?/gm, "");
-    updated = updated.replace(/^[pP]revious[sS]tatus:.*\r?\n?/gm, "");
-    const nowIso = (/* @__PURE__ */ new Date()).toISOString();
-    if (/^status:.*$/m.test(updated)) {
-      updated = updated.replace(/^(status:.*$)/m, `$1
-isDeleted: true
-deletedAt: "${nowIso}"
-previousStatus: "${previousStatus}"`);
-    } else {
-      updated = updated.replace(/^---\r?\n/, `---
-isDeleted: true
-deletedAt: "${nowIso}"
-previousStatus: "${previousStatus}"
-`);
-    }
+    const updated = applyMarkdownSoftDelete(raw, previousStatus, (/* @__PURE__ */ new Date()).toISOString());
     atomicWriteFileSync(filePath, updated, "utf8");
     invalidateTaskCache(filePath);
     return { ok: true, id: taskId, softDeleted: true };
@@ -5138,15 +5191,7 @@ function restoreTask(project, taskId) {
     const fileInfo = findTaskFile(project, taskId);
     if (!fileInfo) return false;
     const { filePath } = fileInfo;
-    let raw = fs11.readFileSync(filePath, "utf8");
-    const prevMatch = raw.match(/^[pP]revious[sS]tatus:\s*"?([^"\r\n]+)"?/m);
-    const restoreStatus2 = prevMatch ? prevMatch[1].trim() : "draft";
-    if (/^status:.*$/m.test(raw)) {
-      raw = raw.replace(/^status:.*$/m, `status: ${restoreStatus2}`);
-    }
-    raw = raw.replace(/^[iI]s[dD]eleted:.*\r?\n?/gm, "");
-    raw = raw.replace(/^[dD]eleted[aA]t:.*\r?\n?/gm, "");
-    raw = raw.replace(/^[pP]revious[sS]tatus:.*\r?\n?/gm, "");
+    const raw = applyMarkdownRestore(fs11.readFileSync(filePath, "utf8"));
     atomicWriteFileSync(filePath, raw, "utf8");
     invalidateTaskCache(filePath);
     return true;
@@ -5757,7 +5802,7 @@ function runArchiveCommand(args = []) {
     return null;
   }
   const repoArg = getFlagValue(args, ["--repo", "-r"]);
-  const releaseArg = getFlagValue(args, ["--release", "-v"]);
+  const releaseArg = getFlagValue(args, ["--release", "--version", "-v"]);
   const includeDismissed = args.includes("--dismissed") || args.includes("--include-dismissed");
   const dryRun = args.includes("--dry-run");
   const asJson = args.includes("--json");

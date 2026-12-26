@@ -103,7 +103,8 @@ const sortByOrder = (items) => [...items].sort((a, b) => a.order - b.order);
 {
   const kanbanCol = path.join(ROOT, 'src', 'components', 'kanban', 'KanbanColumn.tsx');
   const board = fs.readFileSync(BOARD, 'utf8') + (fs.existsSync(kanbanCol) ? fs.readFileSync(kanbanCol, 'utf8') : '');
-  const card = fs.readFileSync(CARD, 'utf8');
+  const cardMenu = path.join(ROOT, 'src', 'components', 'item-card', 'ItemCardMenu.tsx');
+  const card = fs.readFileSync(CARD, 'utf8') + (fs.existsSync(cardMenu) ? fs.readFileSync(cardMenu, 'utf8') : '');
 
   assert.ok(
     board.includes('handleMoveWithinColumn'),
