@@ -11,6 +11,8 @@ entrada, modificar `releases.json` y ejecutar `npm run changelog`.
 
 ## [Unreleased]
 
+En preparación: `1.15.1`.
+
 ---
 
 ## [1.15.0] - 2026-12-25 - Automatic Release Archiving, Canonical Config Schema, and Web Discoverability
