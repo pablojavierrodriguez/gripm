@@ -2,7 +2,7 @@ import React from 'react';
 import { ChevronDown, Zap } from 'lucide-react';
 import type { ItemStatus, ItemType, Priority, GripmConfig } from '../../types';
 import { DEFAULT_FIBONACCI, DEFAULT_TSHIRT } from '../../types';
-
+import type { TranslationKey } from '../../utils/i18n';
 export interface ItemSidebarStatusTypeProps {
   status: ItemStatus;
   setStatus: (s: ItemStatus) => void;
@@ -19,7 +19,7 @@ export interface ItemSidebarStatusTypeProps {
   setEstimate: (e: string | number | undefined) => void;
   customEstimateInput: string;
   setCustomEstimateInput: (s: string) => void;
-  t: (key: any, params?: any) => string;
+  t: (key: TranslationKey, params?: Record<string, string | number>) => string;
 }
 
 export const ItemSidebarStatusType: React.FC<ItemSidebarStatusTypeProps> = ({

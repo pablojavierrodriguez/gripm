@@ -143,7 +143,8 @@ assert(esLocales['palette.sectionTasks'] && enLocales['palette.sectionTasks'], '
 assert(esLocales['palette.sectionActions'] && enLocales['palette.sectionActions'], 'both locales must expose palette.sectionActions (DEV-255)');
 assert(esLocales['palette.sectionProjects'] && enLocales['palette.sectionProjects'], 'both locales must expose palette.sectionProjects (DEV-255)');
 
-const commandPaletteSource = fs.readFileSync(path.join(ROOT, 'src', 'components', 'CommandPaletteModal.tsx'), 'utf8');
+const commandPaletteSource = fs.readFileSync(path.join(ROOT, 'src', 'components', 'CommandPaletteModal.tsx'), 'utf8') +
+  fs.readFileSync(path.join(ROOT, 'src', 'components', 'command-palette', 'PaletteResultsList.tsx'), 'utf8');
 assert(commandPaletteSource.includes('role="combobox"'), 'CommandPaletteModal must implement role="combobox" input (DEV-255)');
 assert(commandPaletteSource.includes('role="listbox"'), 'CommandPaletteModal must implement role="listbox" results (DEV-255)');
 assert(commandPaletteSource.includes('role="option"'), 'CommandPaletteModal must implement role="option" items (DEV-255)');

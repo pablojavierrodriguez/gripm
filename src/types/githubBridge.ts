@@ -7,6 +7,8 @@
  * - Format and publish verifiable PR evidence summary
  */
 
+import type { BacklogItem } from '../types';
+
 export type GithubTransportMode = 'gh' | 'token' | 'offline';
 
 export interface GithubBridgeStatus {
@@ -33,7 +35,7 @@ export interface GithubIssueMetadata {
 
 export interface ImportGithubIssueResult {
   ok: true;
-  task: any;
+  task: BacklogItem;
   issue: GithubIssueMetadata;
   transport: GithubTransportMode;
 }

@@ -53,7 +53,14 @@ export type BoardEventType = 'connected' | 'disconnected' | 'backlog_changed';
 
 export interface BoardEvent {
   type: BoardEventType;
-  data: any;
+  data: unknown;
+}
+
+export interface SprintRetro {
+  sprintId: string;
+  title: string;
+  date: string;
+  content: string;
 }
 
 export interface GripmApi {
@@ -86,7 +93,7 @@ export interface GripmApi {
   // --- Sprints -------------------------------------------------------------
   fetchSprints(projectId?: string): Promise<Sprint[]>;
   createSprint(sprint: Partial<Sprint>): Promise<Sprint>;
-  updateSprint(id: string, updates: Partial<Sprint>): Promise<Sprint>;
+  updateSprint(id: string, updates: Partial<Sprint> & { retro?: unknown }): Promise<Sprint>;
   deleteSprint(id: string, projectId?: string): Promise<boolean>;
 
   // --- Importación y exportación ------------------------------------------
@@ -101,12 +108,12 @@ export interface GripmApi {
   importLegacyBacklog(params: {
     projectId: string;
     content?: string;
-    items?: any[];
+    items?: Array<Partial<BacklogItem>>;
     defaultMilestone?: string;
   }): Promise<{ ok: boolean; importedCount: number; items: BacklogItem[] }>;
   convertProjectToMd(projectId: string): Promise<{ ok: boolean; message: string; convertedCount: number }>;
   convertProjectToJson(projectId: string): Promise<{ ok: boolean; message: string; savedPath: string }>;
-  exportProjectJson(projectId: string): Promise<{ ok: boolean; project: Project; data: any }>;
+  exportProjectJson(projectId: string): Promise<{ ok: boolean; project: Project; data: unknown }>;
   exportMonolithicMd(
     projectId: string,
     save?: boolean,
@@ -125,7 +132,7 @@ export interface GripmApi {
    * `/api/retros` que da 404 en cada carga de la vista Sprint, silenciado por
    * un `.catch(() => {})`.
    */
-  fetchRetros(projectId?: string): Promise<{ retros?: any[] }>;
+  fetchRetros(projectId?: string): Promise<{ retros?: SprintRetro[] }>;
 
   // --- Auditoría de código (DEV-356) ---------------------------------------
   fetchAudit(projectId?: string): Promise<RepoHealthReport>;

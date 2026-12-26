@@ -98,6 +98,10 @@ When certifying tasks towards terminal states (`ready` or `done`), the Gatekeepe
 ### 6. Bypass Audit Trail with `force: true` (SEC-09)
 The `force: true` flag mechanically bypasses Gatekeeper checks for exceptional manual interventions. Any usage of `force: true` outputs an explicit warning in the response and logs an audited timestamped trail (`audit: { bypassedGatekeeper: true }`).
 
+### 7. Build Toolchain Dependencies & `npm audit` Surface (DEV-193)
+- **Zero external runtime imports in published binaries:** Standalone executables (`bin/gripm.js` and `bin/gripm-mcp.js`) are self-contained bundles that import only Node.js built-in modules (`fs`, `path`, `url`, `os`, `http`, `child_process`, etc.). Build toolchain packages (`vite`, `tailwindcss`, `esbuild`) are never executed in consumer runtime paths.
+- **Current audit posture:** `npm audit --audit-level=low` reports **0 vulnerabilities** (`vite@^6.4.6`, `tailwindcss@^3.4.11`). CI enforces `npm run audit:deps` (`npm audit --audit-level=critical`) on every PR and push to `main`. If future transitive advisories appear strictly in build-only packages, evaluate whether runtime is affected before forcing breaking major upgrades.
+
 ## Disclosure
 
 We appreciate responsible security research. If you discover a vulnerability:
@@ -223,6 +227,10 @@ Al certificar tareas hacia estados terminales (`ready` o `done`), el Gatekeeper 
 
 ### 6. Auditoría de bypass con `force: true` (SEC-09)
 El parámetro `force: true` permite saltar mecánicamente las validaciones del Gatekeeper en situaciones excepcionales de intervención humana. Todo uso de `force: true` emite una advertencia explícita en la respuesta y genera una traza de auditoría con timestamp (`audit: { bypassedGatekeeper: true }`).
+
+### 7. Dependencias del toolchain de build y `npm audit` (DEV-193)
+- **Cero imports externos en binarios publicados:** Los ejecutables standalone (`bin/gripm.js` y `bin/gripm-mcp.js`) son bundles autocontenidos que solo importan módulos built-in de Node.js (`fs`, `path`, `url`, `os`, `http`, `child_process`, etc.). Los paquetes del toolchain de build (`vite`, `tailwindcss`, `esbuild`) nunca se ejecutan en el runtime del consumidor.
+- **Estado actual de auditoría:** `npm audit --audit-level=low` reporta **0 vulnerabilidades** (`vite@^6.4.6`, `tailwindcss@^3.4.11`). CI exige `npm run audit:deps` (`npm audit --audit-level=critical`) en cada PR y push a `main`. Si surgen avisos transitivos exclusivos de build en el futuro, se evalúa el impacto real en runtime antes de forzar upgrades major con riesgo de ruptura.
 
 ## Divulgación
 

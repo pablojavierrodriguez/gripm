@@ -1,23 +1,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import readline from 'node:readline/promises';
-import { fileURLToPath } from 'node:url';
 import { resolveProjectIdentity } from './registryConfig.js';
 import {
   PRESETS,
   normalizePresetId,
-  renderManifest,
   getSkillTemplate,
   getAgentsMdTemplate
 } from './init/catalog.js';
-import {
-  promptLanguage,
-  promptSuite,
-  promptIdentity,
-  promptPreset,
-  promptConfirm,
-  printDiagnosticSnapshot
-} from './init/prompts.js';
+import { printDiagnosticSnapshot } from './init/prompts.js';
+import { runInteractiveInitPrompts, printInitSuccessBanner } from './init/interactiveFlow.js';
 import {
   writeConfig,
   ensureTasksDir,
@@ -40,10 +31,6 @@ import { scanCodebase } from '@gripm/playbook/audit-engine';
 
 // Re-export templates for full backward compatibility
 export { getSkillTemplate, getAgentsMdTemplate };
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-const PKG_ROOT = path.resolve(__dirname, '..');
 
 /**
  * Runs the interactive or non-interactive init wizard.
@@ -132,116 +119,61 @@ export async function runInitWizard(targetRepo = process.cwd(), options = {}) {
   let playbookOptions = { ...(options.playbookOptions || {}) };
 
   if (isInteractive) {
-    const rl = readline.createInterface({
-      input: process.stdin,
-      output: process.stdout
+    const interactiveState = {
+      language,
+      isEn,
+      installBoard,
+      installPlaybook,
+      projectName,
+      projectId,
+      codePrefix,
+      shouldImportTodos,
+      speedMode,
+      profile,
+      governanceTier,
+      guardrails,
+      methodology,
+      mode,
+      modules,
+      estimation,
+      kanban,
+      installSkill,
+      installAgentsMd,
+      updatePkgJson,
+      updateGitignore
+    };
+    const outcome = await runInteractiveInitPrompts(interactiveState, {
+      options,
+      auditReport,
+      hasTypeScript,
+      recommendedProfile
     });
-
-    try {
-      console.log(isEn ? '  Initial configuration:\n' : '  Configuración inicial:\n');
-
-      // 1. Language
-      language = await promptLanguage(rl);
-      isEn = language === 'en';
-
-      // 2. Suite Products
-      const suiteChoice = await promptSuite(rl, isEn);
-      if (suiteChoice === 'board') {
-        installBoard = true;
-        installPlaybook = false;
-      } else if (suiteChoice === 'playbook') {
-        installBoard = false;
-        installPlaybook = true;
-      } else if (suiteChoice === 'both') {
-        installBoard = true;
-        installPlaybook = true;
-      } else if (suiteChoice === 'none') {
-        installBoard = false;
-        installPlaybook = false;
-        console.log(isEn ? '\n  ℹ️  Initialization cancelled.' : '\n  ℹ️  Inicialización cancelada.');
-        return {
-          projectName,
-          projectId,
-          codePrefix,
-          mode,
-          language,
-          profile: 'none',
-          cancelled: true
-        };
-      }
-
-      // 3. Project Identity
-      const identity = await promptIdentity(rl, projectName, codePrefix, isEn);
-      projectName = identity.projectName;
-      projectId = identity.projectId;
-      codePrefix = identity.codePrefix;
-
-      // Codebase diagnostic snapshot before profile selection (DEV-354 / AC #4)
-      printDiagnosticSnapshot(auditReport, { hasTypeScript, recommendedProfile, isEn });
-
-      // Interactive TODO import opt-in (DEV-354 / AC #6)
-      if (auditReport?.todos && auditReport.todos.length > 0) {
-        const todoPrompt = isEn
-          ? `Do you want to import the ${auditReport.todos.length} detected TODOs as draft tasks?`
-          : `¿Deseas importar los ${auditReport.todos.length} TODOs detectados como tareas borrador?`;
-        shouldImportTodos = await promptConfirm(rl, todoPrompt, true);
-      }
-
-      // 4. Progressive Preset Selection (DEV-373 / DEV-398 - all modules toggleable in Settings)
-      if (installBoard) {
-        speedMode = 'quick';
-        profile = await promptPreset(rl, isEn, recommendedProfile);
-        const chosenPreset = PRESETS[profile] || PRESETS.lite;
-        governanceTier = options.tier || chosenPreset.governanceTier || 'lite';
-        guardrails = options.guardrails || chosenPreset.guardrails;
-        methodology = chosenPreset.methodology;
-        mode = chosenPreset.mode;
-        modules = { ...chosenPreset.modules };
-        estimation = { ...chosenPreset.estimation };
-        kanban = { ...chosenPreset.kanban };
-        installSkill = chosenPreset.assets.skill;
-        installAgentsMd = chosenPreset.assets.agentsMd;
-        updatePkgJson = chosenPreset.assets.packageJson;
-        updateGitignore = chosenPreset.assets.gitignore;
-
-        // Manifest & Confirmation
-        console.log('\n' + renderManifest({
-          methodology,
-          mode,
-          modules,
-          estimation,
-          kanban,
-          assets: {
-            skill: installSkill,
-            agentsMd: installAgentsMd && !installPlaybook,
-            packageJson: updatePkgJson,
-            gitignore: updateGitignore
-          },
-          playbook: installPlaybook
-        }, isEn));
-
-        const confirmed = await promptConfirm(
-          rl,
-          isEn ? 'Proceed with this configuration?' : '¿Proceder con esta configuración?',
-          true
-        );
-
-        if (!confirmed) {
-          console.log(isEn ? '\n  ℹ️  Initialization cancelled.' : '\n  ℹ️  Inicialización cancelada.');
-          return {
-            projectName,
-            projectId,
-            codePrefix,
-            mode,
-            language,
-            profile: 'none',
-            cancelled: true
-          };
-        }
-      }
-    } finally {
-      rl.close();
+    if (outcome.cancelled) {
+      return outcome.result;
     }
+    ({
+      language,
+      isEn,
+      installBoard,
+      installPlaybook,
+      projectName,
+      projectId,
+      codePrefix,
+      shouldImportTodos,
+      speedMode,
+      profile,
+      governanceTier,
+      guardrails,
+      methodology,
+      mode,
+      modules,
+      estimation,
+      kanban,
+      installSkill,
+      installAgentsMd,
+      updatePkgJson,
+      updateGitignore
+    } = interactiveState);
   } else {
     if (options.importTodos) {
       shouldImportTodos = true;
@@ -458,44 +390,7 @@ export async function runInitWizard(targetRepo = process.cwd(), options = {}) {
   }
 
   // --- Step 3: Success Instructions ---
-  if (installBoard) {
-    if (isEnOutput) {
-      console.log(`
-  ✔ gripm initialized successfully!
-
-  To open the board:
-  • npm run board
-    (or direct: npx @gripm/board)
-
-  To start the MCP server:
-  • npm run mcp
-    (or: npx -p @gripm/board gripm-mcp)
-
-  Tip: Run 'npm install -g @gripm/board'
-  to use the global direct command 'gripm'.
-`);
-    } else {
-      console.log(`
-  ✔ ¡gripm inicializado con éxito!
-
-  Para abrir el tablero:
-  • npm run board
-    (o directo: npx @gripm/board)
-
-  Para iniciar el servidor MCP:
-  • npm run mcp
-    (o: npx -p @gripm/board gripm-mcp)
-
-  Consejo: Ejecuta 'npm install -g @gripm/board'
-  para usar el comando global directo 'gripm'.
-`);
-    }
-  } else {
-    console.log(isEnOutput
-      ? '\n  ✔ Gripm Playbook initialized successfully!'
-      : '\n  ✔ ¡Gripm Playbook inicializado con éxito!'
-    );
-  }
+  printInitSuccessBanner(installBoard, isEnOutput);
 
   return results;
 }

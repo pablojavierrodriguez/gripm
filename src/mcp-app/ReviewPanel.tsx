@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react';
 import type {
+  McpToolResult,
   MiniTaskDetail,
   MiniTaskEvidenceSummary
 } from './types';
+import { getErrorMessage } from '../utils/errors';
 
 interface ReviewPanelProps {
   app: {
-    callServerTool: (params: { name: string; arguments: Record<string, unknown> }) => Promise<any>;
+    callServerTool: (params: { name: string; arguments: Record<string, unknown> }) => Promise<McpToolResult>;
   } | null;
   task: MiniTaskDetail;
   repoPath?: string;
@@ -16,11 +18,11 @@ interface ReviewPanelProps {
   onError: (message: string) => void;
 }
 
-function extractPayload<T>(result: any): T | null {
+function extractPayload<T>(result: McpToolResult | null | undefined): T | null {
   if (!result) return null;
   if (result.structuredContent) return result.structuredContent as T;
   const textBlock = Array.isArray(result.content)
-    ? result.content.find((c: any) => c?.type === 'text' && typeof c.text === 'string')
+    ? result.content.find((c): c is { type: string; text: string } => c?.type === 'text' && typeof c.text === 'string')
     : null;
   if (textBlock) {
     try {
@@ -32,9 +34,9 @@ function extractPayload<T>(result: any): T | null {
   return null;
 }
 
-function extractError(result: any): string {
+function extractError(result: McpToolResult | null | undefined): string {
   const textBlock = Array.isArray(result?.content)
-    ? result.content.find((c: any) => c?.type === 'text' && typeof c.text === 'string')
+    ? result.content.find((c): c is { type: string; text: string } => c?.type === 'text' && typeof c.text === 'string')
     : null;
   return textBlock?.text || 'Review action failed.';
 }
@@ -136,8 +138,8 @@ export function ReviewPanel({
             : `Changes requested for ${task.id} - moved back to doing.`
         );
       }
-    } catch (err: any) {
-      onError(err?.message || 'Failed to submit review decision.');
+    } catch (err: unknown) {
+      onError(getErrorMessage(err, 'Failed to submit review decision.'));
     } finally {
       setSubmitting(false);
     }

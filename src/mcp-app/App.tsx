@@ -6,79 +6,16 @@ import type {
   MiniTaskSummary,
   TaskStatus
 } from './types';
-import { ReviewPanel } from './ReviewPanel';
-
-const STATUS_ORDER: Record<string, number> = {
-  doing: 0,
-  review: 1,
-  ready: 2,
-  draft: 3,
-  ideas: 4,
-  done: 5,
-  dismissed: 6,
-  cancelled: 7
-};
-
-const PRIORITY_ORDER: Record<string, number> = {
-  urgent: 0,
-  high: 1,
-  medium: 2,
-  low: 3
-};
-
-const EDITABLE_STATUSES: TaskStatus[] = [
-  'ideas',
-  'draft',
-  'doing',
-  'review',
-  'ready',
-  'done',
-  'dismissed'
-];
-
-function extractStructuredPayload<T>(result: any): T | null {
-  if (!result) return null;
-  if (result.structuredContent) {
-    return result.structuredContent as T;
-  }
-  const textBlock = Array.isArray(result.content)
-    ? result.content.find((c: any) => c?.type === 'text' && typeof c.text === 'string')
-    : null;
-  if (textBlock) {
-    try {
-      return JSON.parse(textBlock.text) as T;
-    } catch {
-      return null;
-    }
-  }
-  return null;
-}
-
-function extractErrorText(result: any): string {
-  const textBlock = Array.isArray(result?.content)
-    ? result.content.find((c: any) => c?.type === 'text' && typeof c.text === 'string')
-    : null;
-  return textBlock?.text || 'Operation failed.';
-}
-
-function formatTaskContextText(task: MiniTaskDetail): string {
-  const acLines =
-    task.acceptanceCriteria.length > 0
-      ? task.acceptanceCriteria
-          .map((ac) => `- [${ac.checked ? 'x' : ' '}] #${ac.index} ${ac.text}`)
-          .join('\n')
-      : 'None specified';
-  return [
-    `Task ${task.id}: ${task.title}`,
-    `Status: ${task.status} | Priority: ${task.priority}${task.milestone ? ` | Milestone: ${task.milestone}` : ''}`,
-    '',
-    'Description:',
-    task.description || 'No description.',
-    '',
-    'Acceptance Criteria:',
-    acLines
-  ].join('\n');
-}
+import { getErrorMessage } from '../utils/errors';
+import {
+  STATUS_ORDER,
+  PRIORITY_ORDER,
+  extractStructuredPayload,
+  extractErrorText,
+  formatTaskContextText
+} from './mcpAppHelpers';
+import { TaskDetailView } from './TaskDetailView';
+import { TaskListView } from './TaskListView';
 
 export function App() {
   const [board, setBoard] = useState<MiniBoardPayload | null>(null);
@@ -152,8 +89,8 @@ export function App() {
         if (payload && Array.isArray(payload.tasks)) {
           setBoard(payload);
         }
-      } catch (err: any) {
-        setBanner({ kind: 'error', text: err?.message || 'Failed to refresh tasks.' });
+      } catch (err: unknown) {
+        setBanner({ kind: 'error', text: getErrorMessage(err, 'Failed to refresh tasks.') });
       } finally {
         setBusy(false);
       }
@@ -183,14 +120,35 @@ export function App() {
         if (detail && detail.id) {
           setSelectedTask(detail);
         }
-      } catch (err: any) {
-        setBanner({ kind: 'error', text: err?.message || 'Failed to load task details.' });
+      } catch (err: unknown) {
+        setBanner({ kind: 'error', text: getErrorMessage(err, 'Failed to load task details.') });
       } finally {
         setBusy(false);
       }
     },
     [app, board?.projectId, board?.repoPath]
   );
+
+  const updateBoardTaskSummary = useCallback((updated: MiniTaskDetail) => {
+    setSelectedTask(updated);
+    setBoard((prev) => {
+      if (!prev) return prev;
+      return {
+        ...prev,
+        tasks: prev.tasks.map((t) =>
+          t.id === updated.id
+            ? {
+                ...t,
+                status: updated.status,
+                priority: updated.priority,
+                acDone: updated.acDone,
+                acTotal: updated.acTotal
+              }
+            : t
+        )
+      };
+    });
+  }, []);
 
   const mutateTask = useCallback(
     async (taskId: string, patch: { status?: TaskStatus; toggleAcIndex?: number }) => {
@@ -213,32 +171,15 @@ export function App() {
         }
         const updated = extractStructuredPayload<MiniTaskDetail>(res);
         if (updated && updated.id) {
-          setSelectedTask(updated);
-          setBoard((prev) => {
-            if (!prev) return prev;
-            return {
-              ...prev,
-              tasks: prev.tasks.map((t) =>
-                t.id === updated.id
-                  ? {
-                      ...t,
-                      status: updated.status,
-                      priority: updated.priority,
-                      acDone: updated.acDone,
-                      acTotal: updated.acTotal
-                    }
-                  : t
-              )
-            };
-          });
+          updateBoardTaskSummary(updated);
         }
-      } catch (err: any) {
-        setBanner({ kind: 'error', text: err?.message || 'Failed to update task.' });
+      } catch (err: unknown) {
+        setBanner({ kind: 'error', text: getErrorMessage(err, 'Failed to update task.') });
       } finally {
         setBusy(false);
       }
     },
-    [app, board?.projectId, board?.repoPath]
+    [app, board?.projectId, board?.repoPath, updateBoardTaskSummary]
   );
 
   const handleAttachContext = useCallback(async () => {
@@ -258,8 +199,8 @@ export function App() {
         kind: 'success',
         text: `Attached ${selectedTask.id} to your next prompt context.`
       });
-    } catch (err: any) {
-      setBanner({ kind: 'error', text: err?.message || 'Could not update model context.' });
+    } catch (err: unknown) {
+      setBanner({ kind: 'error', text: getErrorMessage(err, 'Could not update model context.') });
     } finally {
       setBusy(false);
     }
@@ -284,8 +225,8 @@ export function App() {
       } else {
         setBanner({ kind: 'success', text: `Dispatched prompt for ${selectedTask.id}.` });
       }
-    } catch (err: any) {
-      setBanner({ kind: 'error', text: err?.message || 'Could not send message.' });
+    } catch (err: unknown) {
+      setBanner({ kind: 'error', text: getErrorMessage(err, 'Could not send message.') });
     } finally {
       setBusy(false);
     }
@@ -367,200 +308,37 @@ export function App() {
       )}
 
       {selectedTask ? (
-        <main className="detail-panel">
-          <div className="actions-bar">
-            <button
-              type="button"
-              className="btn"
-              onClick={() => setSelectedTask(null)}
-            >
-              Back to list
-            </button>
-            <select
-              aria-label="Task status"
-              className="select"
-              value={selectedTask.status}
-              disabled={busy}
-              onChange={(e) =>
-                mutateTask(selectedTask.id, { status: e.target.value as TaskStatus })
-              }
-            >
-              {EDITABLE_STATUSES.map((st) => (
-                <option key={st} value={st}>
-                  {st}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <section className="detail-section">
-            <div className="task-card-top">
-              <span className="task-code">{selectedTask.id}</span>
-              <div className="task-badges">
-                <span className={`badge badge-status-${selectedTask.status}`}>
-                  {selectedTask.status}
-                </span>
-                <span className={`badge badge-prio-${selectedTask.priority}`}>
-                  {selectedTask.priority}
-                </span>
-              </div>
-            </div>
-            <div className="task-title">{selectedTask.title}</div>
-            {selectedTask.description && (
-              <p className="description-text">{selectedTask.description}</p>
-            )}
-          </section>
-
-          <ReviewPanel
-            app={app}
-            task={selectedTask}
-            repoPath={board?.repoPath}
-            projectId={board?.projectId}
-            busy={busy}
-            onReviewed={(updated, message) => {
-              setSelectedTask(updated);
-              setBoard((prev) => {
-                if (!prev) return prev;
-                return {
-                  ...prev,
-                  tasks: prev.tasks.map((t) =>
-                    t.id === updated.id
-                      ? { ...t, status: updated.status, priority: updated.priority, acDone: updated.acDone, acTotal: updated.acTotal }
-                      : t
-                  )
-                };
-              });
-              setBanner({ kind: 'success', text: message });
-            }}
-            onError={(msg) => setBanner({ kind: 'error', text: msg })}
-          />
-
-          <section className="detail-section">
-            <span className="section-label">
-              Acceptance Criteria ({selectedTask.acDone}/{selectedTask.acTotal})
-            </span>
-            {selectedTask.acceptanceCriteria.length === 0 ? (
-              <span className="app-subtitle">No acceptance criteria defined.</span>
-            ) : (
-              <div className="ac-list">
-                {selectedTask.acceptanceCriteria.map((ac) => (
-                  <label key={ac.index} className="ac-item">
-                    <input
-                      type="checkbox"
-                      checked={ac.checked}
-                      disabled={busy}
-                      onChange={() =>
-                        mutateTask(selectedTask.id, { toggleAcIndex: ac.index })
-                      }
-                    />
-                    <span className={ac.checked ? 'ac-checked' : ''}>
-                      #{ac.index} {ac.text}
-                    </span>
-                  </label>
-                ))}
-              </div>
-            )}
-          </section>
-
-          {(canUpdateContext || canMessage) && (
-            <section className="actions-bar">
-              {canUpdateContext && (
-                <button
-                  type="button"
-                  className="btn"
-                  disabled={busy}
-                  onClick={handleAttachContext}
-                >
-                  Attach task to next prompt
-                </button>
-              )}
-              {canMessage && (
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  disabled={busy}
-                  onClick={handleStartImplementing}
-                >
-                  Start implementing this task
-                </button>
-              )}
-            </section>
-          )}
-        </main>
+        <TaskDetailView
+          app={app}
+          board={board}
+          task={selectedTask}
+          busy={busy}
+          canUpdateContext={canUpdateContext}
+          canMessage={canMessage}
+          onBack={() => setSelectedTask(null)}
+          onMutateTask={mutateTask}
+          onReviewed={(updated, message) => {
+            updateBoardTaskSummary(updated);
+            setBanner({ kind: 'success', text: message });
+          }}
+          onError={(msg) => setBanner({ kind: 'error', text: msg })}
+          onAttachContext={handleAttachContext}
+          onStartImplementing={handleStartImplementing}
+        />
       ) : (
-        <main className="task-list">
-          <div className="controls-row">
-            <input
-              type="search"
-              className="input"
-              aria-label="Filter tasks"
-              placeholder="Search code or title..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-            />
-            <select
-              aria-label="Filter by status"
-              className="select"
-              value={statusFilter}
-              onChange={(e) => {
-                const next = e.target.value;
-                setStatusFilter(next);
-                refreshBoard(next);
-              }}
-            >
-              <option value="open">Open</option>
-              <option value="doing">Doing</option>
-              <option value="review">Review</option>
-              <option value="ready">Ready</option>
-              <option value="draft">Draft</option>
-              <option value="ideas">Ideas</option>
-              <option value="all">All</option>
-            </select>
-          </div>
-
-          {board?.stats?.byStatus && (
-            <div className="stats-strip">
-              {Object.entries(board.stats.byStatus)
-                .filter(([, count]) => count > 0)
-                .map(([st, count]) => (
-                  <span key={st} className="stat-pill">
-                    {st}: {count}
-                  </span>
-                ))}
-            </div>
-          )}
-
-          {filteredTasks.length === 0 ? (
-            <div className="empty-state">
-              {board ? 'No tasks match the current filter.' : 'Loading backlog...'}
-            </div>
-          ) : (
-            filteredTasks.map((task) => (
-              <button
-                key={task.id}
-                type="button"
-                className="task-card"
-                disabled={busy}
-                onClick={() => openTaskDetail(task.id)}
-              >
-                <div className="task-card-top">
-                  <span className="task-code">{task.id}</span>
-                  <div className="task-badges">
-                    <span className={`badge badge-status-${task.status}`}>{task.status}</span>
-                    <span className={`badge badge-prio-${task.priority}`}>{task.priority}</span>
-                  </div>
-                </div>
-                <div className="task-title">{task.title}</div>
-                <div className="task-meta">
-                  <span>{task.milestone || task.type || 'task'}</span>
-                  <span>
-                    {task.acTotal > 0 ? `${task.acDone}/${task.acTotal} AC` : '0 AC'}
-                  </span>
-                </div>
-              </button>
-            ))
-          )}
-        </main>
+        <TaskListView
+          board={board}
+          filteredTasks={filteredTasks}
+          searchQuery={searchQuery}
+          statusFilter={statusFilter}
+          busy={busy}
+          onChangeSearch={setSearchQuery}
+          onChangeStatusFilter={(next) => {
+            setStatusFilter(next);
+            refreshBoard(next);
+          }}
+          onOpenTask={openTaskDetail}
+        />
       )}
     </div>
   );

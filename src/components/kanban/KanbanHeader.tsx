@@ -8,13 +8,7 @@ import {
   CheckCircle2,
   AlertTriangle
 } from 'lucide-react';
-import type {
-  BacklogItem,
-  GripmConfig,
-  ActiveTab,
-  Sprint,
-  ViewMode
-} from '../../types';
+import type { BacklogItem, GripmConfig, ActiveTab, ItemStatus, Sprint, ViewMode } from '../../types';
 import { useTranslation } from '../../utils/i18n';
 
 interface KanbanHeaderProps {
@@ -35,7 +29,7 @@ interface KanbanHeaderProps {
   ideasCount: number;
   sprintStats: { total: number; done: number; inProgress: number; pct: number } | null;
   orphanItems: BacklogItem[];
-  onQuickAddItem: (status: any, sprint?: string) => void;
+  onQuickAddItem: (status: ItemStatus, sprint?: string) => void;
 }
 
 export const KanbanHeader: FC<KanbanHeaderProps> = ({

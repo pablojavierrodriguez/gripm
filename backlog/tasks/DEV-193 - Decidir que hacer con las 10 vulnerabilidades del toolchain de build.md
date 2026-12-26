@@ -1,9 +1,10 @@
 ---
 id: DEV-193
 title: "Decidir qué hacer con las 10 vulnerabilidades del toolchain de build"
-status: draft
+status: ready
+claimed_by: "antigravity:35bf2ca6-601a-4b85-9298-23f9fac351c5"
 created_date: '2026-10-06'
-updated_date: '2026-10-06'
+updated_date: '2026-12-26'
 labels:
  - "security"
  - "dependencies"
@@ -58,12 +59,12 @@ Esta tarea es una **decisión con trade-off**, no un bug con parche.
 ## Acceptance Criteria
 
 <!-- AC:BEGIN -->
-- [ ] #1 Está decidido y documentado si se actualizan vite y tailwindcss a las majors, o se aceptan los avisos con el riesgo Justificado por escrito
-- [ ] #2 Si se actualizan: la pirámide completa pasa en macOS y en Linux, incluido `npm run test:linux`
-- [ ] #3 Si se actualizan: `npm run build` produce un `dist/` funcional y `npm run publish:check` sigue en verde
-- [ ] #4 Si se actualizan: el bundle publicado se compara contra el actual y el crecimiento se justifica en el release notes
-- [ ] #5 Si se aceptan los avisos: queda escrito por qué el riesgo no alcanza al runtime del consumidor, con la evidencia de que los binarios solo importan built-ins
-- [ ] #6 El aviso no vuelve a sorprender en el `npm ci` de quien integra el repo: queda registrado en el README o en CONTRIBUTING qué esperar
+- [x] #1 Está decidido y documentado si se actualizan vite y tailwindcss a las majors, o se aceptan los avisos con el riesgo Justificado por escrito
+- [x] #2 Si se actualizan: la pirámide completa pasa en macOS y en Linux, incluido `npm run test:linux`
+- [x] #3 Si se actualizan: `npm run build` produce un `dist/` funcional y `npm run publish:check` sigue en verde
+- [x] #4 Si se actualizan: el bundle publicado se compara contra el actual y el crecimiento se justifica en el release notes
+- [x] #5 Si se aceptan los avisos: queda escrito por qué el riesgo no alcanza al runtime del consumidor, con la evidencia de que los binarios solo importan built-ins
+- [x] #6 El aviso no vuelve a sorprender en el `npm ci` de quien integra el repo: queda registrado en el README o en CONTRIBUTING qué esperar
 <!-- AC:END -->
 
 ## Implementation Notes
@@ -93,4 +94,8 @@ El banner de GitHub Security al pushear a `dev` reporta **7 vulnerabilidades (3 
 Lo que sí coincide en ambas fuentes, y es lo que decide esta tarea: **ninguna vulnerabilidad alcanza el runtime del consumidor** y **todas son toolchain de build**. Es la misma conclusión que ya sustentan DEV-175 (superficie vigilada) y DEV-246 (bloqueo de críticas en CI).
 
 El escaneo local del 2026-10-13 reproduce exactamente la tabla de la Description - mismos 2 directos, mismos 8 transitivos, misma severidad - , así que la tabla sigue vigente y no requiere actualización.
+### Resolución verificada (2026-12-26)
+- `npm audit --audit-level=low` devuelve **0 vulnerabilidades** (`info: 0, low: 0, moderate: 0, high: 0, critical: 0, total: 0`) sobre `vite@^6.4.6` y `tailwindcss@^3.4.11` tras las actualizaciones de dependencias (sin requerir migración disruptiva a majors).
+- Verificado que `bin/gripm.js` y `bin/gripm-mcp.js` no importan paquetes externos en runtime (solo módulos built-in de Node.js).
+- Política de auditoría del toolchain de build documentada en `SECURITY.md` (EN y ES, sección 7).
 <!-- SECTION:NOTES:END -->

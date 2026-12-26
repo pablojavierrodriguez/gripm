@@ -4,7 +4,7 @@ import type { GithubBridgeStatus, ImportGithubIssueResult } from '../../types/gi
 import { Modal } from '../Modal';
 import { useFocusTrap } from '../../hooks/useFocusTrap';
 import { useTranslation } from '../../utils/i18n';
-
+import { getErrorMessage } from '../../utils/errors';
 export interface ImportGithubIssueModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -55,8 +55,8 @@ export const ImportGithubIssueModal: FC<ImportGithubIssueModalProps> = ({
     try {
       const result = await onImportIssue(issueRef.trim(), priority);
       setImported(result);
-    } catch (err: any) {
-      setError(err?.message || t('github.importError'));
+    } catch (err: unknown) {
+      setError(getErrorMessage(err, t('github.importError')));
     } finally {
       setIsSubmitting(false);
     }

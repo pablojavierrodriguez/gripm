@@ -1,6 +1,7 @@
 import assert from 'node:assert';
 import fs from 'node:fs';
 import path from 'node:path';
+import { createRequire } from 'node:module';
 import {
   parseBacklogMd,
   serializeBacklogMd,
@@ -328,6 +329,43 @@ console.log('✅ DEV-117: Canonical project identity resolution & priority verif
     /require\.main\s*===\s*module/.test(auditorSrc),
     'DEV-188: importar el modulo no debe disparar el CLI como efecto secundario',
   );
+
+  // 6.4 DEV-188 AC #10: regresion positiva, negativa y de sensibilidad condicional
+  //     sobre UX-010 usando la API publica auditProject del motor upstream.
+  const requireLocal = createRequire(import.meta.url);
+  const { auditProject } = requireLocal(auditorPath);
+  const uxFixtureDir = fs.mkdtempSync(path.join(os.tmpdir(), 'gripm-ux010-'));
+  try {
+    fs.mkdirSync(path.join(uxFixtureDir, 'src'), { recursive: true });
+    fs.writeFileSync(
+      path.join(uxFixtureDir, 'src', 'Buttons.tsx'),
+      [
+        'export function Buttons({ cond, t }: { cond: boolean; t: (k: string) => string }) {',
+        '  return (',
+        '    <div>',
+        '      <button type="button" className="p-2"><Plus /><span>{t("header.newItem")}</span></button>',
+        '      <button type="button" className="p-2"><Trash /></button>',
+        '      <button type="button" className="p-2"><Plus />{cond && <span>texto</span>}</button>',
+        '    </div>',
+        '  );',
+        '}',
+        '',
+      ].join('\n'),
+      'utf8',
+    );
+    const uxRes = auditProject({ root: uxFixtureDir, profiles: ['web-core'], useBaseline: false });
+    const ux010Lines = (uxRes.findings || [])
+      .filter((f) => f.rule === 'UX-010')
+      .map((f) => f.line)
+      .sort((a, b) => a - b);
+    assert.deepEqual(
+      ux010Lines,
+      [5, 6],
+      `DEV-188 AC #10: UX-010 debe omitir t() (linea 4) y reportar icon-only (linea 5) + condicional (linea 6); obtuvo ${JSON.stringify(ux010Lines)}`,
+    );
+  } finally {
+    fs.rmSync(uxFixtureDir, { recursive: true, force: true });
+  }
 }
 console.log('✅ DEV-101: gutter de scrollbar, convención truncate en diálogos y API pública del auditor verificados');
 

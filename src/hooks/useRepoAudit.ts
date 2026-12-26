@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import type { RepoHealthReport, TodoImportItem, ImportTodosResult } from '../types';
 import { fetchAudit, refreshAudit, importTodos as apiImportTodos } from '../api';
+import { getErrorMessage } from '../utils/errors';
 
 const auditReportMemoryCache = new Map<string, RepoHealthReport>();
 
@@ -55,9 +56,9 @@ export function useRepoAudit({
         setReport(data);
         auditReportMemoryCache.set(cacheKey, data);
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       if (isMountedRef.current) {
-        setError(err.message || 'Error al cargar reporte de salud');
+        setError(getErrorMessage(err, 'Error al cargar reporte de salud'));
       }
     } finally {
       if (isMountedRef.current) {
@@ -89,9 +90,9 @@ export function useRepoAudit({
         auditReportMemoryCache.set(cacheKey, freshReport);
       }
       return freshReport;
-    } catch (err: any) {
+    } catch (err: unknown) {
       if (isMountedRef.current) {
-        setError(err.message || 'Error al actualizar el escaneo de código');
+        setError(getErrorMessage(err, 'Error al actualizar el escaneo de código'));
       }
       return null;
     } finally {
@@ -117,9 +118,9 @@ export function useRepoAudit({
         }
       }
       return result;
-    } catch (err: any) {
+    } catch (err: unknown) {
       if (isMountedRef.current) {
-        setError(err.message || 'Error al importar TODOs como tareas');
+        setError(getErrorMessage(err, 'Error al importar TODOs como tareas'));
       }
       return null;
     } finally {

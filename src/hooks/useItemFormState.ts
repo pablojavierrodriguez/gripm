@@ -1,12 +1,15 @@
-import { useState, useLayoutEffect, useEffect, useRef, useMemo } from 'react';
-import type { BacklogItem, ItemStatus, ItemType, Priority, Project, AcceptanceCriterion, AcCheckSpec, GripmConfig, Sprint, Release } from '../types';
+import { useState, useLayoutEffect, useEffect, useRef } from 'react';
+import type { BacklogItem, ItemStatus, ItemType, Priority, Project, GripmConfig, Sprint, Release } from '../types';
 import { isSprintModuleActive } from '../types';
 import { buildCriterionExample } from '../components/item-modal/acExamples';
 import { parseItemToFormValues, getInitialFormValues, ItemFormValues } from '../components/item-modal/itemFormDefaults';
-import { useParentCombobox } from '../components/item-modal/useParentCombobox';
 import { useFormChips } from '../components/item-modal/useFormChips';
 import { exportToGoogleCalendar, downloadIcsFile } from '../components/item-modal/calendarExport';
 import { buildSavePayload } from '../components/item-modal/buildSavePayload';
+import { getErrorMessage } from '../utils/errors';
+import { isHttpConflictError } from '../data/httpAdapter';
+import { useAcceptanceCriteria } from './useAcceptanceCriteria';
+import { useItemRelations } from './useItemRelations';
 
 export interface UseItemFormStateProps {
   isOpen: boolean;
@@ -81,7 +84,17 @@ export function useItemFormState({
   const [risk, setRisk] = useState('');
   const [fix, setFix] = useState('');
   const [implementationPlan, setImplementationPlan] = useState('');
-  const [acceptanceCriteriaList, setAcceptanceCriteriaList] = useState<AcceptanceCriterion[]>([]);
+  const {
+    acceptanceCriteriaList,
+    setAcceptanceCriteriaList,
+    acChecked,
+    acTotal,
+    handleAddCriterion,
+    handleUpdateCriterionText,
+    handleUpdateCriterionCheck,
+    handleToggleCriterion,
+    handleRemoveCriterion,
+  } = useAcceptanceCriteria();
   const [isSaving, setIsSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [conflictItem, setConflictItem] = useState<BacklogItem | null>(null);
@@ -105,57 +118,7 @@ export function useItemFormState({
   const [customReleaseInput, setCustomReleaseInput] = useState('');
   const isSprintModule = isSprintModuleActive(config);
 
-  const currentId = item?.id || '';
-  const currentCode = item?.code || '';
-  const otherItems = useMemo(
-    () => (allItems || []).filter((it) => it.id !== currentId && it.code !== currentCode),
-    [allItems, currentId, currentCode]
-  );
-  const candidateParents = useMemo(
-    () => otherItems.filter((it) => it.type === 'epic' || it.type === 'initiative'),
-    [otherItems]
-  );
-  const childTasks = useMemo(
-    () =>
-      otherItems.filter(
-        (it) =>
-          (currentId && (it.parentId === currentId || it.epic === currentId)) ||
-          (currentCode && (it.parentId === currentCode || it.epic === currentCode))
-      ),
-    [otherItems, currentId, currentCode]
-  );
-  const showChildTasks = type === 'epic' || type === 'initiative' || childTasks.length > 0;
-
-  const formatRelation = (relationId: string) => {
-    const relatedItem = otherItems.find((it) => it.code === relationId || it.id === relationId);
-    return relatedItem ? `${relatedItem.code || relatedItem.id} · ${relatedItem.title}` : relationId;
-  };
-
-  const availableLabels = useMemo(
-    () => Array.from(new Set(allItems.flatMap((it) => it.labels || []))).filter(Boolean),
-    [allItems]
-  );
-  const availableAssignees = useMemo(
-    () => Array.from(new Set(allItems.flatMap((it) => it.assignees || []))).filter(Boolean),
-    [allItems]
-  );
-
-  const {
-    parentSearchQuery,
-    setParentSearchQuery,
-    isParentDropdownOpen,
-    setIsParentDropdownOpen,
-    parentDropdownContainerRef,
-    parentSearchInputRef,
-    filteredCandidateParents,
-  } = useParentCombobox(candidateParents);
-
-  const isLegacyParent = Boolean(
-    parentId && !candidateParents.some((cand) => (cand.code || cand.id) === parentId || cand.id === parentId)
-  );
-  const selectedParentItem = candidateParents.find(
-    (c) => (c.code || c.id) === parentId || c.id === parentId
-  );
+  const relations = useItemRelations(item, allItems, type, parentId);
 
   useEffect(() => {
     if (!calendarMenuOpen) return;
@@ -284,51 +247,16 @@ export function useItemFormState({
       await onSave(payload);
       setConflictItem(null);
       onClose();
-    } catch (err: any) {
-      if (err.status === 409 && err.currentItem) {
+    } catch (err: unknown) {
+      if (isHttpConflictError(err) && err.currentItem) {
         setConflictItem(err.currentItem);
         setFormError('Conflicto detectado: la tarea fue modificada en disco por otro proceso o agente.');
       } else {
-        setFormError(`Error al guardar: ${err.message}`);
+        setFormError(`Error al guardar: ${getErrorMessage(err)}`);
       }
     } finally {
       setIsSaving(false);
     }
-  };
-
-  const handleAddCriterion = () => {
-    const nextIndex =
-      acceptanceCriteriaList.length > 0
-        ? Math.max(...acceptanceCriteriaList.map((c) => c.index)) + 1
-        : 1;
-    setAcceptanceCriteriaList([
-      ...acceptanceCriteriaList,
-      { index: nextIndex, text: '', checked: false },
-    ]);
-  };
-
-  const handleUpdateCriterionText = (index: number, text: string) => {
-    setAcceptanceCriteriaList(
-      acceptanceCriteriaList.map((c) => (c.index === index ? { ...c, text } : c))
-    );
-  };
-
-  const handleUpdateCriterionCheck = (index: number, check?: AcCheckSpec) => {
-    setAcceptanceCriteriaList(
-      acceptanceCriteriaList.map((c) =>
-        c.index === index ? (check ? { ...c, check } : { index: c.index, text: c.text, checked: c.checked }) : c
-      )
-    );
-  };
-
-  const handleToggleCriterion = (index: number) => {
-    setAcceptanceCriteriaList(
-      acceptanceCriteriaList.map((c) => (c.index === index ? { ...c, checked: !c.checked } : c))
-    );
-  };
-
-  const handleRemoveCriterion = (index: number) => {
-    setAcceptanceCriteriaList(acceptanceCriteriaList.filter((c) => c.index !== index));
   };
 
   const handleCopyCode = (e: React.MouseEvent) => {
@@ -369,8 +297,6 @@ export function useItemFormState({
     });
   };
 
-  const acChecked = acceptanceCriteriaList.filter((c) => c.checked).length;
-  const acTotal = acceptanceCriteriaList.length;
   const criterionExample = buildCriterionExample(type, title, module);
   const planExample = impactedFile.trim()
     ? `1. Modificar ${impactedFile.trim()}...&#10;2. Ajustar tipos, contrato de datos y tests...&#10;3. Ejecutar tsc, npm test y backlog:check...`
@@ -468,24 +394,7 @@ export function useItemFormState({
     customReleaseInput,
     setCustomReleaseInput,
     isSprintModule,
-    currentId,
-    currentCode,
-    otherItems,
-    candidateParents,
-    childTasks,
-    showChildTasks,
-    formatRelation,
-    availableLabels,
-    availableAssignees,
-    parentSearchQuery,
-    setParentSearchQuery,
-    isParentDropdownOpen,
-    setIsParentDropdownOpen,
-    parentDropdownContainerRef,
-    parentSearchInputRef,
-    isLegacyParent,
-    selectedParentItem,
-    filteredCandidateParents,
+    ...relations,
     allCandidateModules,
     acChecked,
     acTotal,

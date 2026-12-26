@@ -1,12 +1,12 @@
 import React from 'react';
 import { useTranslation } from '../../utils/i18n';
-
+import { getErrorMessage } from '../../utils/errors';
 export interface AdvancedTabProps {
   rawJson: string;
   setRawJson: (v: string) => void;
   jsonError: string | null;
   setJsonError: (v: string | null) => void;
-  onShowToast?: (msg: string, type?: 'info' | 'success' | 'warning' | 'error') => void;
+  onShowToast?: (msg: string, type?: 'success' | 'error' | 'info' | 'warning') => void;
 }
 
 export const AdvancedTab: React.FC<AdvancedTabProps> = ({
@@ -38,8 +38,8 @@ export const AdvancedTab: React.FC<AdvancedTabProps> = ({
               setRawJson(JSON.stringify(parsed, null, 2));
               setJsonError(null);
               onShowToast?.(t('settings.toastJsonFormatted'), 'info');
-            } catch (e: any) {
-              setJsonError(`Error de sintaxis: ${e.message}`);
+            } catch (e: unknown) {
+              setJsonError(`Error de sintaxis: ${getErrorMessage(e)}`);
             }
           }}
           className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-white/10 text-xs text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors"

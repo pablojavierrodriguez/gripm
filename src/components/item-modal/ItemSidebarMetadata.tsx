@@ -3,12 +3,12 @@ import { Sliders } from 'lucide-react';
 import { ItemSidebarStatusType, ItemSidebarStatusTypeProps } from './ItemSidebarStatusType';
 import { ItemSidebarSchedule, ItemSidebarScheduleProps } from './ItemSidebarSchedule';
 import { ItemSidebarAttributes, ItemSidebarAttributesProps } from './ItemSidebarAttributes';
-
+import type { TranslationKey } from '../../utils/i18n';
 export interface ItemSidebarMetadataProps {
   statusTypeProps: ItemSidebarStatusTypeProps;
   scheduleProps: ItemSidebarScheduleProps;
   attributesProps: ItemSidebarAttributesProps;
-  t: (key: any, params?: any) => string;
+  t: (key: TranslationKey, params?: Record<string, string | number>) => string;
 }
 
 export const ItemSidebarMetadata: React.FC<ItemSidebarMetadataProps> = ({

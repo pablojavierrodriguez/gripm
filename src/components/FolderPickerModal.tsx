@@ -14,9 +14,9 @@ import {
 import { browseDirectory, type FsBrowseResult } from '../api';
 import type { StorageType } from '../types';
 import { useTranslation } from '../utils/i18n';
+import { getErrorMessage } from '../utils/errors';
 import { useFocusTrap } from '../hooks/useFocusTrap';
 import { Modal } from './Modal';
-
 interface FolderPickerModalProps {
   isOpen: boolean;
   initialPath?: string;
@@ -43,8 +43,8 @@ export const FolderPickerModal: FC<FolderPickerModalProps> = ({
       const result = await browseDirectory(targetDir);
       setData(result);
       setInputPath(result.currentPath);
-    } catch (err: any) {
-      setError(err.message || t('folderPicker.cannotRead'));
+    } catch (err: unknown) {
+      setError(getErrorMessage(err, t('folderPicker.cannotRead')));
     } finally {
       setLoading(false);
     }

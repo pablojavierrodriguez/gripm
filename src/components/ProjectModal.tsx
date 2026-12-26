@@ -4,9 +4,9 @@ import type { Project, StorageType } from '../types';
 import { detectPathStorage } from '../api';
 import { FolderPickerModal } from './FolderPickerModal';
 import { useTranslation } from '../utils/i18n';
+import { getErrorMessage } from '../utils/errors';
 import { useFocusTrap } from '../hooks/useFocusTrap';
 import { Modal } from './Modal';
-
 interface ProjectModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -87,8 +87,8 @@ export const ProjectModal: FC<ProjectModalProps> = ({
         storageType
       });
       onClose();
-    } catch (err: any) {
-      setError(err.message || t('projectModal.registerError'));
+    } catch (err: unknown) {
+      setError(getErrorMessage(err, t('projectModal.registerError')));
     } finally {
       setIsSubmitting(false);
     }

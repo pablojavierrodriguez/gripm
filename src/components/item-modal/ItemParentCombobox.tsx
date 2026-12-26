@@ -2,7 +2,7 @@ import React from 'react';
 import { Layers, Zap, X, ChevronDown, Search, Check } from 'lucide-react';
 import type { BacklogItem, GripmConfig } from '../../types';
 import { getItemTypeInfo } from '../ItemCard';
-
+import type { TranslationKey } from '../../utils/i18n';
 export interface ItemParentComboboxProps {
   parentId: string;
   setParentId: (id: string) => void;
@@ -17,7 +17,7 @@ export interface ItemParentComboboxProps {
   formatRelation: (id: string) => string;
   filteredCandidateParents: BacklogItem[];
   config?: GripmConfig;
-  t: (key: any, params?: any) => string;
+  t: (key: TranslationKey, params?: Record<string, string | number>) => string;
 }
 
 export const ItemParentCombobox: React.FC<ItemParentComboboxProps> = ({

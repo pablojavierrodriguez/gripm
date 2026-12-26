@@ -10,7 +10,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { execFile } from 'node:child_process';
 import { loadRegistryFile, saveRegistryFile, getRegistryPath, resolveProjectIdentity } from './registryConfig.js';
 import { formatUpdateBanner, checkForUpdates, getCachedUpdateInfo, semverGreaterThan } from './updateChecker.js';
 import { runInitWizard } from './initScaffold.js';
@@ -25,6 +24,7 @@ import { runArchiveCommand, printArchiveHelp } from './cliArchive.ts';
 import { printAuditHelp, printInitHelp, printMainHelp, printMcpHelp, printPlaybookHelp, printImportHelp } from './cliHelp.js';
 import { runImportCommand } from './cliImport.js';
 import { runInitSubcommand } from './cliInitDispatch.js';
+import { openBrowser, startDevServer, startProdServer } from './cliServer.js';
 import { runCli as runAuditCli } from '@gripm/playbook/audit-engine';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -43,23 +43,6 @@ const c = {
   cyan: (s) => (isColorSupported ? `\x1b[36m${s}\x1b[0m` : s),
   yellow: (s) => (isColorSupported ? `\x1b[33m${s}\x1b[0m` : s),
 };
-
-// Open browser helper
-function openBrowser(url) {
-  if (process.platform === 'darwin') {
-    execFile('open', [url], (err) => {
-      if (err) console.log(`Open your browser at: ${url}`);
-    });
-  } else if (process.platform === 'win32') {
-    execFile('cmd', ['/c', 'start', '""', url], (err) => {
-      if (err) console.log(`Open your browser at: ${url}`);
-    });
-  } else {
-    execFile('xdg-open', [url], (err) => {
-      if (err) console.log(`Open your browser at: ${url}`);
-    });
-  }
-}
 
 function isHelpFlag(arg) {
   return arg === '--help' || arg === '-h' || arg === '--h' || arg === '-help';
@@ -414,197 +397,13 @@ async function main() {
     console.log(`\n  ${c.yellow('▲')}  Port ${port} is already in use. Using available port ${resolvedPort}...`);
   }
 
-  if (isDev) {
-    // Development mode: Start Vite HMR server
-    const { createServer } = await import('vite');
-    server = await createServer({
-      root: PKG_ROOT,
-      configFile: path.resolve(PKG_ROOT, 'vite.config.ts'),
-      server: {
-        port: resolvedPort,
-        host,
-        strictPort: false,
-        open: false
-      }
-    });
-
-    await server.listen();
-    const address = server.httpServer?.address();
-    actualPort = typeof address === 'object' && address?.port ? address.port : resolvedPort;
-    displayHost = host === '127.0.0.1' ? 'localhost' : host;
-    url = `http://${displayHost}:${actualPort}`;
-  } else {
-    // Production mode: Minimal native HTTP static server serving precompiled dist/ (DEV-290)
-    const http = await import('node:http');
-
-    let apiMiddleware = null;
-    let closeWatchers = null;
-    try {
-      const serverBundle = path.join(PKG_ROOT, 'bin', 'server.js');
-      let gripmApi;
-      if (fs.existsSync(serverBundle)) {
-        const { pathToFileURL } = await import('node:url');
-        const mod = await import(pathToFileURL(serverBundle).href);
-        gripmApi = mod.gripmApi;
-      } else {
-        const mod = await import('../server/plugin.ts');
-        gripmApi = mod.gripmApi;
-      }
-      const plugin = gripmApi();
-      closeWatchers = plugin.closeWatchers;
-      plugin.configureServer({
-        middlewares: {
-          use: (fn) => { apiMiddleware = fn; }
-        }
-      });
-    } catch {
-      // In environments without TS loader / runtime support, static files are served directly
-    }
-
-    const distDir = path.resolve(PKG_ROOT, 'dist');
-    const publicDir = path.resolve(PKG_ROOT, 'public');
-
-    const MIME_TYPES = {
-      '.html': 'text/html; charset=utf-8',
-      '.js': 'application/javascript; charset=utf-8',
-      '.mjs': 'application/javascript; charset=utf-8',
-      '.css': 'text/css; charset=utf-8',
-      '.json': 'application/json; charset=utf-8',
-      '.svg': 'image/svg+xml',
-      '.png': 'image/png',
-      '.jpg': 'image/jpeg',
-      '.jpeg': 'image/jpeg',
-      '.gif': 'image/gif',
-      '.webp': 'image/webp',
-      '.ico': 'image/x-icon',
-      '.woff2': 'font/woff2',
-      '.woff': 'font/woff',
-      '.ttf': 'font/ttf',
-      '.map': 'application/json',
-      '.txt': 'text/plain; charset=utf-8'
-    };
-
-    function serveFile(filePath, req, res) {
-      try {
-        const stat = fs.statSync(filePath);
-        if (stat.isDirectory()) {
-          const indexInDir = path.join(filePath, 'index.html');
-          if (fs.existsSync(indexInDir) && fs.statSync(indexInDir).isFile()) {
-            return serveFile(indexInDir, req, res);
-          }
-          return false;
-        }
-        const ext = path.extname(filePath).toLowerCase();
-        const contentType = MIME_TYPES[ext] || 'application/octet-stream';
-
-        res.setHeader('Content-Type', contentType);
-        res.setHeader('Content-Length', stat.size);
-        res.setHeader('X-Content-Type-Options', 'nosniff');
-        res.setHeader('X-Frame-Options', 'DENY');
-        res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
-        res.setHeader(
-          'Content-Security-Policy',
-          "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' ws: wss:; frame-ancestors 'none'; object-src 'none'; base-uri 'self';"
-        );
-
-        if (req.method === 'HEAD') {
-          res.statusCode = 200;
-          res.end();
-          return true;
-        }
-
-        res.statusCode = 200;
-        const stream = fs.createReadStream(filePath);
-        stream.on('error', () => {
-          if (!res.headersSent) {
-            res.statusCode = 500;
-            res.end('Internal Server Error');
-          }
-        });
-        stream.pipe(res);
-        return true;
-      } catch {
-        return false;
-      }
-    }
-
-    function handleStatic(req, res) {
-      const rawUrl = req.url || '/';
-      let pathname = rawUrl.split('?')[0];
-      try {
-        pathname = decodeURIComponent(pathname);
-      } catch {
-        res.statusCode = 400;
-        res.end('Bad Request');
-        return;
-      }
-
-      const safePath = path.normalize(path.join(distDir, pathname));
-      if (!safePath.startsWith(distDir)) {
-        res.statusCode = 403;
-        res.end('Forbidden');
-        return;
-      }
-
-      if (fs.existsSync(safePath) && safePath !== distDir) {
-        if (serveFile(safePath, req, res)) return;
-      }
-
-      // Check public folder fallback
-      const safePublicPath = path.normalize(path.join(publicDir, pathname));
-      if (safePublicPath.startsWith(publicDir) && fs.existsSync(safePublicPath) && safePublicPath !== publicDir) {
-        if (serveFile(safePublicPath, req, res)) return;
-      }
-
-      const indexPath = path.join(distDir, 'index.html');
-      if (pathname === '/' || pathname === '') {
-        if (fs.existsSync(indexPath)) {
-          if (serveFile(indexPath, req, res)) return;
-        }
-        res.statusCode = 503;
-        res.setHeader('Content-Type', 'text/html; charset=utf-8');
-        res.end('<h1>dist/index.html not found</h1><p>Run <code>npm run build</code> before starting gripm in production mode.</p>');
-        return;
-      }
-
-      // SPA fallback: non-asset routes fallback to index.html
-      const hasExtension = path.extname(pathname).length > 0;
-      if (!hasExtension && fs.existsSync(indexPath)) {
-        if (serveFile(indexPath, req, res)) return;
-      }
-
-      res.statusCode = 404;
-      res.setHeader('Content-Type', 'text/plain; charset=utf-8');
-      res.end('Not Found');
-    }
-
-    server = http.createServer((req, res) => {
-      if (apiMiddleware) {
-        apiMiddleware(req, res, () => handleStatic(req, res));
-      } else {
-        handleStatic(req, res);
-      }
-    });
-
-    if (closeWatchers) {
-      server.on('close', () => {
-        try { closeWatchers(); } catch {}
-      });
-    }
-
-    await new Promise((resolve, reject) => {
-      server.once('error', reject);
-      server.listen(resolvedPort, host, () => {
-        server.removeListener('error', reject);
-        resolve();
-      });
-    });
-
-    const address = server.address();
-    actualPort = typeof address === 'object' && address?.port ? address.port : resolvedPort;
-    displayHost = host === '127.0.0.1' ? 'localhost' : host;
-    url = `http://${displayHost}:${actualPort}`;
-  }
+  const started = isDev
+    ? await startDevServer({ pkgRoot: PKG_ROOT, resolvedPort, host })
+    : await startProdServer({ pkgRoot: PKG_ROOT, resolvedPort, host });
+  server = started.server;
+  actualPort = started.actualPort;
+  displayHost = started.displayHost;
+  url = started.url;
 
   console.log(`
   ${c.bold('gripm')} ${c.dim(`v${currentVersion}`)}  ${c.green('ready')}
