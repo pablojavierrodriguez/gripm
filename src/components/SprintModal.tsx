@@ -2,9 +2,9 @@ import React, { useState, useEffect } from 'react';
 import { X, Calendar, Target, Clock, Sparkles } from 'lucide-react';
 import type { Sprint } from '../types';
 import { useTranslation, type TranslationKey } from '../utils/i18n';
+import { getErrorMessage } from '../utils/errors';
 import { useFocusTrap } from '../hooks/useFocusTrap';
 import { Modal } from './Modal';
-
 interface SprintModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -119,8 +119,8 @@ export const SprintModal: React.FC<SprintModalProps> = ({
         durationWeeks: durationWeeks > 0 ? durationWeeks : undefined,
       });
       onClose();
-    } catch (err: any) {
-      setError(err.message || t('sprintModal.saveError'));
+    } catch (err: unknown) {
+      setError(getErrorMessage(err, t('sprintModal.saveError')));
     } finally {
       setIsSubmitting(false);
     }

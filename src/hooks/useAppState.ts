@@ -4,10 +4,11 @@ import type { ActiveTab, BoardData, FilterState, GripmConfig, ViewMode } from '.
 import { fetchBoardData, fetchSettings, saveSettings, subscribeToBoardEvents, setActiveProjectApi } from '../api';
 import { getStoredItem, setStoredItem, STORAGE_KEYS } from '../utils/storage';
 import type { ToastMessage } from '../components/Toast';
-import type { Language } from '../utils/i18n';
+import type { Language, TranslationKey } from '../utils/i18n';
+import { getErrorMessage } from '../utils/errors';
 
 export function useAppState(
-  t: (key: any, params?: any) => string,
+  t: (key: TranslationKey, params?: Record<string, string | number>) => string,
   setLanguage: (lang: Language) => void
 ) {
   const [boardData, setBoardData] = useState<BoardData | null>(null);
@@ -143,8 +144,8 @@ export function useAppState(
       if (cfg.locale && (cfg.locale === 'es' || cfg.locale === 'en')) {
         setLanguage(cfg.locale);
       }
-    } catch (err: any) {
-      console.warn('[gripm] Failed to load config:', err.message);
+    } catch (err: unknown) {
+      console.warn('[gripm] Failed to load config:', getErrorMessage(err));
     }
   }, [setLanguage]);
 
@@ -207,8 +208,8 @@ export function useAppState(
           }
         }
       }
-    } catch (err: any) {
-      if (!silent) showToast(t('app.loadDataError', { error: err.message }), 'error');
+    } catch (err: unknown) {
+      if (!silent) showToast(t('app.loadDataError', { error: getErrorMessage(err) }), 'error');
     } finally {
       if (!silent) setLoading(false);
     }

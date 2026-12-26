@@ -1,6 +1,7 @@
 import { lazy, Suspense, type FC } from 'react';
-import type { BacklogItem, Project, Release, Sprint, GripmConfig, ActiveTab, ItemStatus, UpdateInfo } from '../types';
-
+import type { BacklogItem, Project, Release, Sprint, GripmConfig, ActiveTab, ItemStatus, UpdateInfo, RepoHealthReport, TodoImportItem } from '../types';
+import type { ProductContextPayload } from '../types/productContext';
+import type { GithubBridgeStatus, ImportGithubIssueResult } from '../types/githubBridge';
 const ItemModal = lazy(() => import('./ItemModal').then(m => ({ default: m.ItemModal })));
 const ProjectModal = lazy(() => import('./ProjectModal').then(m => ({ default: m.ProjectModal })));
 const PlanGuardModal = lazy(() => import('./PlanGuardModal').then(m => ({ default: m.PlanGuardModal })));
@@ -66,28 +67,26 @@ interface AppModalsProps {
 
   auditModalOpen: boolean;
   onCloseAuditModal: () => void;
-  auditReport: any;
+  auditReport: RepoHealthReport | null;
   isAuditLoading: boolean;
   isAuditRefreshing: boolean;
   isAuditImporting: boolean;
-  onRefreshAudit: () => Promise<any>;
-  onImportTodos: (items: any) => Promise<any>;
-
+  onRefreshAudit: () => Promise<unknown>;
+  onImportTodos: (items: TodoImportItem[]) => Promise<unknown>;
   contextModalOpen?: boolean;
   onCloseContextModal?: () => void;
-  productContext?: any;
+  productContext?: ProductContextPayload | null;
   isContextLoading?: boolean;
   isContextScaffolding?: boolean;
   contextError?: string | null;
   onRefreshProductContext?: () => Promise<void>;
   onScaffoldDomain?: () => Promise<void>;
   onOpenProductContextFromPalette?: () => void;
-
   githubImportModalOpen?: boolean;
   onCloseGithubImportModal?: () => void;
-  githubStatus?: any;
+  githubStatus?: GithubBridgeStatus | null;
   isGithubStatusLoading?: boolean;
-  onImportGithubIssue?: (issueRef: string, priority?: 'low' | 'medium' | 'high') => Promise<any>;
+  onImportGithubIssue?: (issueRef: string, priority?: 'low' | 'medium' | 'high') => Promise<ImportGithubIssueResult>;
   onOpenGithubImportFromPalette?: () => void;
 }
 

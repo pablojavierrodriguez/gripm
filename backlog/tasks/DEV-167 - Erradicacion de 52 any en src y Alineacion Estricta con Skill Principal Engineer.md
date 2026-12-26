@@ -1,9 +1,10 @@
 ---
 id: DEV-167
 title: "Erradicación de 52 any en src/ y Alineación Estricta con Skill Principal Engineer"
-status: draft
+status: ready
+claimed_by: "antigravity:35bf2ca6-601a-4b85-9298-23f9fac351c5"
 created_date: '2026-10-04'
-updated_date: '2026-10-04 20:00'
+updated_date: '2026-12-26'
 labels:
   - "typescript"
   - "types"
@@ -41,11 +42,11 @@ Refactorizar los tipos en `src/` para eliminar las anotaciones `any`:
 ## Acceptance Criteria
 
 <!-- AC:BEGIN -->
-- [ ] #1 Reemplazar `catch (err: any)` por `catch (err: unknown)` con validación defensiva en `src/App.tsx` y modales
-- [ ] #2 Tipar estrictamente `retroData`, payloads SSE y firmas de actualización en `src/api.ts`, `SettingsView.tsx` y `SprintView.tsx`
-- [ ] #3 `grep -rn --include="*.ts" --include="*.tsx" ": any" src/` retorna 0 coincidencias
-- [ ] #4 `npx tsc --noEmit` compila limpiamente con 0 errores de tipado estricto
-- [ ] #5 La suite unificada de tests `npm test` pasa íntegra con exit code 0
+- [x] #1 Reemplazar `catch (err: any)` por `catch (err: unknown)` con validación defensiva en `src/App.tsx` y modales
+- [x] #2 Tipar estrictamente `retroData`, payloads SSE y firmas de actualización en `src/api.ts`, `SettingsView.tsx` y `SprintView.tsx`
+- [x] #3 `grep -rn --include="*.ts" --include="*.tsx" ": any" src/` retorna 0 coincidencias
+- [x] #4 `npx tsc --noEmit` compila limpiamente con 0 errores de tipado estricto
+- [x] #5 La suite unificada de tests `npm test` pasa íntegra con exit code 0
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -53,7 +54,7 @@ Refactorizar los tipos en `src/` para eliminar las anotaciones `any`:
 <!-- SECTION:PLAN:BEGIN -->
 1. Crear una función utilitaria defensiva `getErrorMessage(err: unknown): string` en `src/utils/errors.ts` o consolidar la existente.
 2. Sustituir progresivamente los bloques `catch (err: any)` en `src/App.tsx` y componentes asociados.
-3. Declarar las interfaces para datos de retrospectiva y eventos SSE en `src/types/index.ts`.
+3. Declarar las interfaces para datos de retrospectiva y eventos SSE en `src/data/types.ts`.
 4. Tipar fuertemente las firmas genéricas de actualización de columnas y campos en `SettingsView.tsx`.
 5. Ejecutar `npx tsc --noEmit` y `npm test` para asegurar compatibilidad total.
 <!-- SECTION:PLAN:END -->

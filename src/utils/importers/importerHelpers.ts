@@ -368,13 +368,18 @@ export function extractAcceptanceCriteria(
   };
 }
 
+export function isRecord(val: unknown): val is Record<string, unknown> {
+  return typeof val === 'object' && val !== null && !Array.isArray(val);
+}
+
 /**
  * Recursively extracts plain text from Atlassian Document Format (ADF) nodes in Jira JSON.
  */
-export function extractAdfText(node: any): string {
+export function extractAdfText(node: unknown): string {
   if (!node) return '';
   if (typeof node === 'string') return node;
-  if (node.text) return node.text;
+  if (!isRecord(node)) return '';
+  if (typeof node.text === 'string') return node.text;
 
   if (Array.isArray(node.content)) {
     const joined = node.content.map(extractAdfText).join(node.type === 'paragraph' ? '\n' : '');

@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import type { CustomItemTypeConfig, GripmConfig } from '../../types';
+import type { TranslationKey } from '../../utils/i18n';
 import { ITEM_TYPE_COLOR_PRESETS } from '../SettingsView';
-
 export interface UseTaxonomyCustomizationProps {
   config: GripmConfig;
-  onShowToast?: (msg: string, type?: any) => void;
-  t: any;
+  onShowToast?: (msg: string, type?: 'success' | 'error' | 'info' | 'warning') => void;
+  t: (key: TranslationKey, params?: Record<string, string | number>) => string;
 }
 
 export function useTaxonomyCustomization({ config, onShowToast, t }: UseTaxonomyCustomizationProps) {

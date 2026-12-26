@@ -121,7 +121,7 @@ interface SettingsViewProps {
   currentProject?: Project | null;
   onSaveConfig: (newConfig: GripmConfig) => Promise<void>;
   onBack: () => void;
-  onShowToast?: (msg: string, type?: any) => void;
+  onShowToast?: (msg: string, type?: 'success' | 'error' | 'info' | 'warning') => void;
   isDarkMode?: boolean;
   onOpenImportWizard?: () => void;
   onExportMonolithic?: (projectId: string) => void;

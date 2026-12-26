@@ -1,6 +1,6 @@
 {
   "name": "@gripm/board",
-  "version": "1.15.0",
+  "version": "1.15.1",
   "description": "The Verified Delivery Cockpit for Tech Leads & AI Builders: local-first Git backlog, embedded MCP App, mechanical quality gates, and CLI.",
   "keywords": [
     "gripm",
@@ -87,6 +87,7 @@
     "audit:ux": "node node_modules/@gripm/playbook/scripts/audit-ux-code.cjs --profile all",
     "audit:ux:strict": "npm run audit:ux -- --strict",
     "audit:ux:baseline": "node node_modules/@gripm/playbook/scripts/audit-ux-code.cjs --profile all --update-baseline",
+    "audit:repo": "node node_modules/@gripm/playbook/scripts/audit-engine.mjs",
     "audit:deps": "npm audit --audit-level=critical",
     "changelog": "node scripts/generate-changelog.cjs",
     "changelog:check": "node scripts/generate-changelog.cjs --check",
@@ -109,7 +110,7 @@
     "react-dom": "^18.3.1"
   },
   "devDependencies": {
-    "@gripm/playbook": "^3.1.1",
+    "@gripm/playbook": "^3.3.0",
     "@modelcontextprotocol/ext-apps": "^2.0.4",
     "@types/node": "^22.20.5",
     "@types/react": "^18.3.5",

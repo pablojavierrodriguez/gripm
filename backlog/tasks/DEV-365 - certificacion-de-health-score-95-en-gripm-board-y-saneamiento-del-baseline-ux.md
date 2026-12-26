@@ -1,9 +1,10 @@
 ---
 id: DEV-365
 title: "Certificacion de Health Score >= 95/100 en Gripm Board y saneamiento del baseline UX"
-status: draft
+status: ready
+claimed_by: "antigravity:35bf2ca6-601a-4b85-9298-23f9fac351c5"
 created_date: '2026-11-02'
-updated_date: '2026-11-02'
+updated_date: '2026-12-26'
 labels:
   - "quality"
   - "ux"
@@ -38,10 +39,10 @@ Una vez eliminados los scripts duplicados (`DEV-360`) y descompuestos los God-Fi
 ## Acceptance Criteria
 
 <!-- AC:BEGIN -->
-- [ ] #1 Ningún archivo escaneado en todo el repositorio `@gripm/board` (`src/`, `server/`, `scripts/`) alcanza o supera las 1000 líneas de código (`0` violaciones en `check-loc --strict`).
-- [ ] #2 El comando de diagnóstico de salud del repositorio (`audit-engine`) sobre `@gripm/board` reporta un **Health Score >= 95/100** con 0 errores de LOC y 0 supresiones.
-- [ ] #3 Se corrigen las advertencias reales `ERROR`/`WARNING` (`UX-009`, `UX-010`) en `src/components/` y se actualiza `.gripm/audit-ux-baseline.json` sin observaciones huérfanas.
-- [ ] #4 La Pirámide de Verificación completa (`npx tsc --noEmit`, `npm test`, `npm run test:ui`, `npm run publish:check`, `node scripts/verify-changes.js --all`) pasa con código 0.
+- [x] #1 Ningún archivo escaneado en todo el repositorio `@gripm/board` (`src/`, `server/`, `scripts/`) alcanza o supera las 1000 líneas de código (`0` violaciones en `check-loc --strict`).
+- [x] #2 El comando de diagnóstico de salud del repositorio (`audit-engine`) sobre `@gripm/board` reporta un **Health Score >= 95/100** con 0 errores de LOC y 0 supresiones.
+- [x] #3 Se corrigen las advertencias reales `ERROR`/`WARNING` (`UX-009`, `UX-010`) en `src/components/` y se actualiza `.gripm/audit-ux-baseline.json` sin observaciones huérfanas.
+- [x] #4 La Pirámide de Verificación completa (`npx tsc --noEmit`, `npm test`, `npm run test:ui`, `npm run publish:check`, `node scripts/verify-changes.js --all`) pasa con código 0.
 <!-- AC:END -->
 
 ## Implementation Plan

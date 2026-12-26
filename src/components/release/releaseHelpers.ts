@@ -1,5 +1,5 @@
 import type { BacklogItem } from '../../types';
-
+import type { TranslationKey } from '../../utils/i18n';
 export const DEFAULT_PROJECT_ID = 'gripm';
 
 export const resolveReleaseProjectId = (
@@ -19,7 +19,7 @@ export const generateChangelogForTasks = (
   itemCodeList: string[],
   items: BacklogItem[],
   todayStr: string,
-  t: (key: any, params?: any) => string
+  t: (key: TranslationKey, params?: Record<string, string | number>) => string
 ): string => {
   const selectedItems = items.filter((it) => itemCodeList.includes(it.code));
   const features = selectedItems.filter((i) => i.type === 'feature');

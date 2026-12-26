@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import type { BacklogItem, ItemStatus, Priority } from '../../types';
 import { bulkUpdateItems, deleteItem } from '../../api';
-
+import { getErrorMessage } from '../../utils/errors';
 interface UseSprintBulkActionsParams {
   items?: BacklogItem[];
   groupedData: { key: string; items: BacklogItem[] }[];
@@ -137,8 +137,8 @@ export function useSprintBulkActions({
         isEs ? `Se movieron ${count} tareas al inicio` : `Moved ${count} tasks to top`,
         'success'
       );
-    } catch (err: any) {
-      showNotification(err.message || 'Error al mover tareas', 'error');
+    } catch (err: unknown) {
+      showNotification(getErrorMessage(err, 'Error al mover tareas'), 'error');
     } finally {
       setIsBulkProcessing(false);
     }
@@ -175,8 +175,8 @@ export function useSprintBulkActions({
         isEs ? `Se movieron ${count} tareas al final` : `Moved ${count} tasks to bottom`,
         'success'
       );
-    } catch (err: any) {
-      showNotification(err.message || 'Error al mover tareas', 'error');
+    } catch (err: unknown) {
+      showNotification(getErrorMessage(err, 'Error al mover tareas'), 'error');
     } finally {
       setIsBulkProcessing(false);
     }
@@ -209,8 +209,8 @@ export function useSprintBulkActions({
         'success'
       );
       handleDeselectAll();
-    } catch (err: any) {
-      showNotification(err.message || 'Error al asignar sprint', 'error');
+    } catch (err: unknown) {
+      showNotification(getErrorMessage(err, 'Error al asignar sprint'), 'error');
     } finally {
       setIsBulkProcessing(false);
     }
@@ -237,8 +237,8 @@ export function useSprintBulkActions({
         'success'
       );
       handleDeselectAll();
-    } catch (err: any) {
-      showNotification(err.message || 'Error al asignar release', 'error');
+    } catch (err: unknown) {
+      showNotification(getErrorMessage(err, 'Error al asignar release'), 'error');
     } finally {
       setIsBulkProcessing(false);
     }
@@ -264,8 +264,8 @@ export function useSprintBulkActions({
         'success'
       );
       handleDeselectAll();
-    } catch (err: any) {
-      showNotification(err.message || 'Error al cambiar estado', 'error');
+    } catch (err: unknown) {
+      showNotification(getErrorMessage(err, 'Error al cambiar estado'), 'error');
     } finally {
       setIsBulkProcessing(false);
     }
@@ -291,8 +291,8 @@ export function useSprintBulkActions({
         'success'
       );
       handleDeselectAll();
-    } catch (err: any) {
-      showNotification(err.message || 'Error al cambiar prioridad', 'error');
+    } catch (err: unknown) {
+      showNotification(getErrorMessage(err, 'Error al cambiar prioridad'), 'error');
     } finally {
       setIsBulkProcessing(false);
     }
@@ -317,8 +317,8 @@ export function useSprintBulkActions({
       );
       setConfirmBulkDeleteOpen(false);
       handleDeselectAll();
-    } catch (err: any) {
-      showNotification(err.message || 'Error al eliminar tareas', 'error');
+    } catch (err: unknown) {
+      showNotification(getErrorMessage(err, 'Error al eliminar tareas'), 'error');
     } finally {
       setIsBulkProcessing(false);
     }

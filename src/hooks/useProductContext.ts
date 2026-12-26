@@ -7,6 +7,7 @@ import {
 } from '../api';
 import type { ProductContextPayload } from '../types/productContext';
 import type { GithubBridgeStatus } from '../types/githubBridge';
+import { getErrorMessage } from '../utils/errors';
 
 interface UseProductContextOptions {
   projectId: string;
@@ -35,8 +36,8 @@ export function useProductContext({
     try {
       const data = await fetchProductContext(projectId);
       setProductContext(data);
-    } catch (err: any) {
-      setContextError(err?.message || 'Failed to load product context.');
+    } catch (err: unknown) {
+      setContextError(getErrorMessage(err, 'Failed to load product context.'));
     } finally {
       setIsContextLoading(false);
     }
@@ -49,8 +50,8 @@ export function useProductContext({
       await scaffoldDomainMd(projectId);
       await refreshProductContext();
       onShowToast('DOMAIN.md created from template.', 'success');
-    } catch (err: any) {
-      const msg = err?.message || 'Could not create DOMAIN.md.';
+    } catch (err: unknown) {
+      const msg = getErrorMessage(err, 'Could not create DOMAIN.md.');
       setContextError(msg);
       onShowToast(msg, 'error');
     } finally {

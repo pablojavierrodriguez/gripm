@@ -1,5 +1,23 @@
 import type { GripmApi, FsBrowseResult, BoardEvent } from './types';
+import type { BacklogItem } from '../types';
 import { getStoredToken } from '../utils/token.ts';
+
+export interface HttpConflictError extends Error {
+  status: number;
+  conflict: boolean;
+  currentMtime?: number;
+  currentItem?: BacklogItem;
+}
+
+export function isHttpConflictError(err: unknown): err is HttpConflictError {
+  return (
+    err instanceof Error &&
+    'status' in err &&
+    (err as { status?: unknown }).status === 409 &&
+    'currentItem' in err &&
+    Boolean((err as { currentItem?: unknown }).currentItem)
+  );
+}
 
 const API_BASE = '/api';
 
@@ -55,11 +73,15 @@ export const httpAdapter: GripmApi = {
     });
     if (res.status === 409) {
       const errorData = await res.json().catch(() => ({}));
-      const err: any = new Error(errorData.message || 'Conflict: item modificado en disco externamente');
-      err.status = 409;
-      err.conflict = true;
-      err.currentMtime = errorData.currentMtime;
-      err.currentItem = errorData.currentItem;
+      const err: HttpConflictError = Object.assign(
+        new Error(errorData.message || 'Conflict: item modificado en disco externamente'),
+        {
+          status: 409,
+          conflict: true,
+          currentMtime: errorData.currentMtime as number | undefined,
+          currentItem: errorData.currentItem as BacklogItem | undefined,
+        }
+      );
       throw err;
     }
     if (!res.ok) {
@@ -278,7 +300,7 @@ export const httpAdapter: GripmApi = {
 
   subscribeToBoardEvents(onEvent) {
     let es: EventSource | null = null;
-    let reconnectTimer: any = null;
+    let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
     let isClosed = false;
 
     function connect() {
@@ -292,9 +314,10 @@ export const httpAdapter: GripmApi = {
           onEvent({ type: 'connected', data: null });
         };
 
-        es.addEventListener('backlog_changed', (evt: any) => {
+        es.addEventListener('backlog_changed', (evt: Event) => {
           try {
-            const data = JSON.parse(evt.data);
+            const raw = evt instanceof MessageEvent ? String(evt.data) : '';
+            const data = raw ? JSON.parse(raw) : null;
             onEvent({ type: 'backlog_changed', data });
           } catch {
             onEvent({ type: 'backlog_changed', data: null });

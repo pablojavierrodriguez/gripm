@@ -1,10 +1,11 @@
 ---
 id: DEV-422
 title: "Archivado automatico de tareas cerradas (done/dismissed) en backlog/archive/vX.Y.Z al cerrar release con carga bajo demanda History"
-status: ready
+status: done
+releasedAt: "v1.15.0"
 claimed_by: "antigravity:35bf2ca6-601a-4b85-9298-23f9fac351c5"
 created_date: '2026-12-24'
-updated_date: '2026-12-25'
+updated_date: '2026-12-26'
 labels:
   - "backlog"
   - "archiving"

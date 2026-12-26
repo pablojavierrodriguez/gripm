@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import type { ColumnConfig, GripmConfig, ItemStatus } from '../../types';
+import type { TranslationKey } from '../../utils/i18n';
 import { EXPANDED_COLUMNS, SIMPLIFIED_BASE_COLUMNS } from '../KanbanBoard';
-
 export interface UseKanbanCustomizationProps {
   config: GripmConfig;
-  onShowToast?: (msg: string, type?: any) => void;
-  t: any;
+  onShowToast?: (msg: string, type?: 'success' | 'error' | 'info' | 'warning') => void;
+  t: (key: TranslationKey, params?: Record<string, string | number>) => string;
 }
 
 export function useKanbanCustomization({ config, onShowToast, t }: UseKanbanCustomizationProps) {
@@ -46,7 +46,7 @@ export function useKanbanCustomization({ config, onShowToast, t }: UseKanbanCust
     setActiveColumnsList(updated);
   };
 
-  const handleUpdateColumnField = (index: number, field: keyof ColumnConfig, value: any) => {
+  const handleUpdateColumnField = <K extends keyof ColumnConfig>(index: number, field: K, value: ColumnConfig[K]) => {
     const updated = [...activeColumnsList];
     updated[index] = { ...updated[index], [field]: value };
     setActiveColumnsList(updated);

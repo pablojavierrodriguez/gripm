@@ -1,11 +1,30 @@
 [
   {
+    "id": "rel-1-15-1",
+    "projectId": "gripm",
+    "version": "1.15.1",
+    "date": "2026-12-26",
+    "targetDate": "2026-12-26",
+    "status": "unreleased",
+    "title": "v1.15.1 - Codebase Health 100/100, Strict Type Safety, and Zero-Vulnerability Toolchain",
+    "summary": "Patch release 1.15.1 of Gripm Board: modularizes all oversized source files under 500 LOC to reach a 100/100 repository health score, eradicates all untyped any annotations in src/ with centralized unknown-error handling, aligns static UX auditing with upstream @gripm/playbook v3.3.0, and confirms a zero-vulnerability build toolchain documented in SECURITY.md.",
+    "scopeNotes": "Patch release 1.15.1: codebase modularization under 500 LOC (100/100 health score), zero untyped any in src/, upstream Playbook v3.3.0 UX audit parity, and zero-vulnerability toolchain documentation.",
+    "itemCodes": [
+      "DEV-167",
+      "DEV-188",
+      "DEV-193",
+      "DEV-365"
+    ],
+    "markdownContent": "## [1.15.1] - 2026-12-26 - Codebase Health 100/100, Strict Type Safety, and Zero-Vulnerability Toolchain\n\n### Highlights\n*Patch release 1.15.1 strengthens the internal reliability and maintainability of Gripm Board without changing user workflows: every source module now stays under 500 lines of code (100/100 repository health score), all frontend untyped `any` annotations are eliminated, static UX checks run natively on `@gripm/playbook` v3.3.0, and the build toolchain is verified at zero vulnerabilities.*\n\n### Improved\n- **Modular Codebase & 100/100 Health Score:** Split 30 oversized modules across `server/`, `scripts/`, and `src/` into cohesive units under 500 lines of code, clearing LOC and UX baseline debt while adding `npm run audit:repo` for ongoing health verification.\n- **Strict Frontend Type Safety:** Replaced all 117 untyped `any` annotations across 40 frontend files with strict domain types and a centralized `getErrorMessage` helper for safe `unknown` error handling.\n- **Upstream UX Audit Parity:** Upgraded `@gripm/playbook` to `^3.3.0` from npm, verified zero local fork overrides, and added regression coverage for static UX contrast and accessibility rules.\n\n### Security & Quality\n- **Zero-Vulnerability Toolchain & Documentation:** Verified `npm audit --audit-level=low` reports zero vulnerabilities across Vite and Tailwind CSS dependencies, confirmed standalone runtime binaries remain zero-dependency, and documented the build toolchain audit surface in `SECURITY.md`.",
+    "createdAt": "2026-12-26T08:20:00.000Z"
+  },
+  {
     "id": "rel-1-15-0",
     "projectId": "gripm",
     "version": "1.15.0",
     "date": "2026-12-25",
     "targetDate": "2026-12-25",
-    "status": "unreleased",
+    "status": "released",
     "title": "v1.15.0 - Automatic Release Archiving, Canonical Config Schema, and Web Discoverability",
     "summary": "Minor release 1.15.0 of Gripm Board: automatic release archiving into backlog/archive/vX.Y.Z/ with on-demand History loading and cross-zone ID integrity, single canonical .gripm/config.json schema with pure Kanban defaults and backwards-compatible read normalization, SEO and web discoverability upgrades (OpenGraph, JSON-LD, robots.txt, sitemap.xml, Google Search Console verification, synced 22-tool llms.txt, and absolute npm README images), plus production deploy and static CI guardrail hardening.",
     "scopeNotes": "Minor release 1.15.0: automatic release archiving, canonical config schema, web discoverability, and deploy/CI hardening.",

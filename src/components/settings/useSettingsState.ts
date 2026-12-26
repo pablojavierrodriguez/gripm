@@ -15,9 +15,9 @@ import {
   isTimelineModuleActive,
   isMetricsModuleActive,
 } from '../../types';
-import type { Language } from '../../utils/i18n';
+import type { Language, TranslationKey } from '../../utils/i18n';
+import { getErrorMessage } from '../../utils/errors';
 import type { SettingsTabId } from '../SettingsView';
-
 export const getResolvedTheme = (cfgTheme?: string, isDark?: boolean): 'dark' | 'light' | 'system' => {
   if (cfgTheme === 'system') return 'system';
   if (isDark !== undefined) return isDark ? 'dark' : 'light';
@@ -29,8 +29,8 @@ export interface UseSettingsStateProps {
   config: GripmConfig;
   isDarkMode?: boolean;
   onSaveConfig: (newConfig: GripmConfig) => Promise<void>;
-  onShowToast?: (msg: string, type?: any) => void;
-  t: any;
+  onShowToast?: (msg: string, type?: 'success' | 'error' | 'info' | 'warning') => void;
+  t: (key: TranslationKey, params?: Record<string, string | number>) => string;
   language: Language;
   setLanguage: (lang: Language) => void;
   kanban: {
@@ -170,7 +170,7 @@ export function useSettingsState({
   }, [config]);
 
   const builtConfig: GripmConfig = useMemo(() => {
-    const raw: any = {
+    const raw: GripmConfig & { language?: unknown } = {
       ...config,
       theme,
       density,
@@ -206,7 +206,7 @@ export function useSettingsState({
     };
     delete raw.language;
     delete raw.enabledTabs;
-    return raw as GripmConfig;
+    return raw;
   }, [
     config, theme, density, locale, methodology, defaultView, modeState, modulesState,
     enabledTabs, autoSave, rankingEnabled, showIdeasByDefault, showDoneHistoryByDefault,
@@ -216,13 +216,12 @@ export function useSettingsState({
 
   const isDirty = useMemo(() => {
     try {
-      const normalizeForComparison = (obj: any): any => {
+      const normalizeForComparison = (obj: unknown): unknown => {
         if (!obj || typeof obj !== 'object') return obj;
         if (Array.isArray(obj)) return obj.map(normalizeForComparison);
-        const sorted: Record<string, any> = {};
-        for (const k of Object.keys(obj).sort()) {
-          sorted[k] = normalizeForComparison(obj[k]);
-        }
+        const rec = obj as Record<string, unknown>;
+        const sorted: Record<string, unknown> = {};
+        for (const k of Object.keys(rec).sort()) sorted[k] = normalizeForComparison(rec[k]);
         return sorted;
       };
       const normBuilt = normalizeForComparison(builtConfig);
@@ -375,8 +374,8 @@ export function useSettingsState({
       if (activeTab === 'advanced') {
         try {
           nextConfig = JSON.parse(rawJson);
-        } catch (e: any) {
-          setJsonError(`Error de sintaxis JSON: ${e.message}`);
+        } catch (e: unknown) {
+          setJsonError(`Error de sintaxis JSON: ${getErrorMessage(e)}`);
           setIsSaving(false);
           onShowToast?.(t('settings.toastJsonError'), 'error');
           return;
@@ -388,8 +387,8 @@ export function useSettingsState({
       setHasSavedRecently(true);
       setTimeout(() => setHasSavedRecently(false), 2500);
       onShowToast?.(t('settings.toastSaveSuccess'), 'success');
-    } catch (err: any) {
-      onShowToast?.(t('settings.toastSaveError', { error: err.message || err }), 'error');
+    } catch (err: unknown) {
+      onShowToast?.(t('settings.toastSaveError', { error: getErrorMessage(err) }), 'error');
     } finally {
       setIsSaving(false);
     }

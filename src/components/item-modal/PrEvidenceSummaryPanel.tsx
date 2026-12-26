@@ -2,7 +2,7 @@ import { useState, type FC } from 'react';
 import { Check, Copy, ExternalLink, GitPullRequest, Loader2, Send } from 'lucide-react';
 import { fetchPrEvidenceSummary, publishPrEvidenceComment } from '../../api';
 import { useTranslation } from '../../utils/i18n';
-
+import { getErrorMessage } from '../../utils/errors';
 export interface PrEvidenceSummaryPanelProps {
   taskId: string;
   projectId?: string;
@@ -35,8 +35,8 @@ export const PrEvidenceSummaryPanel: FC<PrEvidenceSummaryPanelProps> = ({
       }
       setCopied(true);
       setTimeout(() => setCopied(false), 2200);
-    } catch (err: any) {
-      setFeedbackError(err?.message || t('github.copyError'));
+    } catch (err: unknown) {
+      setFeedbackError(getErrorMessage(err, t('github.copyError')));
     } finally {
       setIsCopying(false);
     }
@@ -67,8 +67,8 @@ export const PrEvidenceSummaryPanel: FC<PrEvidenceSummaryPanelProps> = ({
       const result = await publishPrEvidenceComment(taskId, prRef.trim(), projectId);
       setPublishedUrl(result.commentUrl || `PR #${result.prNumber} (${result.repo})`);
       setPrRef('');
-    } catch (err: any) {
-      setFeedbackError(err?.message || t('github.publishError'));
+    } catch (err: unknown) {
+      setFeedbackError(getErrorMessage(err, t('github.publishError')));
     } finally {
       setIsPublishing(false);
     }

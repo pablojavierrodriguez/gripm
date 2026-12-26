@@ -5,6 +5,7 @@ import type {
   TaskEvidencePayload
 } from '../types/evidence';
 import type { ProductContextPayload } from '../types/productContext';
+import type { AcceptanceCriterion } from '../types';
 
 /**
  * DEV-406 - Rich interactive fixtures for the public sandbox (gripm.vercel.app).
@@ -418,7 +419,7 @@ export function buildSandboxProductContext(): ProductContextPayload {
 }
 
 export function buildSandboxPrMarkdown(
-  task: { code?: string; id: string; title: string; status: string; claimedBy?: string; acceptanceCriteriaList?: any[] },
+  task: { code?: string; id: string; title: string; status: string; claimedBy?: string; acceptanceCriteriaList?: AcceptanceCriterion[] },
   evidence: TaskEvidencePayload
 ): string {
   const code = task.code || task.id;

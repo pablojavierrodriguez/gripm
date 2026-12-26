@@ -20,7 +20,7 @@ export interface KanbanTabProps {
   setDraggingStatus: React.Dispatch<React.SetStateAction<{ status: ItemStatus; fromColId: string } | null>>;
   dragOverColId: string | null;
   setDragOverColId: React.Dispatch<React.SetStateAction<string | null>>;
-  handleUpdateColumnField: (index: number, field: keyof ColumnConfig, value: any) => void;
+  handleUpdateColumnField: <K extends keyof ColumnConfig>(index: number, field: K, value: ColumnConfig[K]) => void;
   handleMoveColumn: (index: number, direction: 'up' | 'down') => void;
   handleMoveStatusToColumn: (toColId: string) => void;
   handleRemoveStatusFromColumn: (colId: string, status: ItemStatus) => void;

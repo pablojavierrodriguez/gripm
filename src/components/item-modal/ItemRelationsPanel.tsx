@@ -9,7 +9,7 @@ import {
   Layers,
 } from 'lucide-react';
 import type { BacklogItem } from '../../types';
-
+import type { TranslationKey } from '../../utils/i18n';
 export interface ItemRelationsPanelProps {
   relationsExpanded: boolean;
   setRelationsExpanded: (expanded: boolean | ((prev: boolean) => boolean)) => void;
@@ -28,7 +28,7 @@ export interface ItemRelationsPanelProps {
   setChildTasksExpanded: (expanded: boolean | ((prev: boolean) => boolean)) => void;
   childTasks: BacklogItem[];
   onUnlinkChild?: (childId: string) => void;
-  t: (key: any, params?: any) => string;
+  t: (key: TranslationKey, params?: Record<string, string | number>) => string;
 }
 
 export const ItemRelationsPanel: React.FC<ItemRelationsPanelProps> = ({

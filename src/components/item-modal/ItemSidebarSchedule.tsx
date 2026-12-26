@@ -1,7 +1,7 @@
 import React from 'react';
 import { ChevronDown, History, Calendar } from 'lucide-react';
 import type { BacklogItem, Sprint, Release } from '../../types';
-
+import type { TranslationKey } from '../../utils/i18n';
 export interface ItemSidebarScheduleProps {
   isSprintModule: boolean;
   sprint: string;
@@ -25,7 +25,7 @@ export interface ItemSidebarScheduleProps {
   setStartDate: (d: string) => void;
   dueDate: string;
   setDueDate: (d: string) => void;
-  t: (key: any, params?: any) => string;
+  t: (key: TranslationKey, params?: Record<string, string | number>) => string;
 }
 
 export const ItemSidebarSchedule: React.FC<ItemSidebarScheduleProps> = ({

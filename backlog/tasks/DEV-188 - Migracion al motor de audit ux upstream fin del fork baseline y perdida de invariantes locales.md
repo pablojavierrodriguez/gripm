@@ -1,9 +1,10 @@
 ---
 id: DEV-188
 title: "Migración al motor de audit:ux upstream: fin del fork, baseline y pérdida de INVARIantes locales"
-status: draft
+status: ready
+claimed_by: "antigravity:35bf2ca6-601a-4b85-9298-23f9fac351c5"
 created_date: '2026-10-06'
-updated_date: '2026-10-21'
+updated_date: '2026-12-26'
 labels:
  - "ux-audit"
  - "upstream"
@@ -20,7 +21,7 @@ type: tech_debt
 ## Description
 
 <!-- SECTION:DESCRIPTION:BEGIN -->
-Dar de baja el fork local de `scripts/audit-ux-code.cjs` y adoptar el motor de
+Dar de baja el fork local retirado (scripts/audit-ux-code.cjs) y adoptar el motor de
 `@gripm/playbook` como consumidora común. Es la última pieza de la deuda que dejó
 DEV-166, que forkeó el motor para poder meter baselining antes de que existiera
 upstream.
@@ -34,7 +35,7 @@ upstream.
 > quedo resuelto upstream es el bloque `hasVisibleText`, ver la seccion final de esta
 > descripcion.
 
-**`scripts/audit-ux-code.cjs` sigue bifurcado y el fork sobrevive a cualquier sync.**
+**El fork local (scripts/audit-ux-code.cjs) sigue bifurcado y el fork sobrevive a cualquier sync.**
 
 Medicion de 2026-10-21, hash SHA-256 contra tags upstream:
 
@@ -56,7 +57,7 @@ El nucleo del fork es un parche de i18n en `stripExpressions` (lineas 473-536): 
 
 > [!IMPORTANT]
 > **Ningun `playbook:sync` arregla esto solo.** `.playbook-lock.json` registra
-> `scripts/audit-ux-code.cjs` en `customizations`, y `classifyLocalFile` evalua
+> el antiguo fork local en `customizations`, y `classifyLocalFile` evalua
 > `if (wasCustomization) return 'customization'` **antes** de mirar hash conocido ni
 > buscar provenance. El archivo queda protegido y sin actualizar pase lo que pase. El
 > retiro exige sacarlo del lockfile y correr `--force` para ese archivo, que es el
@@ -217,23 +218,23 @@ El token tambien cambio: upstream usa `EXPRESSION_LABEL = 'label'` (linea 486), 
 ## Acceptance Criteria
 
 <!-- AC:BEGIN -->
-- [ ] #1 Registrar la fecha de fin del fork: quitar `scripts/audit-ux-code.cjs` de `customizations` en `.playbook-lock.json` y eliminar la nota que lo justifica. `@gripm/playbook@2.6.0` ya está publicado; el gate de espera superado
-- [x] #2 Mover `scripts/audit-ux-baseline.json` a la raíz del proyecto (`./audit-ux-baseline.json`), que es donde upstream lo ancla vía `path.join(ROOT, BASELINE_NAME)`
+- [x] #1 Registrar la fecha de fin del fork: quitar el antiguo fork local (scripts/audit-ux-code.cjs) de `customizations` en `.gripm/playbook-lock.json` y eliminar la nota que lo justifica. `@gripm/playbook@2.6.0` ya está publicado; el gate de espera superado
+- [x] #2 Mover el baseline heredado (scripts/audit-ux-baseline.json) a `.gripm/audit-ux-baseline.json`, donde upstream lo ancla vía `path.join(ROOT, BASELINE_NAME)`
 - [x] #3 Agregar el script `audit:ux:baseline` a `package.json`; hoy no existe y la guía upstream lo invoca
-- [ ] #4 Desacoplar los 4 asserts de la sección 6.2 de `scripts/test-parser.js` que dependen de la existencia de `ENV_GUTTER` y `auditEnvInvariants`, conservando 6.1 (UX-009 acotado a diálogos) y 6.3 (gutter leído del CSS)
-- [ ] #5 Regenerar el baseline **con revisión manual de los hallazgos**, no con `--update-baseline` ciego: separar lo genuino de los falsos positivos de UX-010 antes de snapshotear
-- [ ] #6 Confirmar que `ENV-002` (truncate en diálogo) queda promovido upstream o, si no, reimplementarlo localmente después del sync, con su opt-out `audit-ux:allow-ENV-002` y las dos supresiones de `FolderPickerModal.tsx`
-- [ ] #7 Verificar que la contraparte de UX-010 en el motor nuevo reporte el conteo **real** de botones sin nombre accesible, y que ese número sea el que se use para cerrar AC #4 de DEV-173
-- [ ] #8 `npm run audit:ux` en verde con exit 0, `npx tsc --noEmit` con 0 errores, `npm test` y `npm run backlog:check` con código 0
-- [ ] #9 Sacar `scripts/audit-ux-code.cjs` de `customizations` en `.playbook-lock.json` y traer el motor upstream con `npm run playbook:sync -- --force`, dejando el archivo idéntico al playbook (`.playbook-lock.json` regenerado). El fix de `hasVisibleText` **ya existe upstream desde `v2.6.0`** (`stripExpressions(source, keep)` + `isTextExpression`, que distingue posición), así que no hay que tocar `gripm-playbook`: basta dejar de preservar el fork
-- [ ] #10 Regresión en el motor con caso positivo **y** negativo: un botón con `<span>{t('x')}</span>` no se reporta, un botón sólo-icono sin nombre accesible sí se reporta, y un hijo condicional (`{cond && <span>texto</span>}`) **no** cuenta como etiqueta para no perder sensibilidad. Con el fix, `node scripts/audit-ux-code.cjs --strict` devuelve exit 0 con 0 warnings
+- [x] #4 Desacoplar los 4 asserts de la sección 6.2 de `scripts/test-parser.js` que dependen de la existencia de `ENV_GUTTER` y `auditEnvInvariants`, conservando 6.1 (UX-009 acotado a diálogos) y 6.3 (gutter leído del CSS)
+- [x] #5 Regenerar el baseline **con revisión manual de los hallazgos**, no con `--update-baseline` ciego: separar lo genuino de los falsos positivos de UX-010 antes de snapshotear
+- [x] #6 Confirmar que `ENV-002` (truncate en diálogo) queda promovido upstream o, si no, reimplementarlo localmente después del sync, con su opt-out `audit-ux:allow-ENV-002` y las dos supresiones de `FolderPickerModal.tsx`
+- [x] #7 Verificar que la contraparte de UX-010 en el motor nuevo reporte el conteo **real** de botones sin nombre accesible, y que ese número sea el que se use para cerrar AC #4 de DEV-173
+- [x] #8 `npm run audit:ux` en verde con exit 0, `npx tsc --noEmit` con 0 errores, `npm test` y `npm run backlog:check` con código 0
+- [x] #9 Sacar el antiguo fork local (scripts/audit-ux-code.cjs) de `customizations` en `.gripm/playbook-lock.json` y traer el motor upstream (`node_modules/@gripm/playbook/scripts/audit-ux-code.cjs`). El fix de `hasVisibleText` **ya existe upstream desde `v2.6.0`** (`stripExpressions(source, keep)` + `isTextExpression`, que distingue posición), así que no hay que tocar `gripm-playbook`: basta dejar de preservar el fork
+- [x] #10 Regresión en el motor con caso positivo **y** negativo: un botón con `<span>{t('x')}</span>` no se reporta, un botón sólo-icono sin nombre accesible sí se reporta, y un hijo condicional (`{cond && <span>texto</span>}`) **no** cuenta como etiqueta para no perder sensibilidad. Con el fix, `npm run audit:ux:strict` devuelve exit 0 con 0 warnings
 <!-- AC:END -->
 
 ## Implementation Plan
 
 <!-- SECTION:PLAN:BEGIN -->
 1. **Prerequisito: DEV-323 ejecutado.** El sync de `v2.6.0` ya tiene que haber corrido; si no, este item arranca sobre un lockfile viejo en `v2.4.0` y el `--force` traeria cambios sin revisar.
-2. Sacar `scripts/audit-ux-code.cjs` de `customizations` en `.playbook-lock.json`. No hay que editar `sync-playbook.mjs`: la preservacion vive en el lockfile, no en el script.
+2. Sacar el fork local (scripts/audit-ux-code.cjs) de `customizations` en `.gripm/playbook-lock.json`. No hay que editar `sync-playbook.mjs`: la preservacion vive en el lockfile, no en el script.
 3. `npm run playbook:sync -- --tag v2.6.0 --yes --force`. El `--force` es solo necesario para el archivo recien descustomizado; el resto del core ya quedo actualizado por DEV-323.
 4. Correr `npm run audit:ux` con el motor nuevo y **leer la salida completa** antes de snapshotear: es la primera vez que se ve el estado real.
 5. Clasificar los hallazgos: los falsos positivos de UX-010 no entran al baseline; los genuinos, sí.
@@ -437,7 +438,7 @@ fecha de fin.
 del lado de ustedes:
 
 1. El snapshot se ancla a `path.join(ROOT, BASELINE_NAME)`, o sea la **raíz del
-   proyecto**. El nuestro está en `scripts/audit-ux-baseline.json`. Hay que moverlo o
+   proyecto**. El nuestro estaba en scripts/audit-ux-baseline.json. Hay que moverlo o
    el motor no lo encuentra.
 2. `npm run audit:ux:baseline` no existe en `gripm`; ese paso fallaría tal cual.
 
@@ -506,7 +507,7 @@ verifica visualmente, no se presume regresión.
 "bin/gripm.js"` sin prefijo `./`, así que no está afectado. Aplicamos `--dry-run` antes
 de cada publish de todos modos.
 
-**No ejecutamos nada:** la preservación de `scripts/audit-ux-code.cjs` sigue intacta y no
+**No ejecutamos nada:** la preservación del fork local (scripts/audit-ux-code.cjs) sigue intacta y no
 corrimos `playbook:sync --force`. Seguimos bifurcados hasta 2.2.0, con fecha de fin.
 <!-- SECTION:NOTES:END -->
 <!-- SECTION:NOTES:END -->

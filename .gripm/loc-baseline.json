@@ -1,19 +1,5 @@
 {
   "warnLines": 500,
   "maxLines": 1000,
-  "files": {
-    "src/components/CommandPaletteModal.tsx": 772,
-    "src/components/FilterBar.tsx": 750,
-    "src/hooks/useProjectMutations.ts": 749,
-    "src/App.tsx": 738,
-    "src/components/MetricsView.tsx": 718,
-    "src/components/SprintView.tsx": 689,
-    "src/components/AdvancedFiltersPopover.tsx": 659,
-    "src/components/KanbanBoard.tsx": 586,
-    "src/mcp-app/App.tsx": 567,
-    "src/components/ReleaseAssembler.tsx": 526,
-    "src/components/ImportWizardModal.tsx": 511,
-    "src/hooks/useItemFormState.ts": 511,
-    "src/components/release/ReleaseDrawer.tsx": 503
-  }
+  "files": {}
 }

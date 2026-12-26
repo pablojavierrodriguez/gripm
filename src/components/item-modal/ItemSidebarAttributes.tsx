@@ -10,7 +10,7 @@ import {
 } from 'lucide-react';
 import type { BacklogItem, Project, GripmConfig } from '../../types';
 import { ItemParentCombobox } from './ItemParentCombobox';
-
+import type { TranslationKey } from '../../utils/i18n';
 export interface ItemSidebarAttributesProps {
   assignees: string[];
   assigneeInput: string;
@@ -57,7 +57,7 @@ export interface ItemSidebarAttributesProps {
   fix: string;
   setFix: (f: string) => void;
   language: string;
-  t: (key: any, params?: any) => string;
+  t: (key: TranslationKey, params?: Record<string, string | number>) => string;
 }
 
 export const ItemSidebarAttributes: React.FC<ItemSidebarAttributesProps> = ({

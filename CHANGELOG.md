@@ -11,7 +11,22 @@ entrada, modificar `releases.json` y ejecutar `npm run changelog`.
 
 ## [Unreleased]
 
-En preparación: `1.15.0`.
+En preparación: `1.15.1`.
+
+---
+
+## [1.15.0] - 2026-12-25 - Automatic Release Archiving, Canonical Config Schema, and Web Discoverability
+
+### Highlights
+*Version 1.15.0 keeps active backlogs lean with automatic release archiving, eliminates duplicate configuration keys in `.gripm/config.json`, adds full web and npm discoverability metadata, and hardens production deploy and static verification gates.*
+
+### Added
+- **Automatic Release Archiving (`backlog/archive/vX.Y.Z/`):** Closed `done` tasks now archive automatically by release version (configurable via `archive: { autoOnRelease, includeDismissed }` in `.gripm/config.json`) or on demand via `gripm archive`, `POST /api/archive`, and the new `gripm_archive_tasks` MCP tool (bringing the catalog to 22 tools). Historical tasks remain queryable on demand via the board **History** toggle and `includeArchived: true` in MCP/REST, with cross-zone ID uniqueness enforced by `backlog:check`.
+- **Web & Ecosystem Discoverability:** Added OpenGraph, Twitter Card, JSON-LD `SoftwareApplication` structured data, semantic `<noscript>` fallback, Google Search Console verification, `robots.txt`, and `sitemap.xml` to the web cockpit; synchronized `llms.txt` and `public/llms.txt` with absolute URLs and all 22 MCP tools; and switched README images to absolute `raw.githubusercontent.com` URLs with direct npm cross-links to `@gripm/playbook`.
+
+### Improved
+- **Single Canonical `.gripm/config.json` Schema:** Consolidated configuration around canonical `locale`, `modules`, `visibleCardMetadata`, and `archive` keys with pure Kanban defaults (`modules.sprint: false`, `visibleCardMetadata.sprint: false`) while preserving transparent backwards-compatible normalization when reading legacy `language` and `enabledTabs` keys.
+- **Deploy, CI & Static Verification Hardening:** Hardened non-interactive `npx -y` invocation in `deploy:prod`, added conditional Vercel production deploy support in CI, added static anti-hanging and dynamic RegExp guardrails to `verify-changes.js`, and refreshed dependencies cleanly.
 
 ---
 

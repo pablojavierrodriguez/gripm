@@ -1,7 +1,7 @@
-import { useState, useMemo, useCallback, lazy, Suspense } from 'react';
-import type { 
-  BacklogItem, 
-  ItemStatus, 
+import { useState, useCallback } from 'react';
+import type {
+  BacklogItem,
+  ItemStatus,
   ActiveTab
 } from './types';
 import { isSprintModuleActive, isReleaseModuleActive, isTimelineModuleActive, isMetricsModuleActive } from './types';
@@ -9,33 +9,20 @@ import { isSandboxMode } from './data/detect';
 import { SIMPLIFIED_COLUMNS, EXPANDED_COLUMNS } from './components/KanbanBoard';
 import { Header } from './components/Header';
 import { FilterBar } from './components/FilterBar';
-import { KanbanBoard } from './components/KanbanBoard';
 import { ToastContainer } from './components/Toast';
 import { VercelAnalytics } from './components/VercelAnalytics';
 import { MobileBottomNav } from './components/MobileBottomNav';
 import { AppModals } from './components/AppModals';
-import { AlertTriangle, Sparkles, Code2, Download } from 'lucide-react';
+import { AppLoadingScreen, SandboxBanner, ProjectErrorBanner } from './components/app/AppBanners';
+import { AppMainContent } from './components/app/AppMainContent';
 import { useTranslation } from './utils/i18n';
-import { filterItems, getAvailableModules } from './utils/filterItems';
+import { getErrorMessage } from './utils/errors';
 import { useRepoAudit } from './hooks/useRepoAudit';
 import { useProductContext } from './hooks/useProductContext';
 import { useAppState } from './hooks/useAppState';
 import { useProjectMutations } from './hooks/useProjectMutations';
+import { useProjectCollections } from './hooks/useProjectCollections';
 import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
-
-// Lazy loading for heavy views
-const SprintView = lazy(() => import('./components/SprintView').then(m => ({ default: m.SprintView })));
-const TimelineView = lazy(() => import('./components/TimelineView').then(m => ({ default: m.TimelineView })));
-const MetricsView = lazy(() => import('./components/MetricsView').then(m => ({ default: m.MetricsView })));
-const ReleaseAssembler = lazy(() => import('./components/ReleaseAssembler').then(m => ({ default: m.ReleaseAssembler })));
-const SettingsView = lazy(() => import('./components/SettingsView').then(m => ({ default: m.SettingsView })));
-const TrashView = lazy(() => import('./components/TrashView').then(m => ({ default: m.TrashView })));
-
-const ViewLoadingFallback = () => (
-  <div className="flex-1 flex items-center justify-center min-h-[300px] text-slate-400 dark:text-slate-500 text-xs gap-2">
-    <span className="w-4 h-4 border-2 border-indigo-500/30 border-t-indigo-500 rounded-full animate-spin" />
-  </div>
-);
 
 export function App() {
   const { t, language, setLanguage } = useTranslation();
@@ -132,7 +119,6 @@ export function App() {
   const isTimelineTabEnabled = isTimelineModuleActive(config) && (config?.enabledTabs?.timeline !== false);
   const isMetricsTabEnabled = isMetricsModuleActive(config) && (config?.enabledTabs?.metrics !== false);
 
-  // Keyboard shortcuts
   const {
     contextModalOpen,
     setContextModalOpen,
@@ -184,7 +170,6 @@ export function App() {
     onSelectTab: (tab: ActiveTab) => setActiveTab(tab)
   });
 
-  // Codebase Health & Diagnostic Audit Hook
   const {
     report: auditReport,
     isLoading: isAuditLoading,
@@ -221,121 +206,27 @@ export function App() {
     try {
       await handleSaveConfig(updatedConfig);
       showToast(t('app.columnUpdated', { title: newTitle }), 'success');
-    } catch (err: any) {
-      showToast(t('app.columnUpdateError', { error: err.message }), 'error');
+    } catch (err: unknown) {
+      showToast(t('app.columnUpdateError', { error: getErrorMessage(err) }), 'error');
     }
   }, [config, viewMode, handleSaveConfig, showToast, t]);
 
-  // Filtered items & collections
-  const allProjectItems = useMemo(() => {
-    if (!boardData) return [];
-    if (selectedProjectId === 'all' || boardData.singleProject || (boardData.projects && boardData.projects.length <= 1)) {
-      return boardData.items;
-    }
-    return boardData.items.filter((i) => i.projectId === selectedProjectId);
-  }, [boardData, selectedProjectId]);
-
-  const availableModules = useMemo(() => {
-    return getAvailableModules(allProjectItems, config?.modulesList);
-  }, [allProjectItems, config?.modulesList]);
-
-  const projectSprints = useMemo(() => {
-    if (!boardData?.sprints) return [];
-    if (selectedProjectId === 'all' || boardData.singleProject || (boardData.projects && boardData.projects.length <= 1)) {
-      return boardData.sprints;
-    }
-    return boardData.sprints.filter((s) => s.projectId === selectedProjectId || !s.projectId);
-  }, [boardData?.sprints, boardData?.singleProject, boardData?.projects, selectedProjectId]);
-
-  const availableSprints = useMemo(() => {
-    const set = new Set<string>();
-    projectSprints.forEach((s) => {
-      if (s.name) set.add(s.name);
-    });
-    for (const it of allProjectItems) {
-      const sp = it.sprint || it.targetSprint;
-      if (sp && typeof sp === 'string' && sp.trim() && sp.toLowerCase() !== 'backlog' && !sp.toLowerCase().includes('sin sprint') && sp !== '-') {
-        set.add(sp.trim());
-      }
-    }
-    return Array.from(set).sort();
-  }, [projectSprints, allProjectItems]);
-
-  const sprintNamesForAutocomplete = useMemo(() => {
-    const set = new Set<string>(availableSprints);
-    for (const it of allProjectItems) {
-      if (it.sprint) set.add(it.sprint);
-      else if (it.targetSprint) set.add(it.targetSprint);
-    }
-    return Array.from(set).sort();
-  }, [availableSprints, allProjectItems]);
-
-  const projectReleases = useMemo(() => {
-    if (!boardData?.releases) return [];
-    if (selectedProjectId === 'all' || boardData.singleProject || (boardData.projects && boardData.projects.length <= 1)) {
-      return boardData.releases;
-    }
-    return boardData.releases.filter((r) => r.projectId === selectedProjectId);
-  }, [boardData?.releases, boardData?.singleProject, boardData?.projects, selectedProjectId]);
-
-  const availableReleases = useMemo(() => {
-    const set = new Set<string>();
-    for (const r of projectReleases) {
-      if (r.version) set.add(r.version);
-    }
-    return Array.from(set).sort();
-  }, [projectReleases]);
-
-  const stats = useMemo(() => {
-    const active = allProjectItems.filter((i) => !i.isDeleted && i.status !== 'dismissed' && i.status !== 'cancelled');
-    const pending = active.filter((i) => i.status === 'draft' || i.status === 'ideas' || i.status === 'backlog').length;
-    const inProgress = active.filter((i) => i.status === 'doing' || i.status === 'in_progress' || i.status === 'review' || i.status === 'testing_qa').length;
-    const completed = active.filter((i) => i.status === 'ready' || i.status === 'done' || i.status === 'finish').length;
-    return {
-      total: active.length,
-      pending,
-      inProgress,
-      completed
-    };
-  }, [allProjectItems]);
-
-  const archivedCount = useMemo(() => {
-    return allProjectItems.filter((i) =>
-      (i.status === 'dismissed' || i.status === 'cancelled') && !i.isDeleted
-    ).length;
-  }, [allProjectItems]);
-
-  const trashedItems = useMemo(() => {
-    return allProjectItems.filter((i) => Boolean(i.isDeleted));
-  }, [allProjectItems]);
-
-  const visibleItems = useMemo(() => {
-    return filterItems(allProjectItems, filters);
-  }, [allProjectItems, filters]);
+  const {
+    allProjectItems,
+    availableModules,
+    projectSprints,
+    availableSprints,
+    sprintNamesForAutocomplete,
+    projectReleases,
+    availableReleases,
+    stats,
+    archivedCount,
+    trashedItems,
+    visibleItems
+  } = useProjectCollections(boardData, selectedProjectId, config, filters);
 
   if (loading && !boardData) {
-    return (
-      <div className="min-h-screen bg-slate-50 dark:bg-[#080c14] flex flex-col items-center justify-center text-slate-600 dark:text-slate-300 gap-4 transition-colors">
-        <div className="relative flex items-center justify-center">
-          <div className="absolute -inset-2 rounded-2xl border border-indigo-500/25 border-t-indigo-500 dark:border-indigo-400/20 dark:border-t-indigo-400 animate-spin" />
-          <div className="w-14 h-14 rounded-xl overflow-hidden flex items-center justify-center shadow-lg shadow-indigo-500/20 bg-[#080c14] border border-indigo-400/30">
-            <img src="/logo.png" alt="gripm" className="w-full h-full object-cover" />
-          </div>
-        </div>
-        <div className="flex flex-col items-center gap-1.5">
-          <div className="flex items-center gap-2">
-            <span className="font-bold text-base tracking-tight text-slate-800 dark:text-white">gripm</span>
-            <span className="text-xs font-mono font-semibold px-1.5 py-0.5 rounded bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20 uppercase tracking-wider">
-              {t('app.badge')}
-            </span>
-          </div>
-          <div className="flex items-center gap-2 text-xs font-mono text-slate-500 dark:text-slate-400">
-            <span className="w-1.5 h-1.5 rounded-full bg-indigo-500 animate-pulse" />
-            <span>{t('app.loadingLocalPersistence')}</span>
-          </div>
-        </div>
-      </div>
-    );
+    return <AppLoadingScreen t={t} />;
   }
 
   const projects = boardData?.projects || [];
@@ -345,7 +236,6 @@ export function App() {
 
   return (
     <div className="min-h-screen flex flex-col overflow-x-hidden">
-      {/* Header */}
       <Header
         projects={projects}
         selectedProjectId={selectedProjectId}
@@ -383,41 +273,8 @@ export function App() {
         onOpenGithubImport={() => setGithubImportModalOpen(true)}
       />
 
-      {/* Demo Sandbox Banner */}
-      {isSandboxMode() && (
-        <div className="mx-4 sm:mx-6 lg:mx-8 mt-3 px-3.5 py-2.5 rounded-xl bg-indigo-500/10 border border-indigo-500/25 flex flex-wrap items-center gap-x-3 gap-y-2 text-xs">
-          <span className="flex items-center gap-1.5 text-indigo-700 dark:text-indigo-300 font-medium">
-            <Sparkles className="w-3.5 h-3.5 shrink-0" />
-            {t('app.sandboxBannerTitle')}
-          </span>
-          <span className="text-slate-600 dark:text-slate-400 leading-relaxed min-w-0 flex-1">
-            {t('app.sandboxBannerBody')}
-          </span>
-          <span className="flex items-center gap-1 shrink-0">
-            <a
-              href="https://github.com/pablojavierrodriguez/gripm"
-              target="_blank"
-              rel="noreferrer"
-              className="flex items-center gap-1.5 min-h-[44px] px-2.5 rounded-lg font-medium text-indigo-700 dark:text-indigo-300 hover:bg-indigo-500/15 transition-colors"
-            >
-              <Code2 className="w-3.5 h-3.5" />
-              {t('app.sandboxBannerRepo')}
-            </a>
-            <a
-              href="https://www.npmjs.com/package/@gripm/board"
-              target="_blank"
-              rel="noreferrer"
-              title="npm install -g @gripm/board"
-              className="flex items-center gap-1.5 min-h-[44px] px-2.5 rounded-lg font-medium text-indigo-700 dark:text-indigo-300 hover:bg-indigo-500/15 transition-colors"
-            >
-              <Download className="w-3.5 h-3.5" />
-              <span className="font-mono">{t('app.sandboxBannerInstall')}</span>
-            </a>
-          </span>
-        </div>
-      )}
+      {isSandboxMode() && <SandboxBanner t={t} />}
 
-      {/* Filter Bar */}
       {activeTab !== 'release' && activeTab !== 'settings' && activeTab !== 'trash' && activeTab !== 'metrics' && (
         <FilterBar
           filters={filters}
@@ -433,180 +290,66 @@ export function App() {
         />
       )}
 
-      {/* Project Error Warning Banner */}
-      {(() => {
-        const activeProj = projects.find(p => p.id === selectedProjectId);
-        if (!activeProj?.error) return null;
-        return (
-          <div className="mx-4 sm:mx-6 lg:mx-8 mt-3 p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/25 text-amber-900 dark:text-amber-200 flex items-start gap-3 text-xs leading-relaxed">
-            <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
-            <div className="flex-1">
-              <div className="font-semibold text-amber-800 dark:text-amber-300">
-                {t('app.projectLoadError', { name: activeProj.name })}
-              </div>
-              <div className="text-slate-600 dark:text-slate-400 mt-0.5">
-                {t('app.viteAccessError')} <code className="px-1 py-0.5 rounded bg-black/10 dark:bg-white/10 font-mono text-xs">{activeProj.repoPath}</code>
-              </div>
-              <div className="mt-1 text-slate-500 dark:text-slate-400">
-                <span className="font-medium text-slate-700 dark:text-slate-300">{t('app.detail')}</span> {activeProj.error}
-              </div>
-              <div className="mt-2 text-slate-700 dark:text-slate-300 bg-amber-500/5 p-2 rounded-lg border border-amber-500/15">
-                💡 <strong>{t('app.solution')}</strong> {t('app.solutionHint')}
-              </div>
-            </div>
-          </div>
-        );
-      })()}
+      <ProjectErrorBanner
+        project={projects.find((p) => p.id === selectedProjectId)}
+        t={t}
+      />
 
-      {/* Main Tab Content */}
-      <main className="flex-1 flex flex-col min-w-0 pb-16 md:pb-0">
-        {activeTab === 'kanban' && (
-          <KanbanBoard
-            items={visibleItems}
-            allItems={allProjectItems}
-            viewMode={viewMode}
-            onChangeViewMode={setViewMode}
-            config={config}
-            availableSprints={availableSprints}
-            sprints={projectSprints}
-            includePreviousDone={filters.includePreviousDone}
-            onTogglePreviousDone={(val) => setFilters((prev) => ({ ...prev, includePreviousDone: val }))}
-            includeDismissedCancelled={filters.includeDismissedCancelled}
-            includeIdeas={filters.includeIdeas}
-            onToggleIdeas={(val) => setFilters((prev) => ({ ...prev, includeIdeas: val }))}
-            onNavigateToTab={setActiveTab}
-            onUpdateColumnTitle={handleUpdateColumnTitle}
-            onUpdateStatus={(id, status, targetColId, targetIndex, calculatedOrder) => {
-              handleUpdateStatus(id, status, false, targetColId, targetIndex, calculatedOrder);
-            }}
-            onDeleteItem={handleDeleteItem}
-            onClickItem={(item) => {
-              setEditingItem(item);
-              setItemModalOpen(true);
-            }}
-            onQuickAddItem={(status, defaultSprint) => {
-              setEditingItem(null);
-              setDefaultNewStatus(status);
-              setDefaultNewSprint(defaultSprint || '');
-              setItemModalOpen(true);
-            }}
-            onShowToast={showToast}
-            onAssignSprint={handleAssignSprint}
-          />
-        )}
+      <AppMainContent
+        activeTab={activeTab}
+        setActiveTab={setActiveTab}
+        viewMode={viewMode}
+        setViewMode={setViewMode}
+        config={config}
+        isDarkMode={isDarkMode}
+        boardData={boardData}
+        projects={projects}
+        selectedProjectId={selectedProjectId}
+        visibleItems={visibleItems}
+        allProjectItems={allProjectItems}
+        projectSprints={projectSprints}
+        availableSprints={availableSprints}
+        availableModules={availableModules}
+        projectReleases={projectReleases}
+        releases={releases}
+        trashedItems={trashedItems}
+        filters={filters}
+        setFilters={setFilters}
+        showToast={showToast}
+        t={t}
+        onEditItem={(item) => {
+          setEditingItem(item);
+          setItemModalOpen(true);
+        }}
+        onQuickAddItem={(status, defaultSprint) => {
+          setEditingItem(null);
+          setDefaultNewStatus(status);
+          setDefaultNewSprint(defaultSprint || '');
+          setItemModalOpen(true);
+        }}
+        onUpdateColumnTitle={handleUpdateColumnTitle}
+        onUpdateStatus={handleUpdateStatus}
+        onUpdatePriority={handleUpdatePriority}
+        onReorderBacklogItem={handleReorderBacklogItem}
+        onAssignSprint={handleAssignSprint}
+        onDeleteItem={handleDeleteItem}
+        onCreateSprint={handleCreateSprint}
+        onUpdateSprintMeta={handleUpdateSprintMeta}
+        onStartSprint={handleStartSprint}
+        onCompleteSprint={handleCompleteSprint}
+        onCreateTaskFromAction={handleCreateTaskFromAction}
+        onDeleteSprint={handleDeleteSprint}
+        onArchiveRelease={handleArchiveRelease}
+        onDeleteRelease={handleDeleteRelease}
+        onRestoreFromTrash={handleRestoreFromTrash}
+        onPurgeItem={handlePurgeItem}
+        onSaveConfig={handleSaveConfig}
+        onOpenImportWizard={() => setImportWizardOpen(true)}
+        onExportMonolithic={handleExportMonolithic}
+        onExportJson={handleExportJson}
+        onSaveItem={handleSaveItem}
+      />
 
-        {activeTab === 'sprint' && (
-          <Suspense fallback={<ViewLoadingFallback />}>
-            <SprintView
-              config={config}
-              projectId={selectedProjectId !== 'all' ? selectedProjectId : projects[0]?.id}
-              items={visibleItems}
-              allItems={allProjectItems}
-              sprints={projectSprints}
-              onClickItem={(item) => {
-                setEditingItem(item);
-                setItemModalOpen(true);
-              }}
-              onUpdateStatus={(id, s) => handleUpdateStatus(id, s)}
-              onUpdatePriority={handleUpdatePriority}
-              onReorderItem={handleReorderBacklogItem}
-              onUpdateSprint={async (id, newSprint) => {
-                const existing = boardData?.items.find((it) => it.id === id);
-                const curSprint = existing ? (existing.sprint || existing.targetSprint || '') : '';
-                if (curSprint === newSprint) return;
-                try {
-                  await handleAssignSprint(existing || ({ id } as BacklogItem), newSprint);
-                  showToast(t('app.taskAssignedToSprint', { code: existing?.code || id, sprint: newSprint || t('filter.noSprint') }), 'info');
-                } catch (err: any) {
-                  showToast(t('app.taskFromRetroError', { error: err.message }), 'error');
-                }
-              }}
-              onCreateSprint={handleCreateSprint}
-              onUpdateSprintMeta={handleUpdateSprintMeta}
-              onStartSprint={handleStartSprint}
-              onCompleteSprint={handleCompleteSprint}
-              onCreateTaskFromAction={handleCreateTaskFromAction}
-              onDeleteSprint={handleDeleteSprint}
-              onDeleteItem={handleDeleteItem}
-              availableSprints={availableSprints}
-              rankingEnabled={config.rankingEnabled !== false}
-            />
-          </Suspense>
-        )}
-
-        {activeTab === 'release' && (
-          <Suspense fallback={<ViewLoadingFallback />}>
-            <ReleaseAssembler
-              items={allProjectItems}
-              releases={releases}
-              projectId={selectedProjectId}
-              onArchiveRelease={handleArchiveRelease}
-              onDeleteRelease={handleDeleteRelease}
-              onShowToast={showToast}
-            />
-          </Suspense>
-        )}
-
-        {activeTab === 'trash' && (
-          <div className="flex-1 flex flex-col min-h-0">
-            <Suspense fallback={<ViewLoadingFallback />}>
-              <TrashView
-                trashedItems={trashedItems}
-                onRestore={handleRestoreFromTrash}
-                onPurge={handlePurgeItem}
-              />
-            </Suspense>
-          </div>
-        )}
-
-        {activeTab === 'settings' && (
-          <Suspense fallback={<ViewLoadingFallback />}>
-            <SettingsView
-              config={config}
-              isDarkMode={isDarkMode}
-              onSaveConfig={handleSaveConfig}
-              currentProject={projects.find(p => p.id === selectedProjectId) || null}
-              onBack={() => setActiveTab(config?.defaultView === 'settings' ? 'kanban' : (config?.defaultView || 'kanban'))}
-              onShowToast={(msg, type) => showToast(msg, type === 'warning' ? 'info' : type)}
-              onOpenImportWizard={() => setImportWizardOpen(true)}
-              onExportMonolithic={handleExportMonolithic}
-              onExportJson={handleExportJson}
-              availableModules={availableModules}
-            />
-          </Suspense>
-        )}
-
-        {activeTab === 'timeline' && (
-          <Suspense fallback={<ViewLoadingFallback />}>
-            <TimelineView
-              items={visibleItems}
-              allItems={allProjectItems}
-              sprints={projectSprints}
-              releases={projectReleases}
-              filters={filters}
-              onClickItem={(item) => {
-                setEditingItem(item);
-                setItemModalOpen(true);
-              }}
-              onUpdateItem={handleSaveItem}
-              config={config}
-            />
-          </Suspense>
-        )}
-
-        {activeTab === 'metrics' && (
-          <Suspense fallback={<ViewLoadingFallback />}>
-            <MetricsView
-              items={allProjectItems}
-              sprints={projectSprints}
-              releases={projectReleases}
-              config={config}
-            />
-          </Suspense>
-        )}
-      </main>
-
-      {/* Lazy Modals Portal */}
       <AppModals
         itemModalOpen={itemModalOpen}
         onCloseItemModal={() => {
@@ -640,11 +383,9 @@ export function App() {
         selectedProjectId={selectedProjectId}
         config={config}
         allItems={boardData?.items || []}
-
         projectModalOpen={projectModalOpen}
         onCloseProjectModal={() => setProjectModalOpen(false)}
         onCreateProject={handleCreateProject}
-
         planGuardOpen={planGuardOpen}
         planGuardItem={planGuardItem}
         onClosePlanGuard={() => {
@@ -653,18 +394,15 @@ export function App() {
         }}
         onConfirmStartWithPlan={handleConfirmStartWithPlan}
         onShowToast={showToast}
-
         importWizardOpen={importWizardOpen}
         onCloseImportWizard={() => setImportWizardOpen(false)}
         onImportComplete={() => {
           loadData(true);
           showToast(t('app.itemsImportedSuccess'), 'success');
         }}
-
         shortcutsModalOpen={shortcutsModalOpen}
         onCloseShortcutsModal={() => setShortcutsModalOpen(false)}
         updateAvailable={boardData?.updateAvailable}
-
         commandPaletteOpen={commandPaletteOpen}
         onCloseCommandPalette={() => setCommandPaletteOpen(false)}
         onSelectProject={setSelectedProjectId}
@@ -686,7 +424,6 @@ export function App() {
         onOpenShortcutsFromPalette={() => setShortcutsModalOpen(true)}
         language={language}
         onToggleLanguage={() => setLanguage(language === 'es' ? 'en' : 'es')}
-
         auditModalOpen={auditModalOpen}
         onCloseAuditModal={() => setAuditModalOpen(false)}
         auditReport={auditReport}
@@ -695,7 +432,6 @@ export function App() {
         isAuditImporting={isAuditImporting}
         onRefreshAudit={refreshAuditData}
         onImportTodos={importTodosAction}
-
         contextModalOpen={contextModalOpen}
         onCloseContextModal={() => setContextModalOpen(false)}
         productContext={productContext}
@@ -705,7 +441,6 @@ export function App() {
         onRefreshProductContext={refreshProductContext}
         onScaffoldDomain={handleScaffoldDomain}
         onOpenProductContextFromPalette={() => setContextModalOpen(true)}
-
         githubImportModalOpen={githubImportModalOpen}
         onCloseGithubImportModal={() => setGithubImportModalOpen(false)}
         githubStatus={githubStatus}
@@ -714,7 +449,6 @@ export function App() {
         onOpenGithubImportFromPalette={() => setGithubImportModalOpen(true)}
       />
 
-      {/* Mobile Bottom Navigation */}
       <MobileBottomNav
         activeTab={activeTab}
         onSelectTab={setActiveTab}
@@ -726,10 +460,7 @@ export function App() {
         trashedCount={trashedItems.length}
       />
 
-      {/* Floating Notifications */}
       <ToastContainer toasts={toasts} onDismiss={dismissToast} />
-
-      {/* Vercel Web Analytics */}
       <VercelAnalytics />
     </div>
   );

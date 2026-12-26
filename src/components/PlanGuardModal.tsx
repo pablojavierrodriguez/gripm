@@ -2,9 +2,9 @@ import { useState, type FC } from 'react';
 import { AlertCircle, Bot, CheckCircle, X, Copy } from 'lucide-react';
 import type { BacklogItem } from '../types';
 import { useTranslation } from '../utils/i18n';
+import { getErrorMessage } from '../utils/errors';
 import { useFocusTrap } from '../hooks/useFocusTrap';
 import { Modal } from './Modal';
-
 interface PlanGuardModalProps {
   isOpen: boolean;
   item: BacklogItem | null;
@@ -74,8 +74,8 @@ export const PlanGuardModal: FC<PlanGuardModalProps> = ({
       await onConfirmStart(item.id, planText.trim() || undefined);
       onShowToast(t('planGuard.itemStartedToast', { code: item.code }), 'success');
       onClose();
-    } catch (err: any) {
-      onShowToast(err.message || t('planGuard.startErrorToast'), 'error');
+    } catch (err: unknown) {
+      onShowToast(getErrorMessage(err, t('planGuard.startErrorToast')), 'error');
     } finally {
       setIsSubmitting(false);
     }
@@ -87,8 +87,8 @@ export const PlanGuardModal: FC<PlanGuardModalProps> = ({
       await onConfirmStart(item.id);
       onShowToast(t('planGuard.itemStartedNoPlanToast', { code: item.code }), 'info');
       onClose();
-    } catch (err: any) {
-      onShowToast(err.message || t('planGuard.startErrorToast'), 'error');
+    } catch (err: unknown) {
+      onShowToast(getErrorMessage(err, t('planGuard.startErrorToast')), 'error');
     } finally {
       setIsSubmitting(false);
     }
