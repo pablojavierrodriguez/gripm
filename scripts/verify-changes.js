@@ -24,7 +24,7 @@
  * - A check that cannot run is reported as SKIPPED, never as PASSED.
  */
 
-import { execSync } from 'node:child_process';
+import { execFileSync, execSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -63,7 +63,7 @@ function stagedFiles() {
 /** Read the staged content, not the working tree: they can differ. */
 function stagedContent(file) {
   try {
-    return execSync(`git show ":${file}"`, {
+    return execFileSync('git', ['show', `:${file}`], {
       cwd: ROOT,
       encoding: 'utf8',
       maxBuffer: 64 * 1024 * 1024,
@@ -158,8 +158,9 @@ function checkEsmPaths(file, content) {
 
     // Resolve the identifier back to its declaration, so the check judges the
     // actual value rather than the variable name.
+    const escapedIdentifier = identifier.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const declRe = new RegExp(
-      `\\b(?:const|let|var)\\s+${identifier.replace(/\$/g, '\\$')}\\s*=\\s*([^;]+)`,
+      `\\b(?:const|let|var)\\s+${escapedIdentifier}\\s*=\\s*([^;]+)`,
     );
     const decl = content.match(declRe)?.[1];
 
