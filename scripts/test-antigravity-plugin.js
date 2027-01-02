@@ -174,11 +174,21 @@ await new Promise((resolve, reject) => {
       try {
         assert.ok(responses.get(1).result?.serverInfo?.name, 'initialize must return serverInfo');
         const tools = responses.get(2).result?.tools || [];
-        const toolNames = tools.map((t) => t.name);
+        const modelToolNames = tools
+          .filter((t) => !(Array.isArray(t?._meta?.ui?.visibility) && t._meta.ui.visibility.includes('app')))
+          .map((t) => t.name);
+        const appToolNames = tools
+          .filter((t) => Array.isArray(t?._meta?.ui?.visibility) && t._meta.ui.visibility.includes('app'))
+          .map((t) => t.name);
         assert.deepEqual(
-          toolNames,
+          modelToolNames,
           ['gripm_open_board', 'gripm_task', 'gripm_review', 'gripm_context', 'gripm_release', 'gripm_retro'],
-          `Expected 6 slim gripm_* tools by default, got: ${toolNames.join(', ')}`
+          `Expected 6 model-visible slim gripm_* tools by default, got: ${modelToolNames.join(', ')}`
+        );
+        assert.deepEqual(
+          appToolNames,
+          ['gripm_app_list_tasks', 'gripm_app_get_task', 'gripm_app_update_task', 'gripm_app_get_evidence', 'gripm_app_review_task'],
+          `Expected 5 app-only gripm_app_* tools by default, got: ${appToolNames.join(', ')}`
         );
         const tasksText = responses.get(3).result?.content?.[0]?.text || '';
         assert.ok(tasksText.includes('PLG-001'), `Expected PLG-001 in gripm_list_tasks output, got: ${tasksText}`);
