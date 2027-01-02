@@ -12,6 +12,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { extractSprintOptions, groupTasksByStage } from '../src/mcp-app/mcpAppHelpers.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -45,6 +46,8 @@ fs.writeFileSync(
     'status: draft',
     'priority: high',
     'type: feature',
+    'sprint: "Sprint 1"',
+    'milestone: "Sprint 1"',
     '---',
     '',
     '## Description',
@@ -57,6 +60,13 @@ fs.writeFileSync(
     '- [ ] #1 First criterion',
     '- [ ] #2 Second criterion',
     '<!-- AC:END -->',
+    '',
+    '## Implementation Plan',
+    '',
+    '<!-- SECTION:PLAN:BEGIN -->',
+    '1. Update component view.',
+    '2. Verify tests pass.',
+    '<!-- SECTION:PLAN:END -->',
     ''
   ].join('\n'),
   'utf8'
@@ -174,10 +184,17 @@ try {
   assert.ok(entrypoints.some((e) => e.type === 'aux_pane'), 'gripm_open_board must declare aux_pane entrypoint');
   assert.ok(entrypoints.some((e) => e.type === 'global'), 'gripm_open_board must declare global entrypoint');
 
-  // 8. Assert gripm_open_board({}) + < 1 MiB payload
+  // 8. Assert gripm_open_board({}) + < 1 MiB payload + projects list + sprint metadata
   const openRes = responses.get(6);
   assert.ok(!openRes?.result?.isError, `gripm_open_board({}) failed: ${JSON.stringify(openRes)}`);
-  assert.ok(openRes?.result?.structuredContent?.tasks?.some((t) => t.id === 'APP-001'), 'gripm_open_board must return APP-001');
+  const openTask = openRes?.result?.structuredContent?.tasks?.find((t) => t.id === 'APP-001');
+  assert.ok(openTask, 'gripm_open_board must return APP-001');
+  assert.equal(openTask.sprint, 'Sprint 1', 'gripm_open_board task summary must expose sprint');
+  assert.ok(
+    Array.isArray(openRes?.result?.structuredContent?.projects) &&
+      openRes.result.structuredContent.projects.some((p) => p.id === openRes.result.structuredContent.projectId),
+    'gripm_open_board must expose selectable projects list including active project'
+  );
   assert.ok(Buffer.byteLength(JSON.stringify(openRes.result), 'utf8') < MAX_TOOL_PAYLOAD_BYTES);
 
   // 9. Assert gripm_app_get_task
@@ -185,6 +202,10 @@ try {
   assert.ok(!getRes?.result?.isError);
   assert.equal(getRes?.result?.structuredContent?.id, 'APP-001');
   assert.equal(getRes?.result?.structuredContent?.acceptanceCriteria?.length, 2);
+  assert.ok(
+    String(getRes?.result?.structuredContent?.implementationPlan || '').includes('Update component view'),
+    'gripm_app_get_task must include implementationPlan'
+  );
   assert.ok(Buffer.byteLength(JSON.stringify(getRes.result), 'utf8') < MAX_TOOL_PAYLOAD_BYTES);
 
   // 10. Assert gripm_app_update_task persists eagerly
@@ -198,6 +219,24 @@ try {
   const updatedSummary = listAppRes?.result?.structuredContent?.tasks?.find((t) => t.id === 'APP-001');
   assert.equal(updatedSummary?.status, 'doing');
   assert.equal(updatedSummary?.acDone, 1);
+
+  // 11. Assert pure Mini-Board sprint sorting and stage grouping helpers
+  const sampleTasks = [
+    { id: 'T-1', title: 'Draft item', status: 'draft', priority: 'medium', sprint: 'Sprint 2', acDone: 0, acTotal: 1 },
+    { id: 'T-2', title: 'Doing item', status: 'doing', priority: 'high', sprint: 'Sprint 36', acDone: 1, acTotal: 2 },
+    { id: 'T-3', title: 'Review item', status: 'review', priority: 'high', sprint: 'Sprint 10', acDone: 2, acTotal: 2 },
+    { id: 'T-4', title: 'Ready item', status: 'ready', priority: 'low', sprint: 'Sprint 36', acDone: 1, acTotal: 1 },
+    { id: 'T-5', title: 'Done item', status: 'done', priority: 'low', acDone: 1, acTotal: 1 }
+  ];
+  const { sprints, hasUnassigned } = extractSprintOptions(sampleTasks);
+  assert.deepEqual(sprints, ['Sprint 36', 'Sprint 10', 'Sprint 2'], 'Sprints must sort descending numerically');
+  assert.equal(hasUnassigned, true, 'hasUnassigned must detect tasks without sprint/milestone');
+  const grouped = groupTasksByStage(sampleTasks);
+  assert.deepEqual(grouped.map((g) => [g.key, g.tasks.length]), [
+    ['pending', 1],
+    ['in_progress', 2],
+    ['completed', 2]
+  ]);
 
   console.log(`✅ MCP App tests passed (board.html: ${(htmlBytes / 1024).toFixed(1)} KiB, single-file CSP clean).`);
 } finally {

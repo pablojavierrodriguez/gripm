@@ -9821,12 +9821,14 @@ function readMcpResource(uri, rootDir) {
 function summarizeTask(t) {
   const acList = t.acceptanceCriteriaList || t.acceptanceCriteria || [];
   const acDone = acList.filter((ac) => Boolean(ac?.checked)).length;
+  const sprintVal = t.sprint || t.targetSprint || t.milestone;
   return {
     id: String(t.code || t.id),
     title: String(t.title || ""),
     status: String(t.status || "draft"),
     priority: String(t.priority || "medium"),
     type: t.type ? String(t.type) : void 0,
+    sprint: sprintVal ? String(sprintVal) : void 0,
     milestone: t.milestone || t.targetSprint ? String(t.milestone || t.targetSprint) : void 0,
     acDone,
     acTotal: acList.length
@@ -9888,8 +9890,26 @@ function resolveCandidateProjects3(registry, args) {
     ...registry.projects.filter((p) => p.id !== registry.activeProjectId)
   ].filter(Boolean);
 }
-function buildBoardListPayload(targetProject, args) {
-  const openOnly = args.openOnly !== void 0 ? Boolean(args.openOnly) : !args.status;
+function collectSelectableProjects(registry, targetProject) {
+  const seen = /* @__PURE__ */ new Set();
+  const list = [];
+  const candidates = [targetProject, ...registry.projects || []];
+  for (const proj of candidates) {
+    if (!proj || !proj.id || seen.has(proj.id)) continue;
+    const isTarget = proj.id === targetProject.id;
+    const hasBacklog = Boolean(proj.repoPath && hasGripmBacklog(proj.repoPath).hasBacklog);
+    if (!isTarget && !hasBacklog) continue;
+    seen.add(proj.id);
+    list.push({
+      id: proj.id,
+      name: proj.name || proj.id,
+      repoPath: proj.repoPath || ""
+    });
+  }
+  return list;
+}
+function buildBoardListPayload(targetProject, args, registry) {
+  const openOnly = args.openOnly !== void 0 ? Boolean(args.openOnly) : false;
   const tasks = BacklogService.listTasks(targetProject, {
     openOnly: args.status ? false : openOnly,
     status: args.status,
@@ -9902,6 +9922,7 @@ function buildBoardListPayload(targetProject, args) {
     projectId: targetProject.id,
     projectName: targetProject.name,
     repoPath: targetProject.repoPath,
+    projects: collectSelectableProjects(registry, targetProject),
     stats: {
       total: stats.total,
       open: stats.open,
@@ -9919,7 +9940,7 @@ async function handleMcpAppToolCall(name, args, registry) {
     if (!targetProject) {
       throw new Error("No registered projects found in gripm.");
     }
-    const structuredContent = buildBoardListPayload(targetProject, args);
+    const structuredContent = buildBoardListPayload(targetProject, args, registry);
     const contentText = `Gripm Mini-Board for ${targetProject.name}: ${structuredContent.stats.open} open / ${structuredContent.stats.total} total tasks (${structuredContent.tasks.length} shown).`;
     return {
       __mcpAppResult: true,

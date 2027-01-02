@@ -10,12 +10,21 @@ export type TaskStatus =
 
 export type TaskPriority = 'urgent' | 'high' | 'medium' | 'low';
 
+export interface MiniProjectOption {
+  id: string;
+  name: string;
+  repoPath: string;
+}
+
+export type TaskStageKey = 'pending' | 'in_progress' | 'completed';
+
 export interface MiniTaskSummary {
   id: string;
   title: string;
   status: TaskStatus;
   priority: TaskPriority;
   type?: string;
+  sprint?: string;
   milestone?: string;
   acDone: number;
   acTotal: number;
@@ -79,6 +88,7 @@ export interface MiniBoardPayload {
   projectId: string;
   projectName: string;
   repoPath: string;
+  projects?: MiniProjectOption[];
   stats: MiniBoardStats;
   tasks: MiniTaskSummary[];
   truncated?: boolean;

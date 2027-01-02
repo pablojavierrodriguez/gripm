@@ -72,6 +72,9 @@ export function TaskDetailView({
           </div>
         </div>
         <div className="task-title">{task.title}</div>
+        {(task.sprint || task.milestone) && (
+          <span className="app-subtitle">Sprint: {task.sprint || task.milestone}</span>
+        )}
         {task.description && (
           <p className="description-text">{task.description}</p>
         )}
@@ -111,6 +114,15 @@ export function TaskDetailView({
               </label>
             ))}
           </div>
+        )}
+      </section>
+
+      <section className="detail-section">
+        <span className="section-label">Implementation Plan</span>
+        {task.implementationPlan && task.implementationPlan.trim() ? (
+          <p className="description-text">{task.implementationPlan.trim()}</p>
+        ) : (
+          <span className="app-subtitle">No implementation plan defined.</span>
         )}
       </section>
 

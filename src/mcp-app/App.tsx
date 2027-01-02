@@ -12,7 +12,9 @@ import {
   PRIORITY_ORDER,
   extractStructuredPayload,
   extractErrorText,
-  formatTaskContextText
+  extractSprintOptions,
+  formatTaskContextText,
+  getTaskSprintLabel
 } from './mcpAppHelpers';
 import { TaskDetailView } from './TaskDetailView';
 import { TaskListView } from './TaskListView';
@@ -20,7 +22,9 @@ import { TaskListView } from './TaskListView';
 export function App() {
   const [board, setBoard] = useState<MiniBoardPayload | null>(null);
   const [selectedTask, setSelectedTask] = useState<MiniTaskDetail | null>(null);
-  const [statusFilter, setStatusFilter] = useState<string>('open');
+  const [statusFilter, setStatusFilter] = useState<string>('all');
+  const [sprintFilter, setSprintFilter] = useState<string>('all');
+  const [viewMode, setViewMode] = useState<'grouped' | 'flat'>('grouped');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [busy, setBusy] = useState<boolean>(false);
   const [banner, setBanner] = useState<{ kind: 'error' | 'success'; text: string } | null>(null);
@@ -62,19 +66,24 @@ export function App() {
   const canUpdateContext = Boolean(hostCapabilities?.updateModelContext);
 
   const refreshBoard = useCallback(
-    async (nextStatusFilter?: string) => {
+    async (
+      nextStatusFilter?: string,
+      targetProject?: { projectId: string; repoPath: string }
+    ) => {
       if (!app) return;
       const filterToUse = nextStatusFilter ?? statusFilter;
       setBusy(true);
       setBanner(null);
       try {
         const args: Record<string, unknown> = {
-          repoPath: board?.repoPath || undefined,
-          projectId: board?.projectId || undefined
+          repoPath: targetProject ? targetProject.repoPath || undefined : board?.repoPath || undefined,
+          projectId: targetProject ? targetProject.projectId : board?.projectId || undefined
         };
         if (filterToUse === 'open') {
           args.openOnly = true;
-        } else if (filterToUse !== 'all') {
+        } else if (filterToUse === 'all') {
+          args.openOnly = false;
+        } else {
           args.status = filterToUse;
         }
         const res = await app.callServerTool({
@@ -96,6 +105,18 @@ export function App() {
       }
     },
     [app, board?.projectId, board?.repoPath, statusFilter]
+  );
+
+  const handleSelectProject = useCallback(
+    (nextProjectId: string) => {
+      const target = board?.projects?.find((p) => p.id === nextProjectId);
+      if (!target) return;
+      setSelectedTask(null);
+      setSprintFilter('all');
+      setSearchQuery('');
+      refreshBoard(statusFilter, { projectId: target.id, repoPath: target.repoPath });
+    },
+    [board?.projects, refreshBoard, statusFilter]
   );
 
   const openTaskDetail = useCallback(
@@ -232,6 +253,8 @@ export function App() {
     }
   }, [app, canMessage, selectedTask]);
 
+  const sprintOptions = useMemo(() => extractSprintOptions(board?.tasks || []), [board?.tasks]);
+
   const filteredTasks = useMemo(() => {
     const raw = board?.tasks || [];
     const q = searchQuery.trim().toLowerCase();
@@ -244,11 +267,17 @@ export function App() {
         } else if (statusFilter !== 'all' && t.status !== statusFilter) {
           return false;
         }
+        const taskSprint = getTaskSprintLabel(t);
+        if (sprintFilter === '__none__') {
+          if (taskSprint) return false;
+        } else if (sprintFilter !== 'all' && taskSprint !== sprintFilter) {
+          return false;
+        }
         if (!q) return true;
         return (
           t.id.toLowerCase().includes(q) ||
           t.title.toLowerCase().includes(q) ||
-          (t.milestone || '').toLowerCase().includes(q)
+          taskSprint.toLowerCase().includes(q)
         );
       })
       .sort((a, b) => {
@@ -256,7 +285,7 @@ export function App() {
         if (sDiff !== 0) return sDiff;
         return (PRIORITY_ORDER[a.priority] ?? 99) - (PRIORITY_ORDER[b.priority] ?? 99);
       });
-  }, [board?.tasks, searchQuery, statusFilter]);
+  }, [board?.tasks, searchQuery, sprintFilter, statusFilter]);
 
   if (error) {
     return (
@@ -278,9 +307,27 @@ export function App() {
     <div className="app-shell">
       <header className="app-header">
         <div className="app-title-group">
-          <h1 className="app-title">{board?.projectName || 'Gripm Mini-Board'}</h1>
+          {board?.projects && board.projects.length > 1 ? (
+            <select
+              aria-label="Select project"
+              className="select project-select"
+              disabled={busy}
+              value={board.projectId}
+              onChange={(e) => handleSelectProject(e.target.value)}
+            >
+              {board.projects.map((proj) => (
+                <option key={proj.id} value={proj.id}>
+                  {proj.name}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <h1 className="app-title">{board?.projectName || 'Gripm Mini-Board'}</h1>
+          )}
           <span className="app-subtitle">
-            {board ? `${board.stats.open} open / ${board.stats.total} total` : 'Waiting for board data'}
+            {board
+              ? `${board.stats.open} open / ${board.stats.done} done / ${board.stats.total} total`
+              : 'Waiting for board data'}
           </span>
         </div>
         <button
@@ -331,12 +378,17 @@ export function App() {
           filteredTasks={filteredTasks}
           searchQuery={searchQuery}
           statusFilter={statusFilter}
+          sprintFilter={sprintFilter}
+          sprintOptions={sprintOptions}
+          viewMode={viewMode}
           busy={busy}
           onChangeSearch={setSearchQuery}
           onChangeStatusFilter={(next) => {
             setStatusFilter(next);
             refreshBoard(next);
           }}
+          onChangeSprintFilter={setSprintFilter}
+          onChangeViewMode={setViewMode}
           onOpenTask={openTaskDetail}
         />
       )}

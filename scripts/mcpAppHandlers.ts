@@ -13,6 +13,7 @@ import { ReviewValidationError, submitTaskReview } from '../server/services/revi
 import {
   type ProjectMeta,
   type RegistryData,
+  hasGripmBacklog,
   resolveTargetProject
 } from './mcpWorkspaceResolver.ts';
 
@@ -106,12 +107,14 @@ export function readMcpResource(uri: string, rootDir: string) {
 function summarizeTask(t: any) {
   const acList = t.acceptanceCriteriaList || t.acceptanceCriteria || [];
   const acDone = acList.filter((ac: any) => Boolean(ac?.checked)).length;
+  const sprintVal = t.sprint || t.targetSprint || t.milestone;
   return {
     id: String(t.code || t.id),
     title: String(t.title || ''),
     status: String(t.status || 'draft'),
     priority: String(t.priority || 'medium'),
     type: t.type ? String(t.type) : undefined,
+    sprint: sprintVal ? String(sprintVal) : undefined,
     milestone: t.milestone || t.targetSprint ? String(t.milestone || t.targetSprint) : undefined,
     acDone,
     acTotal: acList.length
@@ -182,8 +185,27 @@ function resolveCandidateProjects(registry: RegistryData, args: any): ProjectMet
   ].filter(Boolean) as ProjectMeta[];
 }
 
-function buildBoardListPayload(targetProject: ProjectMeta, args: any) {
-  const openOnly = args.openOnly !== undefined ? Boolean(args.openOnly) : !args.status;
+function collectSelectableProjects(registry: RegistryData, targetProject: ProjectMeta) {
+  const seen = new Set<string>();
+  const list: Array<{ id: string; name: string; repoPath: string }> = [];
+  const candidates = [targetProject, ...(registry.projects || [])];
+  for (const proj of candidates) {
+    if (!proj || !proj.id || seen.has(proj.id)) continue;
+    const isTarget = proj.id === targetProject.id;
+    const hasBacklog = Boolean(proj.repoPath && hasGripmBacklog(proj.repoPath).hasBacklog);
+    if (!isTarget && !hasBacklog) continue;
+    seen.add(proj.id);
+    list.push({
+      id: proj.id,
+      name: proj.name || proj.id,
+      repoPath: proj.repoPath || ''
+    });
+  }
+  return list;
+}
+
+function buildBoardListPayload(targetProject: ProjectMeta, args: any, registry: RegistryData) {
+  const openOnly = args.openOnly !== undefined ? Boolean(args.openOnly) : false;
   const tasks = BacklogService.listTasks(targetProject as any, {
     openOnly: args.status ? false : openOnly,
     status: args.status,
@@ -197,6 +219,7 @@ function buildBoardListPayload(targetProject: ProjectMeta, args: any) {
     projectId: targetProject.id,
     projectName: targetProject.name,
     repoPath: targetProject.repoPath,
+    projects: collectSelectableProjects(registry, targetProject),
     stats: {
       total: stats.total,
       open: stats.open,
@@ -221,7 +244,7 @@ export async function handleMcpAppToolCall(
       throw new Error('No registered projects found in gripm.');
     }
 
-    const structuredContent = buildBoardListPayload(targetProject, args);
+    const structuredContent = buildBoardListPayload(targetProject, args, registry);
     const contentText =
       `Gripm Mini-Board for ${targetProject.name}: ` +
       `${structuredContent.stats.open} open / ${structuredContent.stats.total} total tasks ` +
