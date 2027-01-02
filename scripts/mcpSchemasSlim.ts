@@ -14,6 +14,11 @@ if (!OPEN_BOARD_TOOL) {
   throw new Error('Missing canonical gripm_open_board definition in APP_AND_BRIDGE_TOOLS.');
 }
 
+export const SLIM_APP_ONLY_TOOLS: McpToolDefinition[] = APP_AND_BRIDGE_TOOLS.filter(
+  (t) => Array.isArray((t as { _meta?: { ui?: { visibility?: unknown } } })._meta?.ui?.visibility)
+    && ((t as { _meta?: { ui?: { visibility?: string[] } } })._meta?.ui?.visibility ?? []).includes('app')
+);
+
 export const SLIM_TOOL_NAMES = [
   'gripm_open_board',
   'gripm_task',
@@ -172,4 +177,15 @@ export const SLIM_TOOLS: McpToolDefinition[] = [
       required: ['action']
     }
   }
+];
+
+/**
+ * Runtime tools/list catalog for slim mode: the 6 model-visible tools plus
+ * the 5 app-only UI tools (`_meta.ui.visibility: ['app']`) required by MCP App
+ * hosts (e.g. Antigravity) so embedded Mini-Board tool calls pass host allowlists
+ * without adding extra tools to the LLM prompt.
+ */
+export const SLIM_SERVER_TOOLS: McpToolDefinition[] = [
+  ...SLIM_TOOLS,
+  ...SLIM_APP_ONLY_TOOLS
 ];

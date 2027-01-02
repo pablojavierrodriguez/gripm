@@ -11,7 +11,7 @@ import readline from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { formatUpdateBanner, checkForUpdates, getCachedUpdateInfo, semverGreaterThan } from './updateChecker.js';
 import { CANONICAL_TOOLS } from './mcpToolSchemas.ts';
-import { SLIM_TOOLS } from './mcpSchemasSlim.ts';
+import { SLIM_SERVER_TOOLS } from './mcpSchemasSlim.ts';
 import { handleSlimMcpToolCall, isSlimMcpTool } from './mcpSlimDispatcher.ts';
 import {
   handleMcpAppToolCall,
@@ -187,9 +187,9 @@ function resolveMcpToolsMode(argv: string[]): 'slim' | 'full' {
   return String(process.env.GRIPM_MCP_TOOLS || '').trim().toLowerCase() === 'full' ? 'full' : 'slim';
 }
 
-// Tool definitions for MCP tools/list (DEV-426: slim 6-tool default, --tools full for 27 classic tools)
+// Tool definitions for MCP tools/list (DEV-426: 6 model-visible slim tools + 5 app-only UI tools by default, --tools full for 27 classic tools)
 const TOOLS_MODE = resolveMcpToolsMode(cliArgs);
-const TOOLS = TOOLS_MODE === 'full' ? CANONICAL_TOOLS : SLIM_TOOLS;
+const TOOLS = TOOLS_MODE === 'full' ? CANONICAL_TOOLS : SLIM_SERVER_TOOLS;
 
 // Tool execution handler (runtime dispatch supports BOTH slim and all 27 classic tools in any mode)
 async function handleToolCall(rawName: string, args: Record<string, unknown>): Promise<unknown> {

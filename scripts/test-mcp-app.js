@@ -160,9 +160,13 @@ try {
   const badReadRes = responses.get(4);
   assert.ok(badReadRes?.error, 'resources/read for unknown URI must return JSON-RPC error');
 
-  // 7. Assert tools/list metadata (DEV-426 slim default exposes 6 tools including gripm_open_board; app-only tools still dispatch via tools/call)
+  // 7. Assert tools/list metadata (DEV-426 slim default exposes 6 model-visible tools + 5 app-only UI tools)
   const tools = responses.get(5)?.result?.tools || [];
-  assert.equal(tools.length, 6, `Default slim tools/list must expose 6 tools, got ${tools.length}`);
+  const modelTools = tools.filter((t) => !(Array.isArray(t?._meta?.ui?.visibility) && t._meta.ui.visibility.includes('app')));
+  const appTools = tools.filter((t) => Array.isArray(t?._meta?.ui?.visibility) && t._meta.ui.visibility.includes('app'));
+  assert.equal(modelTools.length, 6, `Default slim tools/list must expose 6 model-visible tools, got ${modelTools.length}`);
+  assert.equal(appTools.length, 5, `Default slim tools/list must expose 5 app-only UI tools, got ${appTools.length}`);
+  assert.ok(appTools.some((t) => t.name === 'gripm_app_get_task'), 'tools/list must include app-only gripm_app_get_task in slim mode');
   const openBoardTool = tools.find((t) => t.name === 'gripm_open_board');
   assert.ok(openBoardTool, 'tools/list must include gripm_open_board');
   assert.equal(openBoardTool._meta?.ui?.resourceUri, 'ui://gripm/board.html');

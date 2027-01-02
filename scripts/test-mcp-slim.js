@@ -112,8 +112,19 @@ try {
   ];
 
   const slimRes = await runMcpSession(['--repo', tmpRepo], slimReqs);
-  const slimTools = (slimRes.get(1)?.result?.tools || []).map((t) => t.name);
-  assert.deepEqual(slimTools, EXPECTED_SLIM, `Default slim tools/list mismatch: ${slimTools.join(', ')}`);
+  const slimAllTools = slimRes.get(1)?.result?.tools || [];
+  const slimModelTools = slimAllTools
+    .filter((t) => !(Array.isArray(t?._meta?.ui?.visibility) && t._meta.ui.visibility.includes('app')))
+    .map((t) => t.name);
+  const slimAppTools = slimAllTools
+    .filter((t) => Array.isArray(t?._meta?.ui?.visibility) && t._meta.ui.visibility.includes('app'))
+    .map((t) => t.name);
+  assert.deepEqual(slimModelTools, EXPECTED_SLIM, `Default slim model-visible tools/list mismatch: ${slimModelTools.join(', ')}`);
+  assert.deepEqual(
+    slimAppTools,
+    ['gripm_app_list_tasks', 'gripm_app_get_task', 'gripm_app_update_task', 'gripm_app_get_evidence', 'gripm_app_review_task'],
+    `Default slim app-only tools/list mismatch: ${slimAppTools.join(', ')}`
+  );
 
   assert.ok(!slimRes.get(2)?.result?.isError, 'gripm_open_board failed');
   assert.equal(parseToolText(slimRes.get(3)).items[0].id, 'SLM-001');

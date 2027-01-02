@@ -1769,6 +1769,9 @@ var OPEN_BOARD_TOOL = APP_AND_BRIDGE_TOOLS.find((t) => t.name === "gripm_open_bo
 if (!OPEN_BOARD_TOOL) {
   throw new Error("Missing canonical gripm_open_board definition in APP_AND_BRIDGE_TOOLS.");
 }
+var SLIM_APP_ONLY_TOOLS = APP_AND_BRIDGE_TOOLS.filter(
+  (t) => Array.isArray(t._meta?.ui?.visibility) && (t._meta?.ui?.visibility ?? []).includes("app")
+);
 var SLIM_TOOLS = [
   OPEN_BOARD_TOOL,
   {
@@ -1918,6 +1921,10 @@ var SLIM_TOOLS = [
       required: ["action"]
     }
   }
+];
+var SLIM_SERVER_TOOLS = [
+  ...SLIM_TOOLS,
+  ...SLIM_APP_ONLY_TOOLS
 ];
 
 // server/services/registry.ts
@@ -10199,7 +10206,7 @@ function resolveMcpToolsMode(argv) {
   return String(process.env.GRIPM_MCP_TOOLS || "").trim().toLowerCase() === "full" ? "full" : "slim";
 }
 var TOOLS_MODE = resolveMcpToolsMode(cliArgs);
-var TOOLS = TOOLS_MODE === "full" ? CANONICAL_TOOLS : SLIM_TOOLS;
+var TOOLS = TOOLS_MODE === "full" ? CANONICAL_TOOLS : SLIM_SERVER_TOOLS;
 async function handleToolCall(rawName, args) {
   await ensureMcpRoots();
   const explicitRepoPath = typeof args?.repoPath === "string" ? args.repoPath : void 0;
